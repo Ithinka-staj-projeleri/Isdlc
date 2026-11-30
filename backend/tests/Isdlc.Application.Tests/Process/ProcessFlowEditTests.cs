@@ -290,6 +290,27 @@ public class ProcessFlowEditTests(DatabaseFixture database)
     }
 
     [Fact]
+    public async Task UpdateStep_RuleOnACompanyField_LabelShowsTheFieldsName()
+    {
+        var company = await CreateCompanyAsync();
+        await AsAsync(company, async (_, _, db) =>
+        {
+            db.CustomFields.Add(new CustomField
+            {
+                Key = "bolge", Label = "Bölge", Type = CustomFieldType.Select, Options = ["Marmara", "Ege"], Order = 1,
+            });
+            return await db.SaveChangesAsync(default);
+        });
+        var flow = await FlowAsync(company);
+        var request = AsRequest(Step(flow, "7"), flow.RowVersion);
+        request.Conditions = [new("custom:bolge", ConditionOperator.Equals, "Ege")];
+
+        var saved = await AsAsync(company, (edit, _, _) => edit.UpdateStepAsync(Step(flow, "7").Id, request, default));
+
+        Assert.Equal(["Bölge = Ege"], Step(saved, "7").ConditionLabels);
+    }
+
+    [Fact]
     public async Task DeactivateStep_RecordWaitingOnIt_IsAConflict()
     {
         var company = await CreateCompanyAsync();

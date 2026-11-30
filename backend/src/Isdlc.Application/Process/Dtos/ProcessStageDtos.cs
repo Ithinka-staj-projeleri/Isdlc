@@ -51,8 +51,11 @@ public record ProcessStepDto(
     IReadOnlyList<StepPrerequisite> Prerequisites,
     bool IsActive = true)
 {
-    /// <summary>The rules as the screens show them ("Yalnızca dış talepte"); empty when the step is done on every record.</summary>
-    public IReadOnlyList<string> ConditionLabels => StepConditions.Describe(Conditions);
+    /// <summary>
+    /// The rules as the screens show them ("Yalnızca dış talepte"); empty when the step is done on every record. A rule on a
+    /// company field shows the field's name once the service passes the names (ProcessMappings.WithFieldNames).
+    /// </summary>
+    public IReadOnlyList<string> ConditionLabels { get; init; } = StepConditions.Describe(Conditions);
 }
 
 /// <summary>A step the flow can return to when the decision is answered "No".</summary>
