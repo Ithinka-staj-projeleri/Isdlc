@@ -163,12 +163,12 @@ Pencere 3 → Deniz. Örnek Lojistik'in Ege'deki taleplerinde depo yerinde incel
 | # | Ekran | Yapılacak | Görülmesi gereken |
 | --- | --- | --- | --- |
 | 8.1 | Yönetim → Talep Alanları → "+ Yeni alan" | Alan adı *Bölge* (anahtar kendiliğinden *bolge*), tür *Seçim*, seçenekler *Marmara*, *Ege*, *İç Anadolu* (her satıra bir), **Zorunlu**. Kaydet | Listede "1 · Bölge · Zorunlu · Marmara · Ege · İç Anadolu · bolge · Seçim · Aktif" |
-| 8.2 | Süreç Kütüphanesi → **Akışı düzenle** → 1. aşamanın altında "+ Adım ekle" | Metin *Depo yerinde incelenir. Ege bölgesindeki taleplerde depo ziyaret edilir; görülenler ziyaret tutanağına yazılır.* Kim yapar: *Analiz adımları*. "+ Ön koşul ekle" → *En az bir toplantı tutanağı var*. "+ Kural ekle" → *Bölge* · *eşittir* · *Ege*. Kaydet | Aşamanın sonunda **Adım 10**, altında "bolge = Ege" ve "Ön koşul: En az bir toplantı tutanağı var"; teklif adımları birer numara kayar (11, 12…) |
+| 8.2 | Süreç Kütüphanesi → **Akışı düzenle** → 1. aşamanın altında "+ Adım ekle" | Metin *Depo yerinde incelenir. Ege bölgesindeki taleplerde depo ziyaret edilir; görülenler ziyaret tutanağına yazılır.* Kim yapar: *Analiz adımları*. "+ Ön koşul ekle" → *En az bir toplantı tutanağı var*. "+ Kural ekle" → *Bölge* · *eşittir* · *Ege*. Kaydet | Aşamanın sonunda **Adım 10**, altında "Bölge = Ege" ve "Ön koşul: En az bir toplantı tutanağı var"; teklif adımları birer numara kayar (11, 12…) |
 | 8.3 | Yeni adımda ↑ | Yedi kez ↑; 2. adımın altına gelince **Sırayı kaydet** | Kaydedene kadar "Sıra değişti ama henüz kaydedilmedi." Kaydedince yeni adım **Adım 3**, eski 3–9 4–10 olur |
 | 8.4 | Talepler → "+ Yeni talep" | Formun sonunda **Şirkete Özel Bilgiler → Bölge \***. *Depo Stok Takibi*, talep sahibi *Ege Depo Birimi*, ileten *Selin Koç*, açıklama, e-posta, kurum içi. Bölge'yi boş bırakıp kaydet; sonra *Ege* seç, kaydet | Önce Bölge'nin altında "Bu alan zorunludur." Sonra **No 1**: numaralar her şirkette 1'den başlar |
 | 8.5 | Süreç | 1. ve 2. adımı tamamla | Mevcut adım **3 · Depo yerinde incelenir**; "Adımı tamamla" yerine "Bu adımı tamamlamadan önce: En az bir toplantı tutanağı girilmeli." ve **Tutanaklara git** |
 | 8.6 | **Tutanaklara git** → "+ Tutanak oluştur" | Tür *Müşteri Ziyareti*, dönüş tarihi, katılımcılar (Deniz Aydın; Selin Koç · Ege Depo Birimi), gündem. Kaydet; Süreç'e dön | `TT-001`. 3. adımda **Adımı tamamla** geldi; tamamlayınca mevcut adım 4 |
-| 8.7 | "+ Yeni talep" | *Filo Bakım Takibi*, Bölge *Marmara*. Kaydet → Süreç | **No 2**; 3. adım "Atlanır · bolge = Ege". Kural yalnızca Ege'de çalışır |
+| 8.7 | "+ Yeni talep" | *Filo Bakım Takibi*, Bölge *Marmara*. Kaydet → Süreç | **No 2**; 3. adım "Atlanır · Bölge = Ege". Kural yalnızca Ege'de çalışır |
 
 *Anlatım: "Şirket kendi formuna alan ekledi, kendi akışına adım ekledi ve sıraladı; adımın kimin işi olduğunu, ne olmadan
 geçilemeyeceğini ve hangi taleplerde yapılacağını seçti. Kod değişmedi. Ön koşul sağlanmadan adım geçilemiyor; ekran ne
@@ -251,6 +251,6 @@ Bütün adımlar temiz veritabanında, uygulamada denendi; tablolardaki ekran me
   penceresinde (4.6). Belge bunlara göre düzeltildi.
 - **30 Kasım 2026 (Faz 7):** 7.3–7.5, 7.8–7.10 ve 8 ekranda denendi. 7.2'de şirket API ile açıldı (Platform Yöneticisi
   ekranı 25 Kasım'da denenmişti; ilk yönetici alanlarındaki yeni açıklama koddan alındı). 8.6'daki tutanak API ile girildi
-  (tutanak formu 4. bölümde denendi); 8.7'deki talep API ile açılıp Süreç sekmesinde bakıldı. Bulunanlar: kural etiketi
-  alanın adı yerine anahtarını gösteriyor ("bolge = Ege"); sayfa dili `en` olduğu için büyük harfli başlıklarda "İ" yerine
-  "I" çıkıyor ("ŞIRKETE ÖZEL BILGILER", "YETKILER").
+  (tutanak formu 4. bölümde denendi); 8.7'deki talep API ile açılıp Süreç sekmesinde bakıldı. Bulunanlar (#197 ile düzeltildi):
+  kural etiketi alanın adı yerine anahtarını gösteriyordu ("bolge = Ege"); sayfa dili `en` olduğu için büyük harfli
+  başlıklarda "İ" yerine "I" çıkıyordu ("ŞIRKETE ÖZEL BILGILER", "YETKILER").
