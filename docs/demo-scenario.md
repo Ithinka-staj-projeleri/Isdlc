@@ -49,7 +49,7 @@ Pencere 1 → Elif.
 
 | # | Ekran | Yapılacak | Görülmesi gereken |
 | --- | --- | --- | --- |
-| 1.1 | Giriş | Elif olarak giriş yap | Üst barda "ISDLC · Ithinka" ve "Elif Yılmaz" |
+| 1.1 | Giriş | Elif olarak giriş yap | Üst barda "Specta · Ithinka" ve "Elif Yılmaz" |
 | 1.2 | Gösterge Paneli | Göster | "Merhaba, Elif"; özet kartları, **Bana bekleyen adımlar** (her satır projenin Süreç sekmesine gider), **Ekip iş yükü** (kişi başına açık konu ve bekleyen adım), aşamalara göre aktif kayıtlar ve seviye dağılımı, son hareketler |
 | 1.3 | Menü → Süreç Kütüphanesi | Göster | Beş akış (Yeni Yazılım Projesi 19 adım, Ek Modül 17, Süreç İyileştirme 8, Kaynak Planlama 8, Faturalama 6). Yeni Yazılım Projesi: 4 aşama, 4 karar noktası, 1 onay adımı; 4. adımda "Yalnızca dış talepte · Teklif hazırlanacaksa" ve "Hayır ise: Talep kapanır — Reddedildi" |
 
