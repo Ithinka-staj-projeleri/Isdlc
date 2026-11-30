@@ -1,6 +1,6 @@
 <div class="brand">
-    <b>ISDLC Analiz Merkezi</b>
-    <span>Yazılım Departmanı</span>
+    <b>Specta</b>
+    @if (subtitle()) { <span>{{ subtitle() }}</span> }
 </div>
 <nav>
     @for (group of groups(); track group.title) {
