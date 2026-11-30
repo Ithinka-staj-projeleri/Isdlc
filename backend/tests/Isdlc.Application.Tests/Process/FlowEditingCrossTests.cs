@@ -151,10 +151,8 @@ public class FlowEditingCrossTests(DatabaseFixture database)
         Assert.Equal(1, steps.IndexOf(inactive));
     }
 
-    // Found by this cross test: SetStepActiveAsync(active: true) checks only the stage, not where the step's "Hayır" goes, so
-    // the step comes back with a return to an inactive step; answering "Hayır" there would send the record to it.
-    // Waiting for the fix (A7); remove Skip then.
-    [Fact(Skip = "Pasif adıma dönüşü olan adım yeniden açılabiliyor; düzeltme bekleniyor (A7).")]
+    // Found by this cross test and fixed: SetStepActiveAsync(active: true) also checks where the step's "Hayır" goes.
+    [Fact]
     public async Task ActivateStep_ItsReturnGoesToAnInactiveStep_IsRefused()
     {
         // A decision step returns to an earlier step. The decision step is switched off first (nothing then returns to
@@ -173,7 +171,8 @@ public class FlowEditingCrossTests(DatabaseFixture database)
         flow = await SetStepActiveAsync(company, target.Id, false, flow.RowVersion);
 
         var rowVersion = flow.RowVersion;
-        await Assert.ThrowsAsync<ConflictException>(() => SetStepActiveAsync(company, decision.Id, true, rowVersion));
+        var error = await Assert.ThrowsAsync<ConflictException>(() => SetStepActiveAsync(company, decision.Id, true, rowVersion));
+        Assert.StartsWith("Bu adımın «Hayır» dönüşü pasif adımlara gidiyor: ", error.Message);
 
         var now = await FlowAsync(company);
         Assert.False(Steps(now).Single(s => s.Id == decision.Id).IsActive);

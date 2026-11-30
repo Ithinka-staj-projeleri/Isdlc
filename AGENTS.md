@@ -12,7 +12,9 @@ başladı; birden fazla şirketin kendi akışlarıyla kullanabileceği bir plat
 **Tasarım kuralı:** Şirkete özel bilgi (rol, akış, atlama koşulu, form alanı, soru listesi, doküman türü) koda gömülmez;
 şablon ve veri olarak tutulur. Kodlama gibi büyük yetenekler çekirdeğe değil, `ai/` gibi ayrı servis olarak eklenir.
 
-Ürün adı henüz kesin değildir. Kodda kök ad olarak `Isdlc` kullanılır.
+Ürün adı **Specta**'dır: arayüzde (sayfa başlığı, giriş ekranı, menü, üst bar) ve belgelerde bu ad kullanılır. Kodda kök ad
+`Isdlc` olarak kalır (çözüm, namespace'ler, veritabanı, klasörler). "ISDLC" sürecin adıdır (Yazılım Geliştirme Yaşam
+Döngüsü) ve süreçten söz eden metinlerde kalır.
 
 ## 2. Teknoloji yığını
 

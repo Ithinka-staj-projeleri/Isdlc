@@ -27,4 +27,16 @@ public static class ProcessMappings
         step.Conditions,
         step.Prerequisites,
         step.IsActive);
+
+    /// <summary>The step's rule labels with the company's field names ("Bölge = Ege", not "bolge = Ege").</summary>
+    public static ProcessStepDto WithFieldNames(this ProcessStepDto step, IReadOnlyDictionary<string, string> fieldNames) =>
+        step with { ConditionLabels = StepConditions.Describe(step.Conditions, fieldNames) };
+
+    public static ProcessFlowDto WithFieldNames(this ProcessFlowDto flow, IReadOnlyDictionary<string, string> fieldNames) =>
+        flow with
+        {
+            Stages = flow.Stages
+                .Select(stage => stage with { Steps = stage.Steps.Select(step => step.WithFieldNames(fieldNames)).ToList() })
+                .ToList(),
+        };
 }

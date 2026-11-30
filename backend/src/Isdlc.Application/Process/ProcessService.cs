@@ -76,8 +76,14 @@ public class ProcessService(
                 Convert.ToBase64String(flow.RowVersion)))
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("Akış bulunamadı.");
-        return flow;
+        return flow.WithFieldNames(await FieldNamesAsync(cancellationToken));
     }
+
+    /// <summary>The company's field names by key, inactive ones too, for the rule labels.</summary>
+    private async Task<IReadOnlyDictionary<string, string>> FieldNamesAsync(CancellationToken cancellationToken) =>
+        await dbContext.CustomFields
+            .AsNoTracking()
+            .ToDictionaryAsync(field => field.Key, field => field.Label, cancellationToken);
 
     public async Task<ProjectProcessDto> GetProjectProcessAsync(int projectId, CancellationToken cancellationToken)
     {
@@ -138,6 +144,10 @@ public class ProcessService(
                 .Select(ProcessMappings.ToStepDto)
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
+        if (currentStep is not null && currentStep.Conditions.Any(c => c.Field.StartsWith(StepConditionRule.CustomPrefix, StringComparison.Ordinal)))
+        {
+            currentStep = currentStep.WithFieldNames(await FieldNamesAsync(cancellationToken));
+        }
 
         var stages = await dbContext.ProcessStages
             .AsNoTracking()

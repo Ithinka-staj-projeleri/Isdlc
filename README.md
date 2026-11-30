@@ -1,7 +1,8 @@
-# Isdlc
+# Specta
 
 ISDLC sürecini yöneten iş analizi platformu. Birden fazla şirket, her biri kendi kullanıcıları, akışları ve kayıtlarıyla
 aynı uygulamayı kullanabilir (Faz 6; kurallar [docs/multi-tenancy.md](docs/multi-tenancy.md)).
+Kodda kök ad `Isdlc` olarak kalır (çözüm, projeler, veritabanı).
 Proje kuralları için [AGENTS.md](AGENTS.md), plan ve iş dağılımı için [PLANNING.md](PLANNING.md).
 
 ## Gerekenler

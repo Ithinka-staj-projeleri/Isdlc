@@ -527,6 +527,7 @@ Sürükle-bırak isteğe bağlıdır; yukarı / aşağı yeterlidir.
 | Kopyanın kodu kullanılıyor | `409` | "Bu kodla bir akış zaten var." |
 | Aşamada aktif adım varken aşamayı pasife alma | `409` | "Aşamada aktif adımlar var; önce adımları pasife alın." |
 | Pasif aşamadaki adımı geri alma | `409` | "Önce adımın aşamasını etkinleştirin." |
+| «Hayır» dönüşü pasif adıma giden adımı geri alma | `409` | "Bu adımın «Hayır» dönüşü pasif adımlara gidiyor: {adımlar}. Önce o adımları etkinleştirin." |
 | Pasif aşamaya adım ekleme | `400` (`stageId`) | "Pasif bir aşamaya adım eklenemez." |
 | Sıra isteği eksik ya da tekrarlı | `400` | "Sıra akışın bütün aşamalarını ve adımlarını bir kez içermelidir." |
 | Sırada aktif adım pasif aşamada | `400` | "Aktif bir adım pasif bir aşamaya taşınamaz." |
