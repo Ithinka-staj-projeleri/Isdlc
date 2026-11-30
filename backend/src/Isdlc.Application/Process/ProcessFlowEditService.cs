@@ -202,6 +202,18 @@ public class ProcessFlowEditService(
             {
                 throw new ConflictException("Önce adımın aşamasını etkinleştirin.");
             }
+
+            // A "Hayır" never goes to an inactive step (the step form refuses it too).
+            var inactiveTargets = OrderedSteps(flow)
+                .Where(s => !s.IsActive && step.NoJumps.Any(j => j.TargetStepId == s.Id))
+                .Select(s => s.Code)
+                .ToList();
+            if (inactiveTargets.Count > 0)
+            {
+                throw new ConflictException(
+                    $"Bu adımın «Hayır» dönüşü pasif adımlara gidiyor: {string.Join(", ", inactiveTargets)}. "
+                    + "Önce o adımları etkinleştirin.");
+            }
         }
         else
         {
