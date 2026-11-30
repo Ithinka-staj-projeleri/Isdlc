@@ -1,13 +1,15 @@
 # Uçtan Uca Demo Senaryosu
 
 Platformun baştan sona gösterimi: bir talebin e-postadan açılıp süreçte ilerlemesi, projede çalışılması ve aynı uygulamayı
-kullanan ikinci bir şirketin açılması. Süre: yaklaşık **30 dakika**. Sorumlu: Erva.
-Durum: **Faz 4, 5 ve 6 ile baştan yazıldı** (Faz 5 · F10 ve Faz 6 · T8). Denendiği tarih ve kapsam en altta.
+kullanan ikinci bir şirketin açılıp kendi akışını kurması. Süre: yaklaşık **36 dakika**. Sorumlu: Erva.
+Durum: **Faz 4, 5 ve 6 ile baştan yazıldı** (Faz 5 · F10 ve Faz 6 · T8), **Faz 7 ile güncellendi** (A11: yetkiler, talep
+alanları, akış düzenleme). Denendiği tarih ve kapsam en altta.
 
 Anlatılacak hikâye: *"Bir talep sisteme girdiği andan itibaren şirketin kendi akışında kimin ne yapacağı belli: sistem
 sırayı, yetkiyi ve onayları takip ediyor, sırası gelene haber veriyor. Seviye, uygunluk, riskler, toplantılar ve açık
 konular projenin içinde. Yapay zekâ öneri hazırlıyor, kaydı kişi yapıyor. Aynı uygulamayı başka bir şirket de kendi
-kullanıcıları ve akışlarıyla kullanabiliyor; iki şirket birbirinin hiçbir kaydını görmüyor."*
+kullanıcıları ve akışlarıyla kullanabiliyor; iki şirket birbirinin hiçbir kaydını görmüyor. Şirket, kimin ne yapacağını,
+talep formunu ve akışını kod yazmadan kendisi değiştiriyor."*
 
 ## Hazırlık (demodan önce)
 
@@ -17,7 +19,7 @@ kullanıcıları ve akışlarıyla kullanabiliyor; iki şirket birbirinin hiçbi
 | 2 | Gizli ayarlar | `Jwt:SigningKey` ve `Identity:TestPassword` tanımlı olmalı (README → Backend) |
 | 3 | Yapay zekâ servisi | `ai/.env` içinde `GEMINI_API_KEY`, sonra `docker compose --profile ai up -d --build`. Yeni talep formunda "E-postadan doldur (yapay zekâ)" görünüyor mu kontrol et |
 | 4 | Uygulama | API (`dotnet run --project backend/src/Isdlc.Api`) ve frontend (`frontend` klasöründe `npm start`): http://localhost:4200 |
-| 5 | **Üç tarayıcı penceresi** | 1: normal pencere, **Elif Yılmaz** (İş Analisti). 2: gizli pencere, **Mert Kaya** (Yazılım Departman Yöneticisi). 3: başka bir tarayıcı (ya da ikinci profil), **Platform Yöneticisi** (`platform@isdlc.local`). Aynı tarayıcının iki gizli penceresi oturumu paylaşır; üçüncü kişi için ayrı tarayıcı gerekir |
+| 5 | **Üç tarayıcı penceresi** | 1: normal pencere, **Elif Yılmaz** (Analiz adımları). 2: gizli pencere, **Mert Kaya** (Onay ve karar). 3: başka bir tarayıcı (ya da ikinci profil), **Platform Yöneticisi** (`platform@isdlc.local`). Aynı tarayıcının iki gizli penceresi oturumu paylaşır; üçüncü kişi için ayrı tarayıcı gerekir |
 | 6 | Metinler | Aşağıdaki "Sahte e-posta" ve "Sahte toplantı notu" panoya hazır olsun. Ses kaydı denenecekse sahte bir kayıt (kendi sesinle okunmuş not) hazırla |
 | 7 | Prova | Senaryoyu bir kez baştan sona dene; sonra 1. adımı tekrarla |
 
@@ -27,14 +29,15 @@ geçici parolası demo sırasında ekranda üretilir.
 
 ### Demodaki kişiler
 
-| Kişi | Şirket · rol | Ne yapar |
+| Kişi | Şirket · yetki | Ne yapar |
 | --- | --- | --- |
-| Elif Yılmaz (`elif.yilmaz@isdlc.local`) | Ithinka · İş Analisti | Talebi e-postadan açar, süreci yürütür: uygunluk, seviye, tutanak, açık konu, risk |
-| Mert Kaya (`mert.kaya@isdlc.local`) | Ithinka · Yazılım Departman Yöneticisi, Şirket Yöneticisi | Teklifi onaylar (10. adım); zildeki "onayınızı bekliyor" bildirimiyle gelir |
-| Ayşe Demir | Ithinka · Proje Yöneticisi | Talebin proje yöneticisi; 9. adımı (zaman ve kaynak planı) yapar |
-| Can Öztürk | Ithinka · Yazılım Geliştirici | Toplantı notunda aksiyon sahibi; profili ve iş yükü gösterilir |
+| Elif Yılmaz (`elif.yilmaz@isdlc.local`) | Ithinka · Analiz adımları | Talebi e-postadan açar, süreci yürütür: uygunluk, seviye, tutanak, açık konu, risk |
+| Mert Kaya (`mert.kaya@isdlc.local`) | Ithinka · Onay ve karar, Şirket Yöneticisi | Teklifi onaylar (10. adım); zildeki "onayınızı bekliyor" bildirimiyle gelir |
+| Ayşe Demir | Ithinka · Proje yönetimi adımları | Talebin proje yöneticisi; 9. adımı (zaman ve kaynak planı) yapar |
+| Can Öztürk | Ithinka · Geliştirme | Toplantı notunda aksiyon sahibi; profili ve iş yükü gösterilir |
 | Platform Yöneticisi (`platform@isdlc.local`) | Şirketi yok | Yeni şirketi açar; şirketlerin kayıtlarını göremez |
-| Deniz Aydın (`deniz.aydin@ornek-lojistik.example`) | Örnek Lojistik A.Ş. · İş Analisti, Şirket Yöneticisi | Demo sırasında açılır; kullanıcı ekler, yapay zekâ ayarlarını yapar |
+| Deniz Aydın (`deniz.aydin@ornek-lojistik.example`) | Örnek Lojistik A.Ş. · Şirket Yöneticisi; yetkisiz açılır, kendine Analiz adımları verir | Demo sırasında açılır; kullanıcı ekler, yetki verir, talep alanı ve akışa adım ekler, talebi yürütür |
+| Ece Kurt (`ece.kurt@ornek-lojistik.example`) | Örnek Lojistik A.Ş. · Onay ve karar | Demoda Deniz ekler; giriş yapmaz |
 
 ## Akış
 
@@ -46,7 +49,7 @@ Pencere 1 → Elif.
 
 | # | Ekran | Yapılacak | Görülmesi gereken |
 | --- | --- | --- | --- |
-| 1.1 | Giriş | Elif olarak giriş yap | Üst barda "ISDLC · Ithinka" ve "Elif Yılmaz · İş Analisti" |
+| 1.1 | Giriş | Elif olarak giriş yap | Üst barda "ISDLC · Ithinka" ve "Elif Yılmaz" |
 | 1.2 | Gösterge Paneli | Göster | "Merhaba, Elif"; özet kartları, **Bana bekleyen adımlar** (her satır projenin Süreç sekmesine gider), **Ekip iş yükü** (kişi başına açık konu ve bekleyen adım), aşamalara göre aktif kayıtlar ve seviye dağılımı, son hareketler |
 | 1.3 | Menü → Süreç Kütüphanesi | Göster | Beş akış (Yeni Yazılım Projesi 19 adım, Ek Modül 17, Süreç İyileştirme 8, Kaynak Planlama 8, Faturalama 6). Yeni Yazılım Projesi: 4 aşama, 4 karar noktası, 1 onay adımı; 4. adımda "Yalnızca dış talepte · Teklif hazırlanacaksa" ve "Hayır ise: Talep kapanır — Reddedildi" |
 
@@ -110,7 +113,7 @@ Sorumlu seçerken herkesin elindeki iş görünüyor."*
 | --- | --- | --- | --- |
 | 5.1 | Süreç | 6 ve 7. adımları tamamla | Mevcut adım 8 · Riskler belirlenir |
 | 5.2 | Riskler | "+ Risk ekle": *ERP stok servislerinin dokümantasyonu eksik*, Teknik, sorumlu Can Öztürk, olasılık 4, etki 4, önleyici aksiyon *Servis sahibiyle teknik çalıştay; POC ile doğrulama*. Kaydet | Listede `RSK-001`, *4 × 4*, **16 · Yüksek**; ısı haritasında 4 × 4 hücresinde 1 |
-| 5.3 | Süreç | 8. adımı tamamla | Mevcut adım **9 · Zaman ve kaynak planlanır**; butonlar yerine "Bu adım Proje Yöneticisi tarafından yapılır." Analist geçemez |
+| 5.3 | Süreç | 8. adımı tamamla | Mevcut adım **9 · Zaman ve kaynak planlanır**; butonlar yerine "Bu adım için «Proje yönetimi adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: Mert Kaya." Analist geçemez |
 | 5.4 | Pencere 2 → Ayşe Demir | Zil: *"20 · RSK-001 yüksek risk (skor 16)"* ve atanma bildirimi. Proje → Süreç → 9. adımı tamamla | Mevcut adım **10 · Teklif ve Anlaşma**: "Bu adım Yazılım Departman Yöneticisi tarafından onaylanır." |
 | 5.5 | Pencere 2 → çıkış, Mert Kaya | Zil: *"20 · 10 onayınızı bekliyor."* Bildirime tıkla. Süreç → 10. adım: seçenekler "Evet → sonraki adım", "Hayır → 9 adımına dön", "Talebi reddet…". **Evet** | Mevcut adım **11**. Bildirim okundu |
 
@@ -131,32 +134,52 @@ Pencere 1 → Elif.
 
 *Anlatım: "Projede olan her şey tek yerde ve kayıtlar silinmiyor."*
 
-### 7. İkinci şirket (5 dk)
+### 7. İkinci şirket (6 dk)
 
 Pencere 3 → Platform Yöneticisi.
 
 | # | Ekran | Yapılacak | Görülmesi gereken |
 | --- | --- | --- | --- |
 | 7.1 | Giriş | `platform@isdlc.local` ile gir | Doğrudan **Şirketler** ekranı; menüde yalnızca bu var. Listede Ithinka (7 kullanıcı) |
-| 7.2 | "+ Yeni şirket" | Ad *Örnek Lojistik A.Ş.*, kod *ornek-lojistik*; ilk yönetici *Deniz Aydın*, *deniz.aydin@ornek-lojistik.example*, İş Analisti. Geçici parola form tarafından üretilir. **Şirketi aç** | "Örnek Lojistik A.Ş. açıldı. İlk yönetici …, geçici parola …. Kişiye iletin; ilk girişte değiştirecek." Listede 1 kullanıcıyla yeni şirket |
-| 7.3 | Çıkış → Deniz ile geçici parolayla giriş | — | **Parolanızı değiştirin** ekranı; başka bir sayfaya gidilemez. Yeni parola (en az 12 karakter) → panel |
-| 7.4 | Gösterge Paneli | Göster | "Merhaba, Deniz"; her sayı 0; ekip iş yükünde yalnızca Deniz. Üst barda "Örnek Lojistik A.Ş." Menüde **Yönetim → Kullanıcılar, Şirket Ayarları** |
-| 7.5 | Süreç Kütüphanesi | Göster | Aynı beş akış, şirketin kendi kopyası olarak |
+| 7.2 | "+ Yeni şirket" | Ad *Örnek Lojistik A.Ş.*, kod *ornek-lojistik*; ilk yönetici *Deniz Aydın*, *deniz.aydin@ornek-lojistik.example*. Geçici parola form tarafından üretilir. **Şirketi aç** | Formda yöneticiye rol ya da yetki sorulmaz: "Hesap yetkisiz açılır; kişi süreçte de çalışacaksa kendine yetki verir." Açılınca: "Örnek Lojistik A.Ş. açıldı. İlk yönetici …, geçici parola …. Kişiye iletin; ilk girişte değiştirecek." Listede 1 kullanıcıyla yeni şirket |
+| 7.3 | Çıkış → Deniz ile geçici parolayla giriş | — | **Parolanızı değiştirin**: "Geçici parolayla giriş yaptınız. Devam etmek için kendi parolanızı belirleyin." Başka bir sayfaya gidilemez. Yeni parola (en az 12 karakter) → panel |
+| 7.4 | Gösterge Paneli | Göster | "Merhaba, Deniz"; her sayı 0; ekip iş yükünde yalnızca Deniz. Üst barda "Örnek Lojistik A.Ş." Menüde **Yönetim → Kullanıcılar, Talep Alanları, Şirket Ayarları** |
+| 7.5 | Süreç Kütüphanesi | Göster | Aynı beş akış, şirketin kendi kopyası olarak; Deniz için **Akışı düzenle** düğmesi |
 | 7.6 | Arama | *stok* yaz | **Sonuç bulunamadı.** Ithinka'nın projesi görünmez |
 | 7.7 | Adres çubuğuna Ithinka projesinin adresini yapıştır (pencere 1'den kopyala) | — | **Proje bulunamadı.** |
-| 7.8 | Yönetim → Kullanıcılar → "+ Yeni kullanıcı" | *Ece Kurt*, Yazılım Departman Yöneticisi. Kaydet | Listede Ece Kurt, durum "Geçici parola"; "Geçici parola ver" düğmesi |
-| 7.9 | Talepler → "+ Yeni talep" | **E-postadan doldur** bölümü yok. *Filo Bakım Takibi*, iç talep, kaydet | **No 1**: numaralar her şirkette 1'den başlar |
-| 7.10 | Yönetim → Şirket Ayarları | İki anahtar da kapalı. Yalnızca **Yapay zekâ yardımcıları açık**'ı işaretle, kaydet | "Ayarlar kaydedildi." Tutanak formunda **Ses kaydından metne çevir** görünür; karar ve aksiyon önerisi ile e-posta yardımcısı kapalı kalır, çünkü metin dışarı gönderilmiyor |
+| 7.8 | Talepler → "+ Yeni talep" | — | Form açılmaz: "Talep açmak için «Analiz adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Aydın." Yönetici de yetkisiz başlar |
+| 7.9 | Yönetim → Kullanıcılar → Deniz → **Düzenle** | **Hazır set**: *İş Analisti*. Kaydet | Set yalnızca kutuları işaretler: **Analiz adımları**. Listede Deniz · "Şirket yöneticisi" · Analiz adımları. Yeniden giriş gerekmez |
+| 7.10 | "+ Yeni kullanıcı" | *Ece Kurt*, *ece.kurt@ornek-lojistik.example*, hazır set *Yazılım Departman Yöneticisi*. Kaydet | Listede Ece Kurt · **Onay ve karar** · "Geçici parola"; "Geçici parola ver" düğmesi |
+| 7.11 | Yönetim → Şirket Ayarları | İki anahtar da kapalı. Yalnızca **Yapay zekâ yardımcıları açık**'ı işaretle, kaydet | "Ayarlar kaydedildi." Tutanak formunda **Ses kaydından metne çevir** görünür; karar ve aksiyon önerisi ile e-posta yardımcısı kapalı kalır, çünkü metin dışarı gönderilmiyor |
 
-*Anlatım: "Aynı uygulama, ayrı şirketler. Her şirket kendi kullanıcısını kendisi yönetiyor, akışları şablondan geliyor ve
-değiştirebiliyor. Yapay zekâya ne gönderileceğine şirket karar veriyor: kayıt dışarı çıkmadan metne çevrilebilir, metnin
-dış modele gitmesi ayrı bir izin."*
+*Anlatım: "Aynı uygulama, ayrı şirketler. Her şirket kendi kullanıcısını kendisi yönetiyor. Unvan yok, yetki var: kişiye
+akışta ne yapacaksa o işaretleniyor; yetkisi olmayan ekranda kimden isteyeceğini görüyor. Yapay zekâya ne gönderileceğine
+şirket karar veriyor: kayıt dışarı çıkmadan metne çevrilebilir, metnin dış modele gitmesi ayrı bir izin."*
+
+### 8. Şirketin kendi akışı (6 dk)
+
+Pencere 3 → Deniz. Örnek Lojistik'in Ege'deki taleplerinde depo yerinde incelenmeli; bunu şirket kendisi ekler.
+
+| # | Ekran | Yapılacak | Görülmesi gereken |
+| --- | --- | --- | --- |
+| 8.1 | Yönetim → Talep Alanları → "+ Yeni alan" | Alan adı *Bölge* (anahtar kendiliğinden *bolge*), tür *Seçim*, seçenekler *Marmara*, *Ege*, *İç Anadolu* (her satıra bir), **Zorunlu**. Kaydet | Listede "1 · Bölge · Zorunlu · Marmara · Ege · İç Anadolu · bolge · Seçim · Aktif" |
+| 8.2 | Süreç Kütüphanesi → **Akışı düzenle** → 1. aşamanın altında "+ Adım ekle" | Metin *Depo yerinde incelenir. Ege bölgesindeki taleplerde depo ziyaret edilir; görülenler ziyaret tutanağına yazılır.* Kim yapar: *Analiz adımları*. "+ Ön koşul ekle" → *En az bir toplantı tutanağı var*. "+ Kural ekle" → *Bölge* · *eşittir* · *Ege*. Kaydet | Aşamanın sonunda **Adım 10**, altında "bolge = Ege" ve "Ön koşul: En az bir toplantı tutanağı var"; teklif adımları birer numara kayar (11, 12…) |
+| 8.3 | Yeni adımda ↑ | Yedi kez ↑; 2. adımın altına gelince **Sırayı kaydet** | Kaydedene kadar "Sıra değişti ama henüz kaydedilmedi." Kaydedince yeni adım **Adım 3**, eski 3–9 4–10 olur |
+| 8.4 | Talepler → "+ Yeni talep" | Formun sonunda **Şirkete Özel Bilgiler → Bölge \***. *Depo Stok Takibi*, talep sahibi *Ege Depo Birimi*, ileten *Selin Koç*, açıklama, e-posta, kurum içi. Bölge'yi boş bırakıp kaydet; sonra *Ege* seç, kaydet | Önce Bölge'nin altında "Bu alan zorunludur." Sonra **No 1**: numaralar her şirkette 1'den başlar |
+| 8.5 | Süreç | 1. ve 2. adımı tamamla | Mevcut adım **3 · Depo yerinde incelenir**; "Adımı tamamla" yerine "Bu adımı tamamlamadan önce: En az bir toplantı tutanağı girilmeli." ve **Tutanaklara git** |
+| 8.6 | **Tutanaklara git** → "+ Tutanak oluştur" | Tür *Müşteri Ziyareti*, dönüş tarihi, katılımcılar (Deniz Aydın; Selin Koç · Ege Depo Birimi), gündem. Kaydet; Süreç'e dön | `TT-001`. 3. adımda **Adımı tamamla** geldi; tamamlayınca mevcut adım 4 |
+| 8.7 | "+ Yeni talep" | *Filo Bakım Takibi*, Bölge *Marmara*. Kaydet → Süreç | **No 2**; 3. adım "Atlanır · bolge = Ege". Kural yalnızca Ege'de çalışır |
+
+*Anlatım: "Şirket kendi formuna alan ekledi, kendi akışına adım ekledi ve sıraladı; adımın kimin işi olduğunu, ne olmadan
+geçilemeyeceğini ve hangi taleplerde yapılacağını seçti. Kod değişmedi. Ön koşul sağlanmadan adım geçilemiyor; ekran ne
+eksikse oraya götürüyor. Değişiklik yalnızca Örnek Lojistik'in akışında: Ithinka'nın akışı aynı."*
 
 ### Kapanış (1 dk)
 
 Pencere 1 → Elif → Gösterge Paneli: **Son hareketler**'de demoda yapılanlar, **Yüksek riskler**'de `RSK-001`, **Ekip iş
-yükü**'nde Can'ın açık konuları. Örnek Lojistik'in talebi burada görünmez. Sonraki adımlar: şirketin kendi akışını ekrandan
-düzenlemesi, yapay zekâ ile şirket formlarının (DOCX) doldurulması (bkz. [ai-vision.md](ai-vision.md)).
+yükü**'nde Can'ın açık konuları. Örnek Lojistik'in talepleri burada görünmez; Süreç Kütüphanesi'nde Ithinka'nın akışı
+değişmemiştir (3. adım hâlâ "Talep kayda alınır"). Sonraki adım: şirket formlarının yapay zekâ ile doldurulması (DOCX; bkz.
+[ai-vision.md](ai-vision.md)).
 
 ## Sahte e-posta
 
@@ -210,6 +233,9 @@ Barkod okuyucu olarak telefon kamerasının yeterli olacağı varsayılıyor.
 | İkinci şirkette giriş "E-posta veya parola hatalı" diyor | Geçici parola yanlış kopyalandı. 7.2'deki mesaj parolayı bir kez gösterir; mesajı kapatmadan kopyala |
 | Seviye / uygunluk cevabı işaretlenmedi | Önceki tıklama kaydedilirken butonlar kilitliydi; bir saniye bekleyip tekrar tıkla |
 | Zilde bildirim görünmüyor | Zil dakikada bir yenilenir; sayfayı yenile |
+| Talep formu açılmıyor, "yetkisi gerekir" yazıyor | Beklenen davranış (7.8). Kullanıcılar'dan kişiye Analiz adımları verilir; yeniden giriş gerekmez, sayfayı yenile |
+| Yeni adım yerinde durmuyor | ↑ / ↓ sırayı yalnızca ekranda değiştirir; **Sırayı kaydet** denmeden kaydedilmez (8.3) |
+| "Akış bu arada değişti; sayfayı yenileyin." | Aynı akış başka bir pencerede de düzenlendi. Sayfayı yenile, değişikliği tekrar yap |
 | "Proje bu arada başka bir adıma geçti" | İki pencerede aynı projede işlem yapıldı; ekran kendini yeniler, devam et |
 
 ## Denendi
@@ -223,3 +249,8 @@ Bütün adımlar temiz veritabanında, uygulamada denendi; tablolardaki ekran me
   (`POST /projects/{id}/meetings/transcript`); düğme 7.10'da ekranda denenmişti. Bulunanlar: e-posta yardımcısı talep kaynağını
   boş bırakabiliyor (2.1), tutanak önerisi yarım dakika kadar sürüyor (4.3), kayıt bağlantısı açık konunun düzenleme
   penceresinde (4.6). Belge bunlara göre düzeltildi.
+- **30 Kasım 2026 (Faz 7):** 7.3–7.5, 7.8–7.10 ve 8 ekranda denendi. 7.2'de şirket API ile açıldı (Platform Yöneticisi
+  ekranı 25 Kasım'da denenmişti; ilk yönetici alanlarındaki yeni açıklama koddan alındı). 8.6'daki tutanak API ile girildi
+  (tutanak formu 4. bölümde denendi); 8.7'deki talep API ile açılıp Süreç sekmesinde bakıldı. Bulunanlar: kural etiketi
+  alanın adı yerine anahtarını gösteriyor ("bolge = Ege"); sayfa dili `en` olduğu için büyük harfli başlıklarda "İ" yerine
+  "I" çıkıyor ("ŞIRKETE ÖZEL BILGILER", "YETKILER").
