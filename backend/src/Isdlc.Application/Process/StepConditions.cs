@@ -105,17 +105,19 @@ public static class StepConditions
     /// The rules as the screens show them, one label per rule. The three rules of Faz 4 keep their old labels
     /// ("Yalnızca dış talepte", "Teklif hazırlanacaksa", "Seviye 2 ve üstü").
     /// </summary>
-    public static IReadOnlyList<string> Describe(IEnumerable<StepConditionRule> conditions) =>
-        conditions.Select(Describe).ToList();
+    /// <param name="fieldNames">The company's field names by key; a field missing from it shows its key.</param>
+    public static IReadOnlyList<string> Describe(
+        IEnumerable<StepConditionRule> conditions, IReadOnlyDictionary<string, string>? fieldNames = null) =>
+        conditions.Select(rule => Describe(rule, fieldNames)).ToList();
 
-    public static string Describe(StepConditionRule rule) => rule switch
+    public static string Describe(StepConditionRule rule, IReadOnlyDictionary<string, string>? fieldNames = null) => rule switch
     {
         { Field: StepConditionRule.Source, Op: ConditionOperator.Equals, Value: "External" } => "Yalnızca dış talepte",
         { Field: StepConditionRule.RequiresOffer, Op: ConditionOperator.Equals, Value: "true" } => "Teklif hazırlanacaksa",
         { Field: StepConditionRule.Level, Op: ConditionOperator.AtLeast } => $"Seviye {rule.Value} ve üstü",
-        { Op: ConditionOperator.IsSet } => $"{FieldName(rule.Field)} doluysa",
-        { Op: ConditionOperator.IsNotSet } => $"{FieldName(rule.Field)} boşsa",
-        _ => $"{FieldName(rule.Field)} {OperatorText(rule.Op)} {ValueName(rule.Field, rule.Value)}",
+        { Op: ConditionOperator.IsSet } => $"{FieldName(rule.Field, fieldNames)} doluysa",
+        { Op: ConditionOperator.IsNotSet } => $"{FieldName(rule.Field, fieldNames)} boşsa",
+        _ => $"{FieldName(rule.Field, fieldNames)} {OperatorText(rule.Op)} {ValueName(rule.Field, rule.Value)}",
     };
 
     private static string? ValueOf(string field, ConditionContext context) => field switch
@@ -151,14 +153,15 @@ public static class StepConditions
         return null;
     }
 
-    private static string FieldName(string field) => field switch
+    private static string FieldName(string field, IReadOnlyDictionary<string, string>? fieldNames) => field switch
     {
         StepConditionRule.Source => "Talep kaynağı",
         StepConditionRule.RequestType => "Talep türü",
         StepConditionRule.RequiresOffer => "Teklif",
         StepConditionRule.Level => "Seviye",
         _ when field.StartsWith(StepConditionRule.CustomPrefix, StringComparison.Ordinal) =>
-            field[StepConditionRule.CustomPrefix.Length..],
+            fieldNames?.GetValueOrDefault(field[StepConditionRule.CustomPrefix.Length..])
+                ?? field[StepConditionRule.CustomPrefix.Length..],
         _ => field,
     };
 

@@ -242,6 +242,17 @@ public class StepConditionsTests
         Assert.Equal(expected, StepConditions.Describe(new StepConditionRule(field, op, value)));
     }
 
+    [Fact]
+    public void Describe_CompanyField_ShowsItsName_AndItsKeyWhenTheNameIsUnknown()
+    {
+        var names = new Dictionary<string, string> { ["bolge"] = "Bölge" };
+
+        Assert.Equal(["Bölge = Ege", "sozlesme-no doluysa"], StepConditions.Describe(
+            [new StepConditionRule("custom:bolge", ConditionOperator.Equals, "Ege"),
+             new StepConditionRule("custom:sozlesme-no", ConditionOperator.IsSet, null)],
+            names));
+    }
+
     // ---- JSON: the seed files and the column ----
 
     [Fact]
