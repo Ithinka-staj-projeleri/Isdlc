@@ -63,4 +63,8 @@ export class SidebarComponent {
     isPlatformAdmin: this.auth.isPlatformAdmin(),
     isTenantAdmin: this.auth.isTenantAdmin(),
   }));
+
+  /** Under the product name: the signed-in user's company; the Platform Administrator has none. */
+  protected readonly subtitle = computed(() =>
+    this.auth.isPlatformAdmin() ? 'Platform Yönetimi' : this.auth.user()?.tenant?.name ?? '');
 }
