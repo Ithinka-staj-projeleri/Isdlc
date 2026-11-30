@@ -109,8 +109,8 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(options =>
     {
-        options.SwaggerEndpoint("/openapi/v1.json", "Isdlc API v1");
-        options.DocumentTitle = "Isdlc API";
+        options.SwaggerEndpoint("/openapi/v1.json", "Specta API v1");
+        options.DocumentTitle = "Specta API";
     });
 }
 
