@@ -26,7 +26,8 @@ entity, API ve ekranını uçtan uca yazar.
 | **5 — Takım çalışması** (kapatıldı) | Zaman çizelgesi, tutanak aksiyonları, ses kaydından tutanak, e-postadan talep, demo | Proje özeti, panel eklemeleri | Genel arama, bağlantıyı kopyala, kişi profili |
 | **6 — Çok şirketli yapı** (T1–T8 yapıldı, demo provada denendi) | Sözleşme, şirket başına seed, yapay zekâ ayarları, belgeler ve demo | Ayrım altyapısı (`TenantId`, filtre, migration) | Platform ve şirket yönetimi, yönetim ekranları |
 | **7 — Ayarlanabilirlik** (onaylandı) | Sözleşme, adım ön koşulları, atlama koşulları, akış düzenleme (backend), demo | Şirkete özel alanlar, akış düzenleme ekranı, yapay zekâ modeli ve kullanım | Unvandan yetkiye, yetki ekranları |
-| **8+ — Entegrasyonlar** (yol haritası) | Faz 7 biterken planlanır | | |
+| **8 — Görevler** (taslak, onay bekliyor) | Görevler ve aşamalar (backend, ekran), proje şablonları, demo | Sözleşme, dosya depolama ve belge ekleme, akışın sökülmesi | Soru seti düzenleme, yetkilerin yeni anlamı |
+| **9+ — Entegrasyonlar** (yol haritası) | Faz 8 biterken planlanır | | |
 
 Faz 6'dan sonraki yön ve gerekçesi: Bölüm 6 (Yol haritası).
 
@@ -125,6 +126,28 @@ Onaylandı (26 Kasım 2026). Sözleşme: [docs/configurability.md](docs/configur
 
 **Bitiş koşulu:** Platform yeni bir şirket ve yönetici hesabı açar; yönetici kullanıcı ekleyip yetki verir, akışına adım ve
 talep formuna alan ekler. Bir talep bu akışta yürür ve işi yapılmamış adım geçilemez. Bütün testler yeşil.
+
+### Faz 8 — Sabit akıştan görevlere
+
+Taslak (1 Aralık 2026), ekip onayı bekliyor. Akış motoru kalkar; Linear gibi her proje kendi aşamalarını ve görevlerini taşır.
+Kapsamı:
+- **Görevler:** Proje içinde aşama ve görev; göreve birden fazla sorumlu, etiket, öncelik, termin. Durumlar sabit: Bekleyen,
+  Yapılacak, Devam Ediyor, İncelemede, Tamamlandı, İptal Edildi, Mükerrer.
+- **Sıra:** Görev, beklediği görevler bitmeden başlatılamaz (görevler arası bekleme bağlantısı).
+- **Tek liste:** Talepler ve Projeler birleşir; talep, projenin "Değerlendirmede" durumudur.
+- **Belgeler:** Göreve PDF, Excel ve Word eklenir; şimdilik lokal diskte saklanır.
+- **Yeni şirket boş başlar:** Akış, doküman türü ve soru seti kopyalanmaz; şirket soru setlerini kendi ekranından girer.
+- **Yetkiler üçe iner:** Analiz (talep açar), Proje Yönetimi (aşamaları yönetir, projeyi kapatır), Onay (ret / erteleme;
+  "Onay gerekir" işaretli görevi "Tamamlandı"ya yalnızca o alır).
+- **Menüler kalır:** Risk, Açık Konu, Tutanak, Gereksinim, Seviye ve Uygunluk her şirkette açık.
+- **Ithinka'ya bağlı hiçbir şey kalmaz:** akış şablonları, doküman türleri ve talep formundaki "Teklif hazırlanacak mı"
+  ile NDA alanları silinir. Proje şablonları genel bir özellik olur; her şirket kendi şablonunu kurar. Süreç İyileştirme
+  ve ek geliştirme kalır, akış yerine görevleri olur.
+
+İşler, kararlar ve sıra: [docs/phase-8-plan.md](docs/phase-8-plan.md).
+
+**Bitiş koşulu:** Yeni şirket boş açılır; projede aşama ve görev eklenir, göreve sorumlular, etiket ve belge verilir, görev
+durumlar arasında ilerler. Ithinka kendi projelerinde aynı yapıyla çalışır. Akış motorunun kodu kalmaz, bütün testler yeşil.
 
 ## 3. Birlikte çalışma kuralları
 
@@ -226,6 +249,7 @@ iş analizinden geliştirmeye (kodlama) bağlanabilmek. Bunun için yeni bir pro
 | --- | --- | --- |
 | **6 — Çok şirketli yapı** | `TenantId`, global filtre, şirket başına şablon kopyası, Platform ve Şirket Yöneticisi ([phase-6-plan.md](docs/phase-6-plan.md)) | Aynı kurulumda birbirinden ayrı birden fazla şirket |
 | **7 — Şirkete göre ayarlanabilirlik** | Roller veriye (şirketin tanımladığı roller; adımın sorumlu ve onaylayan rolü bunlardan seçilir). Atlama koşulları sabit üç alan yerine kayıt alanlarına bakan kurallar olarak tanımlanır. Akış düzenleme ekranı (aşama ve adım ekleme, çıkarma, sıralama; migration gerekmez). Formlara şirkete özel ek alanlar (tanımı şirket verisinde, değeri kayıtta). Şirket başına yapay zekâ modeli ve kullanım takibi | Başka bir şirket kendi akışını, rollerini ve form alanlarını kod değişmeden kurar; bu şirketin akışları da aynı motorda bir şablon olur |
-| **8 ve sonrası — Entegrasyonlar** | GitHub / Azure DevOps bağlantısı; akış adımından iş (issue, görev) açma ve durumunu geri okuma; kodlama ajanı ayrı servis olarak; e-posta ve takvim bağlantıları | İş analizinden geliştirmeye kesintisiz geçiş |
+| **8 — Sabit akıştan görevlere** | Akış motoru kalkar; her proje kendi aşamalarını ve görevlerini taşır (Linear gibi). Sabit durumlar, birden fazla sorumlu, etiket, görev ekleri; yeni şirket boş başlar ([phase-8-plan.md](docs/phase-8-plan.md)) | Her şirket çalışma şeklini kendi projelerinde kurar; sabit akış yok |
+| **9 ve sonrası — Entegrasyonlar** | GitHub / Azure DevOps bağlantısı; görevden dış iş (issue) açma ve durumunu geri okuma; kodlama ajanı ayrı servis olarak; e-posta ve takvim bağlantıları | İş analizinden geliştirmeye kesintisiz geçiş |
 
 Faz 7 ve sonrasının iş listesi ve sorumluları, bir önceki faz biterken o fazın plan dosyasında (`docs/phase-N-plan.md`) yazılır.
