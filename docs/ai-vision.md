@@ -203,7 +203,7 @@ Kesin model, ajan geliştirmesine başlanırken `data-model.md`'ye eklenir. Yeni
 - Müşteri verisinin hangi yapay zekâ servisine, hangi koşullarda gönderileceği şirket kararıdır; karar alınmadan geliştirmeye başlanmaz.
 - Kişisel veriler (ad, telefon, e-posta) modele gönderilmeden önce maskelenir.
 - Her ajan çalıştırmasında hangi verinin gönderildiği denetim kaydına yazılır.
-- `RequiresNda` işaretli projelerde ajan varsayılan olarak kapalıdır.
+- Gizlilik sözleşmesi (NDA) gereken projelerde ajan varsayılan olarak kapalıdır. (Faz 8 · karar 15e ile `RequiresNda` alanı kalktı; şirket isterse talep formuna kendi alanı olarak ekler.)
 
 ## Kalite ölçümü
 

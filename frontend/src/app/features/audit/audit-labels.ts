@@ -92,6 +92,7 @@ const FIELD_LABELS: Record<AuditEntityType, Record<string, string>> = {
         RequesterContact: 'İletişim',
         Notes: 'Notlar',
         RequiresOffer: 'Teklif hazırlanacak',
+        // Removed in Faz 8 (karar 15e); kept so the history of older projects still reads in Turkish.
         RequiresNda: 'Gizlilik sözleşmesi (NDA)',
         CustomValues: 'Şirkete özel bilgiler',
         BusinessAnalystId: 'İş analisti',

@@ -239,7 +239,6 @@ public class ProjectService(
         project.RequesterContact = TrimToNull(request.RequesterContact);
         project.Notes = TrimToNull(request.Notes);
         project.RequiresOffer = request.RequiresOffer!.Value;
-        project.RequiresNda = request.RequiresNda;
         project.BusinessAnalystId = request.BusinessAnalystId;
         project.ProjectManagerId = request.ProjectManagerId;
         project.RequestDate = request.RequestDate!.Value;
@@ -441,7 +440,6 @@ public class ProjectService(
             p.RequesterContact,
             p.Notes,
             p.RequiresOffer,
-            p.RequiresNda,
             p.Status,
             p.CurrentStep != null
                 ? new CurrentStepSummaryDto(

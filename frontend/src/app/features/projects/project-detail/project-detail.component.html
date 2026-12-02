@@ -155,8 +155,6 @@
             <dd>{{ p.projectManager?.fullName ?? 'Atanmadı' }}</dd>
             <dt>Bitiş</dt>
             <dd>{{ (p.dueDate | dateOnly) || '—' }}</dd>
-            <dt>Gizlilik sözleşmesi (NDA)</dt>
-            <dd>{{ p.requiresNda ? 'Gerekiyor' : 'Gerekmiyor' }}</dd>
             <dt>Son güncelleme</dt>
             <dd>{{ (p.updatedAt | localDate) || '—' }}</dd>
           </dl>

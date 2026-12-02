@@ -217,13 +217,12 @@ public class ProjectServiceTests(DatabaseFixture database)
         var analyst = await NewUserAsync(Permission.Analysis);
         var manager = await NewUserAsync(Permission.ProjectManagement);
 
-        var created = await CreateAsync(analyst, Request(analyst) with { ProjectManagerId = manager, RequiresNda = true });
+        var created = await CreateAsync(analyst, Request(analyst) with { ProjectManagerId = manager });
         var read = (await AsAsync(null, s => s.GetAsync(created.Id, CancellationToken.None))).Result;
 
         // CustomValues is a dictionary, which records compare by reference: compared by content on its own.
         Assert.Equal(created with { CustomValues = read.CustomValues }, read);
         Assert.Equal(created.CustomValues.Keys, read.CustomValues.Keys);
-        Assert.True(read.RequiresNda);
         Assert.Equal(manager, read.ProjectManager?.Id);
     }
 
@@ -615,7 +614,6 @@ public class ProjectServiceTests(DatabaseFixture database)
         RequesterContact = request.RequesterContact,
         Notes = request.Notes,
         RequiresOffer = request.RequiresOffer,
-        RequiresNda = request.RequiresNda,
         BusinessAnalystId = request.BusinessAnalystId,
         ProjectManagerId = request.ProjectManagerId,
         RequestDate = request.RequestDate,

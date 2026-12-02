@@ -2,6 +2,7 @@
 
 Talep kaydı, proje listesi ve proje detayı. Veri modeli: [data-model.md](data-model.md) → `Project`.
 Durum: **onaylandı** (5 Kasım 2026). Faz 4 değişiklikleri (D1, aşağıda "Talep Kayıt Formu'na uyum"): **onaylandı ve uygulandı** (12 Kasım 2026). Sorumlu: Dide.
+Faz 8: `requiresNda` (NDA alanı) kaldırıldı (karar 15e); şirket isterse talep formuna kendi alanı olarak ekler.
 
 Bütün uç noktalar AGENTS.md'deki ortak kurallara uyar: `/api/v1/` öneki, enum'lar metin, tarihler UTC / ISO 8601
 (`DateOnly` alanları `2026-11-05` biçiminde), hatalar `ProblemDetails`, listeler `items` + `totalCount`,
@@ -46,7 +47,7 @@ Kararlar: [phase-4-plan.md](phase-4-plan.md) → Alınan kararlar.
 | Notlar | `notes` | **Yeni**, isteğe bağlı |
 | Teklif hazırlanacak mı (akış) | `requiresOffer` | **Yeni** API alanı (entity'de E1'den beri var); zorunlu |
 
-Formda olmayan `requestType`, `requiresNda`, `businessAnalystId`, `projectManagerId` ve `dueDate` aynen kalır.
+Formda olmayan `requestType`, `businessAnalystId`, `projectManagerId` ve `dueDate` aynen kalır.
 
 **Kararlar:**
 
@@ -56,7 +57,7 @@ Formda olmayan `requestType`, `requiresNda`, `businessAnalystId`, `projectManage
 | D1-2 | Talebi kayda alan kişi ayrı alan mı? | Hayır. Talebi yalnızca İş Analisti açar (karar 1); kaydı açan kişi `createdBy` olarak zaten tutuluyor ve detayda "Talebi kayda alan" etiketiyle gösterilir |
 | D1-3 | Talep kaynağı ve teklif bilgisi sonradan değiştirilebilir mi? | Yalnızca kayıt, akışın bu iki bilgiye bağlı **ilk adımına gelmeden** (yeni yazılım projesinde 4. adım). Sonrasında 409: hangi adımların atlandığı bu iki bilgiyle belirlendiği için geçmiş tutarsız olur. Aynı değeri tekrar göndermek hata değildir |
 | D1-4 | Mevcut kayıtlar | Migration çevirir: kod `ISDLC-2026-014` → `14`, kanal `Written` → `Email`, `Verbal` → `Phone` |
-| D1-5 | Form düzeni | Talep formu ve proje detayı, Talep Kayıt Formu'nun alanlarını **aynı sırada ve aynı adlarla** gösterir. Formda olmayan alanlar (teklif, talep türü, NDA, sorumlular, bitiş tarihi) **yeni talep formunda gösterilmez**; düzenleme ekranında ve detayda ayrı bir "Süreç Bilgileri" bölümündedir. Yeni talepte ekran şunları gönderir: talep türü `NewProject`, teklif `true` (hiçbir adım atlanmaz; "teklif yok" 4. adıma kadar düzenlemede seçilir), iş analisti talebi açan İş Analisti, diğerleri boş. API kuralları değişmez. Kanal kararı (phase-4-plan.md) belgeye göre güncellendi: dört seçenek |
+| D1-5 | Form düzeni | Talep formu ve proje detayı, Talep Kayıt Formu'nun alanlarını **aynı sırada ve aynı adlarla** gösterir. Formda olmayan alanlar (teklif, talep türü, sorumlular, bitiş tarihi) **yeni talep formunda gösterilmez**; düzenleme ekranında ve detayda ayrı bir "Süreç Bilgileri" bölümündedir. Yeni talepte ekran şunları gönderir: talep türü `NewProject`, teklif `true` (hiçbir adım atlanmaz; "teklif yok" 4. adıma kadar düzenlemede seçilir), iş analisti talebi açan İş Analisti, diğerleri boş. API kuralları değişmez. Kanal kararı (phase-4-plan.md) belgeye göre güncellendi: dört seçenek |
 
 ## Ek geliştirme (Faz 4, D3)
 
@@ -139,7 +140,6 @@ ait olduğu proje bulunur." Talep, yeni projeyle **aynı formdan** girer; fark, 
   "requesterContact": "saha.operasyon@ornek.com",     // girilmediyse null
   "notes": null,                                       // girilmediyse null
   "requiresOffer": true,
-  "requiresNda": true,
   "projectManager": { "id": 3, "fullName": "Ayşe Demir" },  // atanmadıysa null
   "createdBy": { "id": 1, "fullName": "Elif Yılmaz" },      // Talebi kayda alan
   "createdAt": "2026-09-01T09:00:00Z",
@@ -167,7 +167,6 @@ ait olduğu proje bulunur." Talep, yeni projeyle **aynı formdan** girer; fark, 
   "requesterContact": "0232 000 00 00",   // isteğe bağlı
   "notes": null,                          // isteğe bağlı
   "requiresOffer": true,
-  "requiresNda": false,
   "businessAnalystId": 1,     // isteğe bağlı
   "projectManagerId": null,   // isteğe bağlı
   "requestDate": "2026-11-05",
@@ -186,7 +185,6 @@ ait olduğu proje bulunur." Talep, yeni projeyle **aynı formdan** girer; fark, 
 | `requesterContact` | İsteğe bağlı, en fazla 200 karakter (e-posta ya da telefon; biçim kontrol edilmez) |
 | `notes` | İsteğe bağlı, en fazla 2000 karakter |
 | `requiresOffer` | Zorunlu (`true` / `false`). Gönderilmezse 400, sessizce `false` sayılmaz |
-| `requiresNda` | Gönderilmezse `false` |
 | `businessAnalystId` | İsteğe bağlı; aktif bir **İş Analisti** olmalı |
 | `projectManagerId` | İsteğe bağlı; aktif bir **Proje Yöneticisi** olmalı |
 | `requestDate` | Zorunlu (form bugünü önerir) |
