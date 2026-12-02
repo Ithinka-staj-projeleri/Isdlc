@@ -1,0 +1,491 @@
+# Görevler — Sözleşme
+
+Faz 8'in uygulama ayrıntıları: veri modeli, kurallar, uç noktalar, dosya ekleri, proje durumları, kaldırılanlar, hata
+mesajları ve testler. Plan, kararlar ve iş dağılımı: [phase-8-plan.md](phase-8-plan.md).
+Durum: **taslak, ekip onayı bekliyor** (2 Aralık 2026). Sorumlu: Dide (B1). Uygulama: B2–B11.
+Saf kurallar uygulandı: `WorkItems/WorkItemRules.cs` (#202, Erva); bu belge onlarla aynı kuralları anlatır.
+
+"Karar 7a" plan Bölüm 3'teki 7a numaralı karardır. Kurallar uygulandıkça AGENTS.md'ye taşınır (Bölüm 13).
+
+Bütün uç noktalar AGENTS.md Bölüm 7'deki ortak kurallara uyar: `/api/v1/` öneki, enum'lar metin, tarihler UTC / ISO 8601,
+hatalar `ProblemDetails`, listeler `items` + `totalCount`, JSON alanları camelCase. Aşağıdaki yollar `/api/v1/` olmadan yazıldı.
+
+## 1. Kavramlar
+
+| Ekranda | Kodda | Ne |
+| --- | --- | --- |
+| Görev | `WorkItem` | Projede yapılacak bir iş. Kodu `GRV-001` |
+| Aşama | `Milestone` | Projede görevleri gruplayan kilometre taşı. Görev aşamasız da durabilir |
+| Durum | `WorkItemStatus` | Görevin sabit 7 durumu; kategorisi `WorkItemStatusCategory` (saklanmaz) |
+| Öncelik | `WorkItemPriority` | Yok, Acil, Yüksek, Orta, Düşük |
+| Sorumlu | `WorkItemAssignee` | Görevin sorumlularından biri (görev başına sıfır ya da daha fazla) |
+| Etiket | `Label` / `WorkItemLabel` | Şirketin tanımladığı etiket / göreve verilmesi |
+| Bekleme bağlantısı | `WorkItemDependency` | "Bu görev, şu görevi bekler" |
+| Onay gerekir | `WorkItem.RequiresApproval` | İşaretli görevi "Tamamlandı"ya yalnızca Onay yetkisi olan alır |
+| Belge (görev eki) | `Attachment` | Göreve eklenen PDF, Excel ya da Word dosyası |
+| Proje şablonu | `ProjectTemplate` | Şirketin kurduğu aşama ve görev listesi; yeni proje bundan açılabilir |
+| Projenin durumu | `ProjectStatus` | Sabit 8 durum; kategorisi `ProjectStatusCategory` (saklanmaz) |
+| Projenin türü | `ProjectKind` | `Request` (talep / proje), `Improvement` (süreç iyileştirme önerisi) |
+
+Modülün kod adı `WorkItems` (backend `Isdlc.*/WorkItems/`, frontend `features/work-items/`). Etiket ve proje şablonu da bu
+modüldedir. Dosya depolama `Common` altındadır, çünkü ileride başka kayıtlar da dosya alabilir.
+
+## 2. Veri modeli
+
+Bütün yeni entity'ler `ITenantOwned` uygular (`TenantId`'yi `TenantInterceptor` doldurur). Projeye ait olanlar
+`AuditableEntity`'den türer, `IAudited` ve `IProjectRecord` taşır: her değişiklik `AuditLogs`'a projesiyle birlikte yazılır
+ve görevin değişiklik geçmişinde görünür. Bütün ilişkiler `Restrict`.
+
+### `Milestone` — aşama (tablo `Milestones`)
+
+| Alan | Tür | Not |
+| --- | --- | --- |
+| `Id`, `TenantId`, `ProjectId` | int | |
+| `Name` | string | En fazla 200 karakter, zorunlu |
+| `Description` | string? | En fazla 2000 karakter |
+| `TargetDate` | `DateOnly?` | Hedef tarih |
+| `SortOrder` | int | Proje içinde sıra (1'den başlar) |
+| `IsActive` | bool | Aşama silinmez, pasife alınır (karar 8). Pasif aşama listede en altta, soluk görünür; ona yeni görev bağlanamaz |
+| + `AuditableEntity` | | |
+
+Aşamanın kodu yoktur. İlerlemesi saklanmaz, hesaplanır: aşamadaki görevlerin kategorilere göre sayısı.
+
+### `WorkItem` — görev (tablo `WorkItems`)
+
+| Alan | Tür | Not |
+| --- | --- | --- |
+| `Id`, `TenantId`, `ProjectId` | int | |
+| `MilestoneId` | int? (FK → Milestone) | Aynı projenin aktif aşaması ya da boş |
+| `Code` | string | `GRV-001`, proje içinde artan (`RecordCodes.NextNumberAsync`); `(ProjectId, Code)` benzersiz |
+| `Title` | string | En fazla 300 karakter, zorunlu |
+| `Description` | string? | En fazla 10000 karakter; düz metin, satır sonları korunur |
+| `Status` | `WorkItemStatus` | Yeni görev `Backlog` |
+| `Priority` | `WorkItemPriority` | Varsayılan `None` |
+| `DueDate` | `DateOnly?` | Termin |
+| `RequiresApproval` | bool | "Onay gerekir" (karar 21) |
+| `SortOrder` | int | Aynı gruptaki (aşama ya da aşamasız) sıra |
+| `CompletedAt`, `CanceledAt` | `DateTime?` | `WorkItemRules.TimestampsAfter` doldurur; elle yazılmaz |
+| + `AuditableEntity` | | |
+
+### İlişki tabloları
+
+| Tablo | Alanlar | Not |
+| --- | --- | --- |
+| `WorkItemAssignees` | `Id`, `TenantId`, `WorkItemId`, `UserId` | `(WorkItemId, UserId)` benzersiz. Kullanıcı aynı şirketin aktif kullanıcısı olmalı |
+| `WorkItemLabels` | `Id`, `TenantId`, `WorkItemId`, `LabelId` | `(WorkItemId, LabelId)` benzersiz. Yeni bağlanan etiket aktif olmalı |
+| `WorkItemDependencies` | `Id`, `TenantId`, `WorkItemId`, `WaitsForId` | `WorkItemId`, `WaitsForId`'yi bekler. `(WorkItemId, WaitsForId)` benzersiz; ikisi aynı projede |
+
+Üçü de `IAudited` ve `IProjectRecord` taşır (`ProjectId` görevden okunur, kolon olarak da tutulur). **İlişki satırı silinir**:
+sorumlu, etiket ya da bağlantı kaldırılınca satır gider, ekleme ve kaldırma denetim kaydında kalır. "Kayıt silinmez" kuralı
+görev, aşama, etiket ve ekler içindir; ilişki satırları bu kuralın istisnasıdır.
+
+### `Label` — etiket (tablo `Labels`)
+
+| Alan | Tür | Not |
+| --- | --- | --- |
+| `Id`, `TenantId` | int | |
+| `Name` | string | En fazla 50 karakter; şirket içinde benzersiz `(TenantId, Name)` |
+| `Color` | string | `#RRGGBB`, 7 karakter. Ekran 12 renklik bir paletten seçtirir |
+| `IsActive` | bool | Silinmez, pasife alınır (karar 5) |
+| + `AuditableEntity` | | Proje kaydı değil; `IAudited` taşımaz |
+
+### `Attachment` — görev eki (tablo `Attachments`)
+
+| Alan | Tür | Not |
+| --- | --- | --- |
+| `Id`, `TenantId`, `ProjectId`, `WorkItemId` | int | |
+| `FileName` | string | Kullanıcının verdiği ad, en fazla 255 karakter. Yalnızca gösterim ve indirme adı |
+| `ContentType` | string | En fazla 100 karakter |
+| `SizeBytes` | long | |
+| `StorageKey` | string | En fazla 300 karakter; diskteki göreli yol (Bölüm 6). API cevabında yer almaz |
+| `RemovedAt`, `RemovedById` | `DateTime?`, `int?` | Kaldırılmışsa dolu (karar 13a); kaldırılan ek listede görünmez |
+| + `AuditableEntity` | | `IAudited`, `IProjectRecord` |
+
+### `ProjectTemplate` — proje şablonu (tablo `ProjectTemplates`)
+
+| Alan | Tür | Not |
+| --- | --- | --- |
+| `Id`, `TenantId` | int | |
+| `Name` | string | En fazla 200 karakter; şirket içinde benzersiz |
+| `Description` | string? | En fazla 2000 karakter |
+| `Content` | string (JSON) | Aşamalar, görevler ve bağlantılar; biçimi aşağıda. En fazla 200000 karakter |
+| `IsActive` | bool | Silinmez, pasife alınır; pasif şablon yeni projede seçilemez |
+| + `AuditableEntity` | | Proje kaydı değil |
+
+Şablon hep bütün olarak okunup yazılır ve parçalarına göre sorgulanmaz; bu yüzden ayrı tablolar yerine tek JSON kolonudur
+(`Project.CustomValues` gibi). Biçim:
+
+```json
+{
+  "milestones": [ { "key": "m1", "name": "Talep ve Ön Analiz", "description": null } ],
+  "workItems": [
+    { "key": "w1", "milestoneKey": "m1", "title": "Talep alınır", "description": null,
+      "priority": "None", "requiresApproval": false, "labelIds": [3] },
+    { "key": "w2", "milestoneKey": "m1", "title": "Kapsam onaylanır", "description": null,
+      "priority": "High", "requiresApproval": true, "labelIds": [] }
+  ],
+  "links": [ { "workItemKey": "w2", "waitsForKey": "w1" } ]
+}
+```
+
+- `key`'ler yalnızca şablon içinde geçerlidir (en fazla 20 karakter). Sıra, dizideki sıradır.
+- Kaydederken doğrulanır: anahtarlar benzersiz, `milestoneKey` ve bağlantı anahtarları var olan kayda bakar, bağlantılarda
+  döngü yok (`WorkItemRules.Waits` ile), etiketler şirketin etiketi. Hata `FieldValidationException` ile ilgili alanda döner
+  (`errors: { "workItems[1].milestoneKey": [...] }`).
+- Pasife alınmış etiket şablonda kalabilir; şablon uygulanırken pasif etiket atlanır.
+- Şablonda sorumlu, termin ve durum yoktur: bunlar projeye özeldir.
+
+### `Project` (değişenler)
+
+| Alan | Değişiklik |
+| --- | --- |
+| `Status` | `ProjectStatus`'a `UnderReview` ve `Planned` eklenir (Bölüm 3.4). Yeni kayıt `UnderReview` |
+| `Kind` | **Yeni** `ProjectKind`: `Request`, `Improvement`. Akışın kullanımından (`ProcessFlow.UsedFor`) çıkarılan tür yerine (karar 16). Ek geliştirme ayrı tür değildir: `Request` + `RequestType.AdditionalModule` + `ParentProjectId` |
+| `ProcessFlowId`, `CurrentStepId`, `StepRecords` | Kalkar (karar 14) |
+| `RequiresOffer`, `RequiresNda` | Kalkar (karar 15d, 15e) |
+
+## 3. Kurallar
+
+### 3.1 Görevin durumu (karar 3, 7a, 21)
+
+Saf kurallar `WorkItemRules`'tadır ve veritabanısız test edilir. Bir durum değişikliği şu sırayla kontrol edilir:
+
+1. **Yetki (403):** görev "Onay gerekir" işaretliyse ve yeni durum `Done` ise kullanıcının **Onay** yetkisi olmalı
+   (`WhyCannotChangeStatus`). Görev hangi durumdan gelirse gelsin aynıdır.
+2. **Bekleme (400):** yeni durum `InProgress`, `InReview` ya da `Done` ise beklediği görevlerin hepsi bitmiş olmalı:
+   `Done`, `Canceled` ya da `Duplicate` (`WhyWaiting`). `Backlog` ve `Todo` arasında serbestçe gezilir.
+3. **Zaman damgaları:** `CompletedAt` ve `CanceledAt` `TimestampsAfter` ile güncellenir.
+
+| Durum | Kodda | Kategori (`WorkItemStatusCategory`) |
+| --- | --- | --- |
+| Bekleyen | `Backlog` | `Waiting` (Bekliyor) |
+| Yapılacak | `Todo` | `NotStarted` (Başlanmadı) |
+| Devam Ediyor | `InProgress` | `Started` (Başladı) |
+| İncelemede | `InReview` | `Started` (Başladı) |
+| Tamamlandı | `Done` | `Completed` (Tamamlandı) |
+| İptal Edildi | `Canceled` | `Canceled` (İptal) |
+| Mükerrer | `Duplicate` | `Canceled` (İptal) |
+
+- Kural yalnızca **değişiklik** anında bakar. Beklenen görev sonradan yeniden açılırsa, başlamış görevler geri alınmaz.
+- Durumu değiştirmek, kural 1 dışında herkese açıktır (karar 22).
+
+### 3.2 Onay işareti (karar 21)
+
+- "Onay gerekir" işaretini koymak ve kaldırmak **Onay** yetkisi ister (`WhyCannotChangeApprovalFlag`).
+- Yeni görevde işaret varsayılan olarak kapalıdır. Onay yetkisi olmayan kişi işaretli görev açamaz (403); şablondan gelen
+  işaret ise şablonu uygulayan kişinin yetkisine bakmaz, şablonun kendisi yöneticinin kontrolündedir.
+
+### 3.3 Bekleme bağlantısı (karar 7a–7c)
+
+- Eklemek ve kaldırmak **Proje Yönetimi** yetkisi ister (`WhyCannotEditLinks`, 403).
+- Reddedilen bağlantılar (`WhyCannotLink`, 400): görev kendini bekleyemez; başka projenin görevini bekleyemez; aynı bağlantı
+  ikinci kez eklenemez; döngü kuramaz (A, B'yi bekliyorsa B, A'yı doğrudan ya da dolaylı bekleyemez).
+- **"Önceki göreve bağla":** ayrı bir uç nokta değildir. Ekran, aynı gruptaki bir önceki görevi bulup bağlantı ekleme
+  ucunu çağırır. Yetkisi olmayan kişiye düğme kapalı görünür.
+- Görevin cevabında iki liste döner: `waitsFor` (beklediği görevler) ve `waitedBy` (bu görevi bekleyenler); her biri
+  `{ id, code, title, status }`. `isBlocked` alanı, beklediği görevlerden en az biri bitmemişse `true` (listede kilit işareti).
+
+### 3.4 Projenin durumu (karar 17, 17a, 17b)
+
+| Durum (ekranda) | Kodda | Kategori (`ProjectStatusCategory`) | Kim alır | Kim geri alır |
+| --- | --- | --- | --- | --- |
+| Değerlendirmede | `UnderReview` | `Waiting` | Herkes | — |
+| Planlandı | `Planned` | `Planned` | Herkes | — |
+| Ertelendi | `Postponed` | `Planned` | Onay, yalnızca Ret / Erteleme Formu ile | Onay |
+| Devam Ediyor | `Active` | `Started` | Herkes | — |
+| Tamamlandı | `Closed` | `Completed` | Proje Yönetimi | Proje Yönetimi |
+| Reddedildi | `Rejected` | `Canceled` | Onay, yalnızca Ret / Erteleme Formu ile | Onay |
+| Kaybedildi | `Lost` | `Canceled` | Herkes | Herkes |
+| Yönlendirildi | `Redirected` | `Canceled` | Herkes | Herkes |
+
+- "Kim geri alır": o durumdan başka bir duruma geçirmek. "—" olanlarda geçiş herkese açıktır.
+- Kurallar saf bir sınıfta yazılır (`Projects/ProjectStatusRules.cs`, B8) ve bütün geçişler veritabanısız test edilir.
+- `UnderReview → Active` için ayrı bir kural yoktur; ekran, projede ilk görev başlayınca projeyi "Devam Ediyor"a almayı önerir.
+- Bugünkü "Ret / Erteleme / Geri al" uç noktaları akıştan çıkar ve proje altına taşınır (Bölüm 4.7).
+
+### 3.5 Kayıt yazılabilen proje
+
+Bugün proje kayıtları (risk, açık konu, tutanak, gereksinim…) yalnızca `Active` projede yazılabiliyor
+(`ProjectAccess.GetWritableProjectAsync`). Talep artık `UnderReview` olarak açıldığı için kural değişir:
+
+- **Yazılabilir:** `UnderReview`, `Planned`, `Active`.
+- **Yalnızca okunur:** `Postponed`, `Closed`, `Rejected`, `Lost`, `Redirected` (409, bugünkü mesaj).
+
+Görevler, aşamalar ve ekler de bu kurala uyar. Kural bütün proje kayıtlarını etkilediği için B8'de değişir; B2–B7
+süresince görevler de bugünkü kurala (yalnızca `Active`) uyar.
+
+### 3.6 Toplu değişiklik (karar 7d)
+
+Seçilen her göreve **ayrı ayrı** uygulanır. Kurala takılan görev değişmez ve cevapta nedeniyle döner; takılmayanlar kaydedilir.
+Tek bir görevin menüden değişmesi de aynı uçtan geçer (tek elemanlı liste). Yetki (403) toplu istekte istisna atmaz, o görevin
+nedeni olarak döner; böylece ekran her durumda aynı cevabı işler. Bütün değişiklikler tek transaction'da kaydedilir.
+
+### 3.7 Kim ne yapabilir (özet)
+
+| İş | Kim |
+| --- | --- |
+| Görev ve aşamaları okumak | Şirketteki herkes |
+| Görev eklemek, düzenlemek, sorumlu ve etiket vermek, durumu değiştirmek, belge eklemek ve kaldırmak | Herkes (3.1 ve 3.2 dışında) |
+| "Onay gerekir" işaretli görevi Tamamlandı'ya almak, işareti değiştirmek | Onay |
+| Bekleme bağlantısı eklemek, kaldırmak | Proje Yönetimi |
+| Aşama eklemek, düzenlemek, sıralamak, pasife almak | Proje Yönetimi |
+| Etiketleri ve proje şablonlarını yönetmek | Şirket Yöneticisi |
+| Şablondan proje açmak | Talep açabilen herkes (Analiz) |
+
+Yetkiler token'a yazılmaz; servis `LoadAccessAsync` ile okur ve mesajı `PermissionMessages`'tan alır (AGENTS.md Bölüm 8).
+
+### 3.8 Şablondan proje açmak
+
+`POST /projects` isteğine `templateId` eklenir (isteğe bağlı). Proje kaydıyla aynı transaction'da: şablonun aşamaları ve
+görevleri sırasıyla oluşur, görevler `Backlog` durumunda ve `GRV-001`'den başlayarak numaralanır, bağlantılar kurulur, aktif
+etiketler bağlanır. Şablon sonradan değişse de açılmış projeler etkilenmez.
+
+## 4. Uç noktalar
+
+Bütün proje içi uçlarda proje önce okunur (yoksa 404) ve başka projeye ait bir kaydın `Id`'si istenirse kayıt yokmuş gibi
+404 döner.
+
+### 4.1 Aşamalar
+
+| İstek | Açıklama | Başarılı cevap |
+| --- | --- | --- |
+| `GET /projects/{projectId}/milestones` | Projenin aşamaları, sıralı; her birinde kategori başına görev sayısı | `200` `MilestoneDto[]` |
+| `POST /projects/{projectId}/milestones` | Yeni aşama (sona eklenir) | `201` `MilestoneDto` |
+| `PUT /projects/{projectId}/milestones/{id}` | Ad, açıklama, hedef tarih | `200` `MilestoneDto` |
+| `PUT /projects/{projectId}/milestones/order` | `{ "milestoneIds": [..] }` projenin bütün aktif aşamaları, yeni sırasıyla | `204` |
+| `POST /projects/{projectId}/milestones/{id}/deactivate` | Pasife al. İçindeki görevler aşamasız olmaz, aşamada kalır | `204` |
+| `POST /projects/{projectId}/milestones/{id}/activate` | Yeniden aktif et | `204` |
+
+Aşama listesi küçük olduğu için sayfalanmaz.
+
+### 4.2 Görevler
+
+| İstek | Açıklama | Başarılı cevap |
+| --- | --- | --- |
+| `GET /projects/{projectId}/work-items` | Süzme: `status` (birden fazla), `milestoneId` (`0` = aşamasız), `labelId`, `assigneeId`, `q` (kod ya da başlık). Sıra: aşama sırası, sonra görev sırası. `?page&pageSize` | `200` `PagedResult<WorkItemListItemDto>` |
+| `GET /projects/{projectId}/work-items/{id}` | Tek görev: sorumlular, etiketler, `waitsFor`, `waitedBy`, ekler | `200` `WorkItemDto` |
+| `POST /projects/{projectId}/work-items` | Yeni görev (grubunun sonuna eklenir) | `201` `WorkItemDto` |
+| `PUT /projects/{projectId}/work-items/{id}` | Görev formu: başlık, açıklama, aşama, öncelik, termin, sorumlular, etiketler, onay işareti, **durum** | `200` `WorkItemDto` |
+| `POST /projects/{projectId}/work-items/bulk` | Toplu değişiklik (3.6) | `200` `BulkResultDto` |
+| `PUT /projects/{projectId}/work-items/order` | `{ "milestoneId": 4, "workItemIds": [..] }` bir grubun görevleri yeni sırasıyla. Başka gruptan gelen görev bu gruba taşınır | `204` |
+
+- Liste ekranı (pano) bütün görevleri ister; sayfa boyutu en fazla 100 olduğundan ekran sayfaları sırayla çeker.
+- `PUT` formu tek görevde 3.1 ve 3.2'yi istisna olarak uygular (403 / 400).
+- Eş zamanlı düzenleme: risklerde olduğu gibi son kaydeden kazanır (`RowVersion` yok); her değişiklik değişiklik geçmişinde görünür.
+
+`POST /work-items/bulk` isteği (verilmeyen alan değişmez):
+
+```json
+{
+  "workItemIds": [12, 13, 14],
+  "status": "InProgress",
+  "priority": "High",
+  "milestoneId": 4,
+  "dueDate": "2026-12-20",
+  "addAssigneeIds": [7], "removeAssigneeIds": [],
+  "addLabelIds": [3], "removeLabelIds": []
+}
+```
+
+- `milestoneId: 0` aşamadan çıkarır, `dueDate: null` için `clearDueDate: true` gönderilir.
+- Cevap: `{ "updated": ["GRV-012", "GRV-013"], "skipped": [ { "code": "GRV-014", "reason": "Bu görev başlamadan önce şu görevler bitmeli: GRV-003 Kapsam onaylanır" } ] }`.
+
+### 4.3 Bekleme bağlantıları
+
+| İstek | Açıklama | Başarılı cevap |
+| --- | --- | --- |
+| `POST /projects/{projectId}/work-items/{id}/waits-for` | `{ "waitsForId": 9 }` bağlantı ekle | `204` |
+| `POST /projects/{projectId}/work-items/{id}/waits-for/{waitsForId}/remove` | Bağlantıyı kaldır | `204` |
+
+Projede silme işlemleri `POST …/remove` ya da `…/deactivate` biçimindedir (akış düzenlemedeki gibi); `DELETE` kullanılmaz.
+
+### 4.4 Ekler
+
+| İstek | Açıklama | Başarılı cevap |
+| --- | --- | --- |
+| `POST /projects/{projectId}/work-items/{id}/attachments` | `multipart/form-data`, alan adı `file`, tek dosya | `201` `AttachmentDto` |
+| `GET /projects/{projectId}/work-items/{id}/attachments/{attachmentId}` | Dosyanın kendisi; `Content-Disposition: attachment; filename*=UTF-8''<FileName>` | `200` dosya |
+| `POST /projects/{projectId}/work-items/{id}/attachments/{attachmentId}/remove` | Eki kaldır (13a) | `204` |
+
+Ekler görevin cevabında (`WorkItemDto.attachments`) listelenir; ayrı liste ucu yoktur. Kaldırılmış ek indirilemez (404).
+Yeni görev formunda seçilen dosyalar, görev kaydedildikten sonra bu uçla tek tek yüklenir.
+
+### 4.5 Etiketler
+
+| İstek | Açıklama | Başarılı cevap |
+| --- | --- | --- |
+| `GET /labels` | Şirketin etiketleri; `?activeOnly=true` | `200` `LabelDto[]` |
+| `POST /labels` | Yeni etiket (Şirket Yöneticisi) | `201` `LabelDto` |
+| `PUT /labels/{id}` | Ad, renk, aktiflik (Şirket Yöneticisi) | `200` `LabelDto` |
+
+Etiket listesi küçük olduğu için sayfalanmaz.
+
+### 4.6 Proje şablonları
+
+| İstek | Açıklama | Başarılı cevap |
+| --- | --- | --- |
+| `GET /project-templates` | Şablonlar (ad, açıklama, aşama ve görev sayısı); `?activeOnly=true` | `200` `ProjectTemplateListItemDto[]` |
+| `GET /project-templates/{id}` | Şablonun tamamı (`content` dahil) | `200` `ProjectTemplateDto` |
+| `POST /project-templates` | Yeni şablon (Şirket Yöneticisi) | `201` `ProjectTemplateDto` |
+| `PUT /project-templates/{id}` | Şablonun tamamını kaydet; aktiflik dahil (Şirket Yöneticisi) | `200` `ProjectTemplateDto` |
+| `POST /project-templates/from-project/{projectId}` | Projenin aşama ve görevlerinden yeni şablon (Şirket Yöneticisi); sorumlu, termin ve durum alınmaz | `201` `ProjectTemplateDto` |
+
+### 4.7 Projenin durumu (B8)
+
+| İstek | Açıklama | Başarılı cevap |
+| --- | --- | --- |
+| `PUT /projects/{projectId}/status` | `{ "status": "Active" }` (3.4). `Postponed` ve `Rejected` bu uçla verilemez (400) | `200` `ProjectDto` |
+| `POST /projects/{projectId}/reject` | Ret formu; bugünkü `process/reject`'in yerine | `200` `ProjectDto` |
+| `POST /projects/{projectId}/postpone` | Erteleme formu; bugünkü `process/postpone`'un yerine | `200` `ProjectDto` |
+| `POST /projects/{projectId}/resume` | `Postponed` ya da `Rejected`'den geri al (`{ "status": "UnderReview" }` gibi hedef durumla) | `200` `ProjectDto` |
+| `GET /projects/{projectId}/request-decisions` | Değişmez | |
+
+`GET /projects` listesine `status` (birden fazla) süzmesi gelir; ekrandaki **Talepler** sekmesi `status=UnderReview`,
+**Aktif** sekmesi `status=Planned&status=Active` ister. Bugünkü `mode=requests|projects` kalkar.
+
+## 5. DTO'lar
+
+Alan adları JSON'daki gibidir; tarih ve enum biçimi AGENTS.md Bölüm 7'deki gibi.
+
+- **`WorkItemListItemDto`:** `id`, `code`, `title`, `status`, `statusCategory`, `priority`, `dueDate`, `milestoneId`,
+  `sortOrder`, `requiresApproval`, `isBlocked`, `assignees` (`{ id, fullName }`), `labels` (`{ id, name, color }`),
+  `attachmentCount`.
+- **`WorkItemDto`:** listedekiler + `description`, `waitsFor`, `waitedBy` (`{ id, code, title, status }`), `attachments`,
+  `completedAt`, `canceledAt`, denetim alanları (`createdAt`, `createdBy`, `updatedAt`, `updatedBy`).
+- **`SaveWorkItemDto`** (ekle ve form): `title` (zorunlu), `description`, `milestoneId`, `priority`, `dueDate`,
+  `assigneeIds`, `labelIds`, `requiresApproval`; formda ayrıca `status`.
+- **`MilestoneDto`:** `id`, `name`, `description`, `targetDate`, `sortOrder`, `isActive`, `counts`
+  (`{ waiting, notStarted, started, completed, canceled }`).
+- **`AttachmentDto`:** `id`, `fileName`, `contentType`, `sizeBytes`, `createdAt`, `createdBy`.
+- **`LabelDto`:** `id`, `name`, `color`, `isActive`.
+- **`ProjectTemplateDto`:** `id`, `name`, `description`, `isActive`, `content` (Bölüm 2'deki biçim).
+- **`BulkResultDto`:** `updated` (kod listesi), `skipped` (`{ code, reason }` listesi).
+
+## 6. Dosya depolama (B3)
+
+| Konu | Kural |
+| --- | --- |
+| Arayüz | `IFileStorage` (`Isdlc.Application/Common/Interfaces/`): `SaveAsync(stream, key)`, `OpenReadAsync(key)`, `ExistsAsync(key)`. Kaldırma dosyayı silmez, yalnızca kayıt işaretlenir |
+| Lokal uygulama | `LocalFileStorage` (`Isdlc.Infrastructure/Storage/`). Kök klasör `Storage:RootPath`; boşsa API'nin çalıştığı yerde `App_Data/files`. Klasör ve `App_Data/` `.gitignore`'a eklenir |
+| Anahtar | `{tenantId}/work-items/{workItemId}/{guid}{uzantı}`. Kullanıcının dosya adı yola hiç girmez; böylece `../` gibi adlar zarar veremez |
+| Türler | Uzantı ve içerik türü birlikte: `.pdf` (`application/pdf`), `.docx`, `.xlsx` (OpenXML türleri), `.doc` (`application/msword`), `.xls` (`application/vnd.ms-excel`). Tarayıcı `application/octet-stream` gönderirse uzantıya bakılır. Diğerleri 400 |
+| Boyut | En fazla 100 MB (`[RequestSizeLimit]` ve `[RequestFormLimits]`, ses kaydı ucundaki gibi). Boş dosya reddedilir |
+| İndirme | Yalnızca API üzerinden. Kayıt global filtreden geçerek okunur, yani başka şirketin eki 404 döner |
+| Testler | Testler geçici bir klasör kullanan `LocalFileStorage` ile çalışır ve sonunda klasörü siler |
+
+## 7. Bildirimler
+
+`INotificationService.NotifyUsersAsync` ile; kimse kendi işlemi için bildirim almaz (bugünkü kural).
+
+| Olay | Kime | Metin |
+| --- | --- | --- |
+| Göreve sorumlu eklendi | Eklenen kişi | "GRV-012 Kapsam onaylanır görevine sorumlu olarak eklendiniz." |
+| Beklenen görevlerin hepsi bitti (`WorkItemRules.CanStartNow`) | Bekleyen görevin sorumluları | "GRV-013 Teklif hazırlanır görevi artık başlayabilir." |
+| "Onay gerekir" işaretli görev İncelemede'ye geçti | Şirkette Onay yetkisi olanlar (`NotifyPermissionAsync`) | "GRV-012 Kapsam onaylanır görevi onayınızı bekliyor." |
+
+## 8. Değişiklik geçmişi ve zaman çizelgesi
+
+- Görevin değişiklik geçmişi, `AuditLogs`'ta o göreve ve ilişki satırlarına ait kayıtlardır. Ekranda alan adları Türkçe
+  (`audit-labels.ts`'e eklenir): durum, öncelik, aşama, termin, sorumlu eklendi / çıkarıldı, etiket eklendi / çıkarıldı,
+  bekleme bağlantısı eklendi / kaldırıldı, belge eklendi / kaldırıldı, onay işareti.
+- Projenin zaman çizelgesi (`TimelineService`) adım kayıtları yerine görev durum değişikliklerini ve proje durum
+  değişikliklerini gösterir (B8).
+
+## 9. Diğer modüllerdeki değişiklikler (B8)
+
+| Yer | Bugün | Faz 8'de |
+| --- | --- | --- |
+| Gösterge paneli | Bekleyen talepler ve aktif projeler mevcut aşamaya göre; kişinin bekleyen adımları | Talepler `UnderReview`, aktif projeler `Planned` + `Active`; geciken proje `DueDate` geçmiş ve kategorisi `Completed`/`Canceled` olmayan; aşama dağılımı yerine görev kategorilerinin dağılımı |
+| Ekip iş yükü (`ITeamWorkloadService`) | Kişi başına açık konu ve bekleyen adım | Kişi başına açık konu ve **açık görev** (sorumlusu olduğu, kategorisi `Completed`/`Canceled` olmayan) |
+| Kişi profili | Bekleyen adımlar | Açık görevler |
+| Genel arama | Projeler, öneriler, proje içi kayıtlar | + görevler (kod ya da başlık) |
+| Kayıt bağlantısı | Sekmeler `open-issues`, `risks`, `requirements`, `meetings` | + `work-items` (`/projects/14?tab=work-items&id=12`) |
+| Yapay zekâ bağlamı | Projenin mevcut adımı | Projenin durumu ve açık görevlerin başlıkları |
+| Soru setleri | İş tipi + talep kaynağı | Yalnızca talep kaynağı (B6) |
+| Süreç İyileştirme | Akışın `Improvement` kullanımı | `Project.Kind = Improvement`; görevleri olur |
+
+## 10. Kaldırılanlar (B8)
+
+**Tablolar:** `ProcessFlows`, `ProcessStages`, `ProcessSteps`, `ProcessStepJumps`, `StepRecords`, `DocumentTypes`,
+`ProjectDocuments`.
+
+**Kolonlar:** `Projects.ProcessFlowId`, `CurrentStepId`, `RequiresOffer`, `RequiresNda`; `Questions.WorkType` (B6).
+
+**Uç noktalar:** `process-flows/*`, `process-stages/*`, `process-steps/*`, `projects/{id}/process*`,
+`projects/{id}/step-records`, `projects/{id}/documents*`, `document-types`.
+
+**Backend:** `Isdlc.Domain/Process`, `Isdlc.Application/Process`, `Isdlc.Domain/Documents`, `Isdlc.Application/Documents`,
+`ProcessFlowsController`, `ProjectProcessController`, doküman controller'ı; `ITenantTemplates`'in akış ve doküman türü
+kopyalaması; `PermissionPresets`'teki unvan setleri yeni üç yetkiye göre yeniden yazılır (B9).
+
+**Seed:** `Seed/flows/*.json`, `Seed/document-types.json`. Soru setleri yeni şirkete kopyalanmaz; Ithinka'nınkiler kalır.
+
+**Frontend:** `features/process`, `features/documents`, Süreç Kütüphanesi menüsü ve `/process-library*` yolları, proje
+detayındaki Süreç ve Dokümanlar sekmeleri, `requests` yolu (Projeler sekmelerine katılır), talep formundaki teklif ve NDA alanları.
+
+**Testler:** `Process/` ve `Documents/` klasörleri; `TestProjects.CreateAsync(database, "4.7")` gibi adım isteyen yol.
+
+**Migration verisi:** Gerçek veri yok. `Active` projeler, mevcut adımları proje aşamasından önceyse `UnderReview`, değilse
+`Active` olur; diğer durumlar aynı kalır. Akış ve doküman tabloları verisiyle birlikte kalkar. Ithinka'nın örnek projeleri
+geliştirme ortamında yeniden seed edilir (B7).
+
+**Belgeler:** `process-api.md`, `requirements-documents-api.md`'nin doküman bölümü, `configurability.md`'nin akış
+bölümleri (4, 5, 7) kaldırılır ya da "kaldırıldı (Faz 8)" notu alır (B11).
+
+## 11. Hata mesajları (yeni)
+
+| Durum | Kod | Mesaj |
+| --- | --- | --- |
+| Beklenen görevler bitmemiş | 400 | "Bu görev başlamadan önce şu görevler bitmeli: GRV-003 Kapsam onaylanır" |
+| Onay gerekir, yetki yok | 403 | `PermissionMessages.ForCompletingWorkItem` |
+| İşareti değiştirme, yetki yok | 403 | `PermissionMessages.ForApprovalFlag` |
+| Bağlantı, yetki yok | 403 | `PermissionMessages.ForWorkItemLinks` |
+| Görev kendini bekliyor | 400 | "Görev kendini bekleyemez." |
+| Başka projenin görevi | 400 | "Görev yalnızca aynı projedeki görevleri bekleyebilir." |
+| Bağlantı zaten var | 400 | "Bu görev zaten GRV-003 görevini bekliyor." |
+| Döngü | 400 | "Bu bağlantı döngü oluşturur: GRV-003 zaten bu görevi bekliyor." |
+| Aşama, yetki yok | 403 | "Aşama eklemek ve düzenlemek için «Proje Yönetimi» yetkisi gerekir. Şirket yöneticinizden isteyin: …" |
+| Pasif aşamaya görev | 400 | "Pasif aşamaya görev eklenemez." (`errors.milestoneId`) |
+| Sorumlu aktif kullanıcı değil | 400 | "Seçilen kişi şirketin aktif bir kullanıcısı değil." (`errors.assigneeIds`) |
+| Pasif etiket | 400 | "Pasif etiket göreve verilemez." (`errors.labelIds`) |
+| Desteklenmeyen dosya | 400 | "Yalnızca PDF, Excel ve Word dosyaları eklenebilir." |
+| Dosya çok büyük | 400 | "Dosya en fazla 100 MB olabilir." |
+| Boş dosya | 400 | "Dosya boş." |
+| Etiket adı kullanılıyor | 409 | "Bu adla bir etiket zaten var." |
+| Şablon adı kullanılıyor | 409 | "Bu adla bir proje şablonu zaten var." |
+| Proje durumu, yetki yok | 403 | `PermissionMessages` ile, gereken yetkinin adıyla (3.4) |
+| Ret / erteleme bu uçla | 400 | "Reddetmek ve ertelemek için Talep Ret / Erteleme Formu kullanılır." |
+| Proje kayıt almıyor | 409 | Bugünkü: "Proje aktif değil; kayıt eklenemez veya değiştirilemez." B8'de "Proje bu durumda kayıt almıyor." olur |
+
+## 12. Testler
+
+- **Saf kurallar:** `WorkItemRulesTests` (yapıldı, #202); `ProjectStatusRules` bütün geçişler × yetkiler (B8).
+- **Servis testleri** (`[Collection("Database")]`): görev ekleme ve kod sırası; form ve toplu değişiklikte 3.1 / 3.2'nin sırası
+  (önce 403, sonra 400); toplu değişiklikte takılan ve takılmayan görevlerin birlikte cevabı; bağlantı kuralları; aşama
+  pasife alma; şablondan proje açma (görev, bağlantı, etiket sayıları; pasif etiket atlanır); bildirimler
+  (`RecordingNotificationService`).
+- **Dosyalar:** tür ve boyut kontrolü, kaldırılan ekin indirilememesi, anahtarın kullanıcı adını içermemesi.
+- **Şirket ayrımı** (`Tenants/`, B10): A şirketinin görevi, aşaması, etiketi, şablonu ve eki B'de görünmez; B, A'nın ekini
+  indiremez; B'nin kullanıcısı A'nın görevine sorumlu olamaz, A'nın etiketi B'nin görevine bağlanamaz.
+- **Test yardımcısı** (B2): `TestProjects.CreateAsync(database)` adımsız bir proje kurar; `TestWorkItems.CreateAsync(...)`
+  görev açar. B8'e kadar adım isteyen yol da durur.
+
+## 13. AGENTS.md'ye taşınacaklar
+
+Bu PR (B1) modül tablosuna `WorkItems`'ı ve alan sözlüğüne yeni kavramları ekler. Geri kalanları her iş kendi PR'ında taşır:
+- **B2:** Bölüm 9'a `TestProjects.CreateAsync(database)` ve `TestWorkItems`.
+- **B3:** Bölüm 8'e dosya depolama (`IFileStorage`, `Storage:RootPath`, dosyanın yalnızca API'den indirilmesi).
+- **B6:** Bölüm 6'daki iş tipi (`WorkType`) satırı kalkar.
+- **B8:** Bölüm 1'deki proje tanımı ("ISDLC sürecini yöneten…") ve Bölüm 3'teki `Process`, `Documents` satırları; Bölüm 6'da
+  akış, adım, adım kaydı, ön koşul, atlama kuralı, doküman ve `ProcessFlow` satırları kalkar, `ProjectStatus` yeni durumlarla
+  yazılır; Bölüm 8'de Seed (şirkete akış kopyalanmaz) ve "yalnızca aktif projede" kuralı (3.5); Bölüm 9'da adım isteyen
+  test yardımcısı ve `TestProjects.SatisfyAsync`.
+- **B9:** Bölüm 6'daki yetki satırı üç yetkiyle; "Yalnızca akış işleri için istenir" cümlesi Bölüm 3.7'deki tabloyla değişir.
+
+## 14. Açık konular
+
+1. **Onay:** Bu belge Erva ve Baran'ın onayını bekliyor.
+2. **Açıklama biçimi:** Görev açıklaması bu fazda düz metin. Linear'daki gibi biçimli metin (kalın, liste, bağlantı)
+   istenirse ayrı iş olur.
+3. **Yetki adları (B9):** Bugünkü ekran adları "Analiz adımları", "Proje yönetimi adımları", "Onay ve karar". Adım kalktığı
+   için öneri: **Analiz**, **Proje Yönetimi**, **Onay**.
