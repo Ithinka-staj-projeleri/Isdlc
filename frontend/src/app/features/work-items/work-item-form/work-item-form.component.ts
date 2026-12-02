@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Observable, concat, last, of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { fieldErrorsOf } from '../../../core/http/problem-details';
 import { CopyLinkButtonComponent } from '../../../shared/components/copy-link-button/copy-link-button.component';
@@ -13,7 +14,9 @@ import {
     WORK_ITEM_STATUS_LABELS, WorkItem, WorkItemListItem, WorkItemPriority, WorkItemStatus,
     previousItemOf,
 } from '../models/work-item';
+import { AttachmentService } from '../attachment.service';
 import { WorkItemService } from '../work-item.service';
+import { WorkItemAttachmentsComponent } from '../work-item-attachments/work-item-attachments.component';
 import { WorkItemHistoryComponent } from '../work-item-history/work-item-history.component';
 import { WorkItemLockComponent, WorkItemStatusComponent } from '../work-item-marks.component';
 
@@ -28,13 +31,14 @@ type Field = 'title' | 'description' | 'milestoneId' | 'assigneeIds' | 'labelIds
     selector: 'app-work-item-form',
     imports: [
         ReactiveFormsModule, CopyLinkButtonComponent, LocalDatePipe, WorkItemStatusComponent, WorkItemLockComponent,
-        WorkItemHistoryComponent,
+        WorkItemHistoryComponent, WorkItemAttachmentsComponent,
     ],
     templateUrl: './work-item-form.component.html',
     styleUrl: './work-item-form.component.scss',
 })
 export class WorkItemFormComponent implements OnInit {
     private readonly service = inject(WorkItemService);
+    private readonly attachmentService = inject(AttachmentService);
     private readonly auth = inject(AuthService);
     private readonly router = inject(Router);
     private readonly fb = inject(FormBuilder);
@@ -55,6 +59,8 @@ export class WorkItemFormComponent implements OnInit {
     readonly saved = output<WorkItem>();
     /** A link was added or removed; the list's locks may change. */
     readonly linksChanged = output<void>();
+    /** A file was added or removed on a saved item; the list's paper clip count may change. */
+    readonly attachmentsChanged = output<void>();
     readonly closed = output<void>();
 
     protected readonly statusLabels = WORK_ITEM_STATUS_LABELS;
@@ -127,6 +133,9 @@ export class WorkItemFormComponent implements OnInit {
         const waited = new Set(item.waitsFor.map(w => w.id));
         return this.items().filter(i => i.id !== item.id && !waited.has(i.id));
     });
+
+    /** Files chosen while adding the item; sent one by one after it is saved (B5). */
+    protected readonly pendingFiles = signal<File[]>([]);
 
     protected readonly linkTarget = signal<number | null>(null);
     /** Bumped after a link change, so the history shows it. */
@@ -244,13 +253,14 @@ export class WorkItemFormComponent implements OnInit {
         this.saving.set(true);
         request.subscribe({
             next: item => {
-                if (previous === null) {
-                    this.done(item);
-                    return;
-                }
-                // The item is saved even if the link is refused; the error interceptor shows why.
-                this.service.addWaitsFor(this.projectId(), item.id, previous.id).subscribe({
-                    next: () => this.done(item),
+                // The item is saved even if the link or a file is refused; the error interceptor shows why.
+                const link: Observable<unknown> = previous === null
+                    ? of(null)
+                    : this.service.addWaitsFor(this.projectId(), item.id, previous.id);
+                const files = this.pendingFiles().map(file =>
+                    this.attachmentService.upload(this.projectId(), item.id, file, false));
+                concat(link, ...files).pipe(last(null, null)).subscribe({
+                    complete: () => this.done(item),
                     error: () => this.done(item),
                 });
             },
@@ -288,6 +298,19 @@ export class WorkItemFormComponent implements OnInit {
         this.service.removeWaitsFor(this.projectId(), item.id, waitsForId).subscribe({
             next: () => this.afterLinkChange(item.id),
             error: () => this.linking.set(false),
+        });
+    }
+
+    /** Reloads only the attachments: what is typed in the form stays. */
+    protected onAttachmentsChanged(): void {
+        const item = this.item();
+        if (item === null) {
+            return;
+        }
+        this.service.get(this.projectId(), item.id).subscribe(fresh => {
+            this.item.update(current => current && { ...current, attachments: fresh.attachments, attachmentCount: fresh.attachmentCount });
+            this.historyVersion.update(v => v + 1);
+            this.attachmentsChanged.emit();
         });
     }
 

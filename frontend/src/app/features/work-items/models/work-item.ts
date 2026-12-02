@@ -1,4 +1,5 @@
 import { UserSummary } from '../../../shared/models/user-summary';
+import { Attachment } from './attachment';
 
 /** Fixed statuses (karar 3). Contract: docs/work-items.md → 3.1 */
 export type WorkItemStatus = 'Backlog' | 'Todo' | 'InProgress' | 'InReview' | 'Done' | 'Canceled' | 'Duplicate';
@@ -70,6 +71,8 @@ export interface WorkItemListItem {
     isBlocked: boolean;
     assignees: UserSummary[];
     labels: LabelSummary[];
+    /** Attachments not removed; the list shows a paper clip with the count. */
+    attachmentCount: number;
 }
 
 export interface WorkItem extends WorkItemListItem {
@@ -77,6 +80,8 @@ export interface WorkItem extends WorkItemListItem {
     description: string | null;
     waitsFor: WorkItemLink[];
     waitedBy: WorkItemLink[];
+    /** Not removed ones, the newest first. */
+    attachments: Attachment[];
     completedAt: string | null;
     canceledAt: string | null;
     createdBy: UserSummary;

@@ -2,8 +2,8 @@ import { Component, input, output } from '@angular/core';
 import { DateOnlyPipe } from '../../../shared/pipes/date-only.pipe';
 import { WorkItemGroup, WorkItemListItem } from '../models/work-item';
 import {
-    WorkItemAssigneesComponent, WorkItemLabelsComponent, WorkItemLockComponent, WorkItemPriorityComponent,
-    WorkItemStatusComponent,
+    WorkItemAssigneesComponent, WorkItemAttachmentCountComponent, WorkItemLabelsComponent, WorkItemLockComponent,
+    WorkItemPriorityComponent, WorkItemStatusComponent,
 } from '../work-item-marks.component';
 
 /**
@@ -14,7 +14,7 @@ import {
     selector: 'app-work-item-board',
     imports: [
         DateOnlyPipe, WorkItemStatusComponent, WorkItemPriorityComponent, WorkItemLockComponent, WorkItemLabelsComponent,
-        WorkItemAssigneesComponent,
+        WorkItemAssigneesComponent, WorkItemAttachmentCountComponent,
     ],
     templateUrl: './work-item-board.component.html',
     styleUrl: './work-item-board.component.scss',

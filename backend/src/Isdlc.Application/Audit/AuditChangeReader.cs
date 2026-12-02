@@ -11,7 +11,7 @@ public static class AuditChangeReader
 {
     /// <summary>Fields that point to another record; their ids are turned into names or codes.</summary>
     public static readonly IReadOnlySet<string> UserFields =
-        new HashSet<string> { "OwnerUserId", "BusinessAnalystId", "ProjectManagerId", "RecordedById", "UserId" };
+        new HashSet<string> { "OwnerUserId", "BusinessAnalystId", "ProjectManagerId", "RecordedById", "UserId", "RemovedById" };
 
     /// <summary>A work item's own id on its link rows, and the item a waiting link waits for.</summary>
     public static readonly IReadOnlySet<string> WorkItemFields = new HashSet<string> { WorkItemField, "WaitsForId" };

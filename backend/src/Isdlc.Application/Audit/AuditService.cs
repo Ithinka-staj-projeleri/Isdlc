@@ -19,6 +19,7 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
     private const string RiskEntity = "Risk";
     private const string WorkItemEntity = "WorkItem";
     private const string MilestoneEntity = "Milestone";
+    private const string AttachmentEntity = "Attachment";
 
     /// <summary>A work item's link rows (Faz 8): deleted when removed, so their log is found by the ids in the changes.</summary>
     private static readonly string[] WorkItemLinkEntities = ["WorkItemAssignee", "WorkItemLabel", "WorkItemDependency"];
@@ -102,7 +103,15 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
             .Select(r => r.Id)
             .ToList();
 
-        return query.Where(a => (a.EntityName == WorkItemEntity && a.EntityId == workItemId) || linkIds.Contains(a.Id));
+        // Attachments are never deleted, so their rows (added, removed) are found by the item's attachment ids (B5).
+        var attachmentIds = await dbContext.Attachments
+            .Where(x => x.WorkItemId == workItemId)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        return query.Where(a => (a.EntityName == WorkItemEntity && a.EntityId == workItemId)
+            || linkIds.Contains(a.Id)
+            || (a.EntityName == AttachmentEntity && attachmentIds.Contains(a.EntityId)));
     }
 
     /// <summary>A link row is known by its work item's code (the row itself may be gone).</summary>
@@ -210,6 +219,13 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
         {
             Add(MilestoneEntity, await dbContext.Milestones.AsNoTracking()
                 .Where(m => milestoneIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken));
+        }
+
+        if (IdsOf(AttachmentEntity) is { Count: > 0 } attachmentIds)
+        {
+            // An attachment is known by its file name; removed ones too, since they are only marked.
+            Add(AttachmentEntity, await dbContext.Attachments.AsNoTracking()
+                .Where(x => attachmentIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.FileName, cancellationToken));
         }
 
         if (IdsOf(ProjectDocumentEntity) is { Count: > 0 } documentIds)
