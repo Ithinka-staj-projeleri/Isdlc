@@ -2,7 +2,7 @@
 
 Faz 8'in uygulama ayrıntıları: veri modeli, kurallar, uç noktalar, dosya ekleri, proje durumları, kaldırılanlar, hata
 mesajları ve testler. Plan, kararlar ve iş dağılımı: [phase-8-plan.md](phase-8-plan.md).
-Durum: **taslak, ekip onayı bekliyor** (2 Aralık 2026). Sorumlu: Dide (B1). Uygulama: B2–B11.
+Durum: **onaylandı** (2 Aralık 2026, #203). Sorumlu: Dide (B1). Uygulama: B2–B11.
 Saf kurallar uygulandı: `WorkItems/WorkItemRules.cs` (#202, Erva); bu belge onlarla aynı kuralları anlatır.
 
 "Karar 7a" plan Bölüm 3'teki 7a numaralı karardır. Kurallar uygulandıkça AGENTS.md'ye taşınır (Bölüm 13).
@@ -487,5 +487,6 @@ Bu PR (B1) modül tablosuna `WorkItems`'ı ve alan sözlüğüne yeni kavramlar�
 1. **Onay:** Bu belge Erva ve Baran'ın onayını bekliyor.
 2. **Açıklama biçimi:** Görev açıklaması bu fazda düz metin. Linear'daki gibi biçimli metin (kalın, liste, bağlantı)
    istenirse ayrı iş olur.
-3. **Yetki adları (B9):** Bugünkü ekran adları "Analiz adımları", "Proje yönetimi adımları", "Onay ve karar". Adım kalktığı
-   için öneri: **Analiz**, **Proje Yönetimi**, **Onay**.
+3. ~~**Yetki adları (B9)**~~ Kapandı (3 Aralık 2026): ekran adları **Analiz**, **Proje Yönetimi**, **Onay** olur. Bugünkü
+   "Analiz adımları", "Proje yönetimi adımları", "Onay ve karar" adları adım kavramıyla birlikte kalkar (`PermissionNames.ToDisplayName`,
+   B9). Hata mesajları da yeni adları kullanır: "Bu görevi tamamlamak için «Onay» yetkisi gerekir."
