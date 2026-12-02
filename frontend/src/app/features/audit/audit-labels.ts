@@ -13,6 +13,7 @@ import {
     IMPROVEMENT_SOURCE_LABELS, PILOT_RESULT_LABELS,
 } from '../process-improvements/models/process-improvement';
 import { DECISION_REASON_LABELS, REQUEST_DECISION_LABELS } from '../process/models/request-decision';
+import { WORK_ITEM_PRIORITY_LABELS, WORK_ITEM_STATUS_LABELS } from '../work-items/models/work-item';
 import { AuditAction, AuditEntityType } from './models/audit-log';
 
 // Turkish text for the audit log. The API sends C# names (entity, field, enum value); the screen shows these.
@@ -26,6 +27,8 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
     ProjectDocument: 'Doküman',
     Risk: 'Risk',
     ProjectAssessment: 'Seviye & Kabul (eski form)',
+    WorkItem: 'Görev',
+    Milestone: 'Aşama',
 };
 
 /**
@@ -35,9 +38,16 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
 const OTHER_ENTITY_LABELS: Record<string, string> = {
     ProcessImprovement: 'Süreç iyileştirme önerisi',
     RequestDecision: 'Talep ret / erteleme formu',
+    // A work item's link rows (Faz 8); the work item's panel words them itself.
+    WorkItemAssignee: 'Görev sorumlusu',
+    WorkItemLabel: 'Görev etiketi',
+    WorkItemDependency: 'Bekleme bağlantısı',
 };
 
 const OTHER_FIELD_LABELS: Record<string, Record<string, string>> = {
+    WorkItemAssignee: { WorkItemId: 'Görev', UserId: 'Sorumlu' },
+    WorkItemLabel: { WorkItemId: 'Görev', LabelId: 'Etiket' },
+    WorkItemDependency: { WorkItemId: 'Bekleyen görev', WaitsForId: 'Beklenen görev' },
     RequestDecision: {
         Decision: 'Karar',
         DecisionDate: 'Karar tarihi',
@@ -174,6 +184,26 @@ const FIELD_LABELS: Record<AuditEntityType, Record<string, string>> = {
         CustomerFit: 'Müşteri uygunluğu',
         RiskLevel: 'Risk düzeyi',
     },
+    WorkItem: {
+        Code: 'Kod',
+        Title: 'Başlık',
+        Description: 'Açıklama',
+        Status: 'Durum',
+        Priority: 'Öncelik',
+        DueDate: 'Termin',
+        MilestoneId: 'Aşama',
+        SortOrder: 'Sıra',
+        RequiresApproval: 'Onay gerekir',
+        CompletedAt: 'Tamamlanma zamanı',
+        CanceledAt: 'İptal zamanı',
+    },
+    Milestone: {
+        Name: 'Aşama adı',
+        Description: 'Açıklama',
+        TargetDate: 'Hedef tarih',
+        SortOrder: 'Sıra',
+        IsActive: 'Aktif',
+    },
 };
 
 /** Enum fields and their Turkish value names, per entity. */
@@ -191,6 +221,7 @@ const VALUE_LABELS: Partial<Record<AuditEntityType, Record<string, Record<string
     Requirement: { Type: REQUIREMENT_TYPE_LABELS, Priority: REQUIREMENT_PRIORITY_LABELS, Status: REQUIREMENT_STATUS_LABELS },
     ProjectDocument: { Status: DOCUMENT_STATUS_LABELS },
     Risk: { Category: RISK_CATEGORY_LABELS, Status: RISK_STATUS_LABELS },
+    WorkItem: { Status: WORK_ITEM_STATUS_LABELS, Priority: WORK_ITEM_PRIORITY_LABELS },
 };
 
 export function entityLabel(entityType: string): string {

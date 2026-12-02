@@ -14,6 +14,7 @@ import {
     previousItemOf,
 } from '../models/work-item';
 import { WorkItemService } from '../work-item.service';
+import { WorkItemHistoryComponent } from '../work-item-history/work-item-history.component';
 import { WorkItemLockComponent, WorkItemStatusComponent } from '../work-item-marks.component';
 
 type Field = 'title' | 'description' | 'milestoneId' | 'assigneeIds' | 'labelIds' | 'dueDate';
@@ -25,7 +26,10 @@ type Field = 'title' | 'description' | 'milestoneId' | 'assigneeIds' | 'labelIds
  */
 @Component({
     selector: 'app-work-item-form',
-    imports: [ReactiveFormsModule, CopyLinkButtonComponent, LocalDatePipe, WorkItemStatusComponent, WorkItemLockComponent],
+    imports: [
+        ReactiveFormsModule, CopyLinkButtonComponent, LocalDatePipe, WorkItemStatusComponent, WorkItemLockComponent,
+        WorkItemHistoryComponent,
+    ],
     templateUrl: './work-item-form.component.html',
     styleUrl: './work-item-form.component.scss',
 })
@@ -125,6 +129,8 @@ export class WorkItemFormComponent implements OnInit {
     });
 
     protected readonly linkTarget = signal<number | null>(null);
+    /** Bumped after a link change, so the history shows it. */
+    protected readonly historyVersion = signal(0);
     protected readonly linking = signal(false);
 
     ngOnInit(): void {
@@ -291,6 +297,7 @@ export class WorkItemFormComponent implements OnInit {
             this.item.update(current => current && { ...current, waitsFor: item.waitsFor, waitedBy: item.waitedBy, isBlocked: item.isBlocked });
             this.linkTarget.set(null);
             this.linking.set(false);
+            this.historyVersion.update(v => v + 1);
             this.linksChanged.emit();
         });
     }

@@ -1,5 +1,6 @@
 using Isdlc.Application.Audit.Dtos;
 using Isdlc.Application.Common;
+using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Common.Models;
 using Isdlc.Domain.Audit;
@@ -16,6 +17,11 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
     private const string RequirementEntity = "Requirement";
     private const string ProjectDocumentEntity = "ProjectDocument";
     private const string RiskEntity = "Risk";
+    private const string WorkItemEntity = "WorkItem";
+    private const string MilestoneEntity = "Milestone";
+
+    /// <summary>A work item's link rows (Faz 8): deleted when removed, so their log is found by the ids in the changes.</summary>
+    private static readonly string[] WorkItemLinkEntities = ["WorkItemAssignee", "WorkItemLabel", "WorkItemDependency"];
 
     public async Task<PagedResult<AuditLogDto>> ListProjectLogAsync(
         int projectId, AuditLogFilter filter, PageRequest pageRequest, CancellationToken cancellationToken)
@@ -26,6 +32,11 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
         if (!string.IsNullOrWhiteSpace(filter.EntityType))
         {
             query = query.Where(a => a.EntityName == filter.EntityType);
+        }
+
+        if (filter.WorkItemId is { } workItemId)
+        {
+            query = await WorkItemRowsAsync(query, projectId, workItemId, cancellationToken);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -55,7 +66,7 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
                 r.Id,
                 r.EntityName,
                 r.EntityId,
-                codes.GetValueOrDefault((r.EntityName, r.EntityId)),
+                codes.GetValueOrDefault((r.EntityName, r.EntityId)) ?? LinkRowCode(r.EntityName, fieldsByRow[r.Id], names),
                 r.Action,
                 fieldsByRow[r.Id]
                     .Select(f => new AuditFieldChangeDto(f.Name, names.Readable(f.Name, f.Old), names.Readable(f.Name, f.New)))
@@ -65,6 +76,44 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
             .ToList();
 
         return new PagedResult<AuditLogDto>(items, totalCount);
+    }
+
+    /// <summary>
+    /// The work item's own rows and the link rows that name it: its assignees, labels, the items it waits for and those
+    /// waiting for it. Link rows are few per project, so they are read and matched here rather than in SQL on the JSON.
+    /// </summary>
+    private async Task<IQueryable<AuditLog>> WorkItemRowsAsync(
+        IQueryable<AuditLog> query, int projectId, int workItemId, CancellationToken cancellationToken)
+    {
+        if (!await dbContext.WorkItems.AnyAsync(w => w.Id == workItemId && w.ProjectId == projectId, cancellationToken))
+        {
+            throw new NotFoundException("Görev bulunamadı.");
+        }
+
+        var linkRows = await query
+            .Where(a => WorkItemLinkEntities.Contains(a.EntityName))
+            .Select(a => new { a.Id, a.Changes })
+            .ToListAsync(cancellationToken);
+
+        var linkIds = linkRows
+            .Where(r => AuditChangeReader.Read(r.Changes).Any(f =>
+                AuditChangeReader.WorkItemFields.Contains(f.Name)
+                && (AuditChangeReader.IdOf(f.Old) == workItemId || AuditChangeReader.IdOf(f.New) == workItemId)))
+            .Select(r => r.Id)
+            .ToList();
+
+        return query.Where(a => (a.EntityName == WorkItemEntity && a.EntityId == workItemId) || linkIds.Contains(a.Id));
+    }
+
+    /// <summary>A link row is known by its work item's code (the row itself may be gone).</summary>
+    private static string? LinkRowCode(string entityName, IReadOnlyList<AuditChangeReader.Field> fields, ReferenceNames names)
+    {
+        if (!WorkItemLinkEntities.Contains(entityName))
+        {
+            return null;
+        }
+        var field = fields.FirstOrDefault(f => f.Name == AuditChangeReader.WorkItemField);
+        return field is null ? null : names.Readable(field.Name, field.New ?? field.Old);
     }
 
     /// <summary>
@@ -85,6 +134,9 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
         var stepIds = IdsOf(name => name == AuditChangeReader.StepField);
         var meetingIds = IdsOf(name => name == AuditChangeReader.MeetingField);
         var documentTypeIds = IdsOf(name => name == AuditChangeReader.DocumentTypeField);
+        var labelIds = IdsOf(name => name == AuditChangeReader.LabelField);
+        var milestoneIds = IdsOf(name => name == AuditChangeReader.MilestoneField);
+        var workItemIds = IdsOf(AuditChangeReader.WorkItemFields.Contains);
 
         return new ReferenceNames(
             Users: userIds.Count == 0 ? [] : await dbContext.Users.AsNoTracking()
@@ -94,7 +146,13 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
             Meetings: meetingIds.Count == 0 ? [] : await dbContext.Meetings.AsNoTracking()
                 .Where(m => meetingIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Code, cancellationToken),
             DocumentTypes: documentTypeIds.Count == 0 ? [] : await dbContext.DocumentTypes.AsNoTracking()
-                .Where(d => documentTypeIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken));
+                .Where(d => documentTypeIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken),
+            Labels: labelIds.Count == 0 ? [] : await dbContext.Labels.AsNoTracking()
+                .Where(l => labelIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Name, cancellationToken),
+            Milestones: milestoneIds.Count == 0 ? [] : await dbContext.Milestones.AsNoTracking()
+                .Where(m => milestoneIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken),
+            WorkItems: workItemIds.Count == 0 ? [] : await dbContext.WorkItems.AsNoTracking()
+                .Where(w => workItemIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.Code, cancellationToken));
     }
 
     /// <summary>The code users know each record by: AK-003, TT-002, the project code, the document's name.</summary>
@@ -142,6 +200,18 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
                 .Where(r => riskIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.Code, cancellationToken));
         }
 
+        if (IdsOf(WorkItemEntity) is { Count: > 0 } itemIds)
+        {
+            Add(WorkItemEntity, await dbContext.WorkItems.AsNoTracking()
+                .Where(w => itemIds.Contains(w.Id)).ToDictionaryAsync(w => w.Id, w => w.Code, cancellationToken));
+        }
+
+        if (IdsOf(MilestoneEntity) is { Count: > 0 } milestoneIds)
+        {
+            Add(MilestoneEntity, await dbContext.Milestones.AsNoTracking()
+                .Where(m => milestoneIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken));
+        }
+
         if (IdsOf(ProjectDocumentEntity) is { Count: > 0 } documentIds)
         {
             // Projected first: ToDictionaryAsync's selectors run in memory, where DocumentType is not loaded.
@@ -158,7 +228,10 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
         Dictionary<int, string> Users,
         Dictionary<int, string> Steps,
         Dictionary<int, string> Meetings,
-        Dictionary<int, string> DocumentTypes)
+        Dictionary<int, string> DocumentTypes,
+        Dictionary<int, string> Labels,
+        Dictionary<int, string> Milestones,
+        Dictionary<int, string> WorkItems)
     {
         /// <summary>The value as people read it: a name or code for a reference field, otherwise unchanged.</summary>
         public string? Readable(string field, string? value)
@@ -181,6 +254,9 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
                 AuditChangeReader.StepField => Steps,
                 AuditChangeReader.MeetingField => Meetings,
                 AuditChangeReader.DocumentTypeField => DocumentTypes,
+                AuditChangeReader.LabelField => Labels,
+                AuditChangeReader.MilestoneField => Milestones,
+                _ when AuditChangeReader.WorkItemFields.Contains(field) => WorkItems,
                 _ => null,
             };
 
@@ -189,6 +265,8 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
 
         private static bool IsReference(string field) =>
             AuditChangeReader.UserFields.Contains(field)
-            || field is AuditChangeReader.StepField or AuditChangeReader.MeetingField or AuditChangeReader.DocumentTypeField;
+            || AuditChangeReader.WorkItemFields.Contains(field)
+            || field is AuditChangeReader.StepField or AuditChangeReader.MeetingField or AuditChangeReader.DocumentTypeField
+                or AuditChangeReader.LabelField or AuditChangeReader.MilestoneField;
     }
 }

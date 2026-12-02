@@ -11,11 +11,17 @@ public static class AuditChangeReader
 {
     /// <summary>Fields that point to another record; their ids are turned into names or codes.</summary>
     public static readonly IReadOnlySet<string> UserFields =
-        new HashSet<string> { "OwnerUserId", "BusinessAnalystId", "ProjectManagerId", "RecordedById" };
+        new HashSet<string> { "OwnerUserId", "BusinessAnalystId", "ProjectManagerId", "RecordedById", "UserId" };
+
+    /// <summary>A work item's own id on its link rows, and the item a waiting link waits for.</summary>
+    public static readonly IReadOnlySet<string> WorkItemFields = new HashSet<string> { WorkItemField, "WaitsForId" };
 
     public const string StepField = "CurrentStepId";
     public const string MeetingField = "SourceMeetingId";
     public const string DocumentTypeField = "DocumentTypeId";
+    public const string WorkItemField = "WorkItemId";
+    public const string LabelField = "LabelId";
+    public const string MilestoneField = "MilestoneId";
 
     /// <summary>Same on every row of a project's log, so it is left out.</summary>
     private const string ProjectField = "ProjectId";

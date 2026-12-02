@@ -19,6 +19,12 @@ export class AuditService {
         return this.http.get<PagedResult<AuditLog>>(`/api/v1/projects/${projectId}/audit-logs`, { params });
     }
 
+    /** A work item's own changes and its assignee, label and waiting link rows; newest first (Faz 8 · B4). */
+    workItemLog(projectId: number, workItemId: number, page: number, pageSize: number): Observable<PagedResult<AuditLog>> {
+        const params = new HttpParams().set('workItemId', workItemId).set('page', page).set('pageSize', pageSize);
+        return this.http.get<PagedResult<AuditLog>>(`/api/v1/projects/${projectId}/audit-logs`, { params });
+    }
+
     /** Steps, minutes, decisions, approvals; newest first. */
     projectTimeline(projectId: number, page: number, pageSize: number): Observable<PagedResult<TimelineEvent>> {
         const params = new HttpParams().set('page', page).set('pageSize', pageSize);

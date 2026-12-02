@@ -85,9 +85,14 @@ public class AuditChangeReaderTests
     [Fact]
     public void ReferenceFields_AreTheOnesTheContractLists()
     {
-        Assert.Equal(["BusinessAnalystId", "OwnerUserId", "ProjectManagerId", "RecordedById"], AuditChangeReader.UserFields.Order());
+        Assert.Equal(
+            ["BusinessAnalystId", "OwnerUserId", "ProjectManagerId", "RecordedById", "UserId"],
+            AuditChangeReader.UserFields.Order());
         Assert.Equal("CurrentStepId", AuditChangeReader.StepField);
         Assert.Equal("SourceMeetingId", AuditChangeReader.MeetingField);
         Assert.Equal("DocumentTypeId", AuditChangeReader.DocumentTypeField);
+        Assert.Equal(["WaitsForId", "WorkItemId"], AuditChangeReader.WorkItemFields.Order());
+        Assert.Equal("LabelId", AuditChangeReader.LabelField);
+        Assert.Equal("MilestoneId", AuditChangeReader.MilestoneField);
     }
 }

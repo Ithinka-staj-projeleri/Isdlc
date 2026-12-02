@@ -162,6 +162,8 @@
             }
         </section>
 
+        <app-work-item-history [projectId]="projectId()" [workItemId]="it.id" [code]="it.code" [version]="historyVersion()" />
+
         <p class="audit muted small">
             {{ it.createdBy.fullName }} ekledi · {{ it.createdAt | localDate }}
             @if (it.updatedBy; as by) { <br>Son değişiklik: {{ by.fullName }} · {{ it.updatedAt | localDate }} }

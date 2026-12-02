@@ -17,6 +17,7 @@ using Isdlc.Domain.Documents;
 using Isdlc.Domain.Meetings;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,6 +41,14 @@ public class AuditServiceTests(DatabaseFixture database)
         var service = new AuditService(scope.ServiceProvider.GetRequiredService<IApplicationDbContext>());
         return await service.ListProjectLogAsync(
             projectId, new AuditLogFilter { EntityType = entityType }, pageRequest ?? FirstPage, CancellationToken.None);
+    }
+
+    private async Task<PagedResult<AuditLogDto>> ListWorkItemAsync(int projectId, int workItemId)
+    {
+        await using var scope = database.CreateScope();
+        var service = new AuditService(scope.ServiceProvider.GetRequiredService<IApplicationDbContext>());
+        return await service.ListProjectLogAsync(
+            projectId, new AuditLogFilter { WorkItemId = workItemId }, FirstPage, CancellationToken.None);
     }
 
     /// <summary>Runs a change with a fresh scope, like one HTTP request.</summary>
@@ -264,5 +273,79 @@ public class AuditServiceTests(DatabaseFixture database)
         Assert.Empty(items[rowIds.Broken].Changes);
         // The record itself cannot be found: no code.
         Assert.All(items.Values, x => Assert.Null(x.RecordCode));
+    }
+
+    // ---- Work items (Faz 8 · B4): the history in the work item's panel ----
+
+    [Fact]
+    public async Task List_WorkItemFilter_ShowsTheItemAndItsLinkRowsWithNames()
+    {
+        var projectId = await TestProjects.CreateAsync(database);
+        var developerId = await TestProjects.UserIdAsync(database, TestProjects.Developer);
+        var labelId = await TestWorkItems.CreateLabelAsync(database);
+        var awaited = await TestWorkItems.CreateAsync(database, projectId, "Kapsam onaylanır");
+        var item = await TestWorkItems.CreateAsync(database, projectId, "Ekranlar çizilir");
+        var other = await TestWorkItems.CreateAsync(database, projectId, "Başka görev");
+        await TestWorkItems.LinkAsync(database, item, awaited);
+        var labelName = await InScopeAsync(async (db, _) =>
+        {
+            db.WorkItemAssignees.Add(new WorkItemAssignee { ProjectId = projectId, WorkItemId = item, UserId = developerId });
+            db.WorkItemLabels.Add(new WorkItemLabel { ProjectId = projectId, WorkItemId = item, LabelId = labelId });
+            db.WorkItemAssignees.Add(new WorkItemAssignee { ProjectId = projectId, WorkItemId = other, UserId = developerId });
+            await db.SaveChangesAsync();
+            return await db.Labels.Where(l => l.Id == labelId).Select(l => l.Name).SingleAsync();
+        });
+
+        var logs = (await ListWorkItemAsync(projectId, item)).Items;
+
+        Assert.Equal(
+            ["WorkItem", "WorkItemAssignee", "WorkItemDependency", "WorkItemLabel"],
+            logs.Select(l => l.EntityType).Order());
+        Assert.All(logs, l => Assert.Equal("GRV-002", l.RecordCode));
+        Assert.Equal("Can Öztürk", NewValueOf(Assert.Single(logs, l => l.EntityType == "WorkItemAssignee"), "UserId"));
+        Assert.Equal(labelName, NewValueOf(Assert.Single(logs, l => l.EntityType == "WorkItemLabel"), "LabelId"));
+        Assert.Equal("GRV-001", NewValueOf(Assert.Single(logs, l => l.EntityType == "WorkItemDependency"), "WaitsForId"));
+
+        // The awaited item's history shows who waits for it.
+        var awaitedLogs = (await ListWorkItemAsync(projectId, awaited)).Items;
+        Assert.Single(awaitedLogs, l => l.EntityType == "WorkItemDependency");
+    }
+
+    [Fact]
+    public async Task List_RemovedAssignee_IsLoggedByWhoRemovedIt()
+    {
+        var projectId = await TestProjects.CreateAsync(database);
+        var developerId = await TestProjects.UserIdAsync(database, TestProjects.Developer);
+        var item = await TestWorkItems.CreateAsync(database, projectId);
+        // Added by Can; the scope below (Elif) removes it.
+        await InScopeAsync(async db =>
+        {
+            db.WorkItemAssignees.Add(new WorkItemAssignee
+            {
+                ProjectId = projectId, WorkItemId = item, UserId = developerId, CreatedById = developerId,
+            });
+            await db.SaveChangesAsync();
+        });
+        var analystId = await InScopeAsync(async (db, userId) =>
+        {
+            db.WorkItemAssignees.Remove(await db.WorkItemAssignees.SingleAsync(a => a.WorkItemId == item));
+            await db.SaveChangesAsync();
+            return userId;
+        });
+
+        var removed = Assert.Single((await ListWorkItemAsync(projectId, item)).Items, l => l.Action == AuditAction.Deleted);
+
+        Assert.Equal(analystId, removed.PerformedBy.Id);
+        Assert.Equal("Can Öztürk", Assert.Single(removed.Changes, c => c.Field == "UserId").OldValue);
+    }
+
+    [Fact]
+    public async Task List_WorkItemOfAnotherProject_ThrowsNotFound()
+    {
+        var projectId = await TestProjects.CreateAsync(database);
+        var otherProjectId = await TestProjects.CreateAsync(database);
+        var item = await TestWorkItems.CreateAsync(database, otherProjectId);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => ListWorkItemAsync(projectId, item));
     }
 }
