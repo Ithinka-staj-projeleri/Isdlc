@@ -15,6 +15,7 @@ using Isdlc.Application.Requirements;
 using Isdlc.Application.Risks;
 using Isdlc.Application.Search;
 using Isdlc.Application.Tenants;
+using Isdlc.Application.WorkItems;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Isdlc.Application;
@@ -55,6 +56,9 @@ public static class DependencyInjection
         services.AddScoped<ITenantSettingsService, TenantSettingsService>();
         services.AddScoped<ICustomFieldService, CustomFieldService>();
         services.AddScoped<IAiUsageService, AiUsageService>();
+        services.AddScoped<IWorkItemService, WorkItemService>();
+        services.AddScoped<IMilestoneService, MilestoneService>();
+        services.AddScoped<ILabelService, LabelService>();
 
         // Modules send through INotificationService; the inbox reads and marks the signed-in user's own notifications.
         services.AddScoped<INotificationService, NotificationService>();

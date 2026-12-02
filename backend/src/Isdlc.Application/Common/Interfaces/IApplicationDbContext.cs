@@ -12,6 +12,7 @@ using Isdlc.Domain.QuestionBank;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
 using Isdlc.Domain.Tenants;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -50,6 +51,12 @@ public interface IApplicationDbContext
     DbSet<ProcessImprovement> ProcessImprovements { get; }
     DbSet<CustomField> CustomFields { get; }
     DbSet<AiUsage> AiUsages { get; }
+    DbSet<Milestone> Milestones { get; }
+    DbSet<WorkItem> WorkItems { get; }
+    DbSet<WorkItemAssignee> WorkItemAssignees { get; }
+    DbSet<WorkItemLabel> WorkItemLabels { get; }
+    DbSet<WorkItemDependency> WorkItemDependencies { get; }
+    DbSet<Label> Labels { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

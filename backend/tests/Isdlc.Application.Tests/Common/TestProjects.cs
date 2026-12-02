@@ -22,6 +22,13 @@ public static class TestProjects
     public const string Sales = "selin.koc@isdlc.local";            // SalesRepresentative
 
     /// <summary>
+    /// A new active project that waits at no step (Faz 8): for tests of work items and of any record that does not need
+    /// the flow. In another company (tenantId) with its own analyst and project manager.
+    /// </summary>
+    public static Task<int> CreateAsync(DatabaseFixture database, int? tenantId = null) =>
+        CreateAsync(database, stepCode: null, ProjectStatus.Active, tenantId: tenantId);
+
+    /// <summary>
     /// A new project. Active and waiting at the given step, or closed with the given status (no current step).
     /// The analyst is Elif Yılmaz and the project manager Ayşe Demir; in another company (tenantId) its first
     /// Business Analyst and Project Manager, and the company's copy of the flow.
