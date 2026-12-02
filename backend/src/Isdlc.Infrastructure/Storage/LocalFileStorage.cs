@@ -60,12 +60,15 @@ public sealed class LocalFileStorage : IFileStorage
 
     /// <summary>
     /// The full path of a key. Keys are built by the application, but they are still checked here: a key must be a
-    /// relative path with "/" separators and no "." or ".." parts, and the result must stay inside the root folder.
+    /// relative path with "/" separators, no ":" and no "." or ".." parts, and the result must stay inside the root
+    /// folder. The same on Windows and Linux (CI runs on Linux).
     /// </summary>
     private string PathFor(string key)
     {
         if (string.IsNullOrWhiteSpace(key)
             || key.Contains('\\')
+            // A drive ("C:") is not a rooted path on Linux, and ":" opens a stream name on Windows.
+            || key.Contains(':')
             || key.StartsWith('/')
             || Path.IsPathRooted(key)
             || key.Split('/').Any(part => part is "" or "." or ".."))

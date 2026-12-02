@@ -89,6 +89,7 @@ public sealed class LocalFileStorageTests : IDisposable
     [InlineData("/1/a.pdf")]
     [InlineData("1\\a.pdf")]
     [InlineData("C:/Windows/a.pdf")]
+    [InlineData("1/a.pdf:gizli")]
     [InlineData("")]
     [InlineData(" ")]
     public async Task AKeyLeavingTheRootOrNotRelative_IsRefused(string key)
