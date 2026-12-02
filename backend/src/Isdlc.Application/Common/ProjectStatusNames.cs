@@ -13,6 +13,8 @@ public static class ProjectStatusNames
         ProjectStatus.Lost => "Kaybedildi",
         ProjectStatus.Redirected => "Yönlendirildi",
         ProjectStatus.Postponed => "Ertelendi",
+        ProjectStatus.UnderReview => "Değerlendirmede",
+        ProjectStatus.Planned => "Planlandı",
         _ => status.ToString(),
     };
 }
