@@ -40,6 +40,7 @@ export const routes: Routes = [
             { path: 'platform/tenants', loadComponent: () => import('./features/tenants/tenant-list-page/tenant-list-page.component').then(m => m.TenantListPageComponent) },
             { path: 'admin/users', canActivate: [tenantAdminGuard], loadComponent: () => import('./features/identity/user-admin-page/user-admin-page.component').then(m => m.UserAdminPageComponent) },
             { path: 'admin/settings', canActivate: [tenantAdminGuard], loadComponent: () => import('./features/tenants/tenant-settings-page/tenant-settings-page.component').then(m => m.TenantSettingsPageComponent) },
+            { path: 'admin/labels', canActivate: [tenantAdminGuard], loadComponent: () => import('./features/work-items/label-admin-page/label-admin-page.component').then(m => m.LabelAdminPageComponent) },
             { path: 'admin/request-fields', canActivate: [tenantAdminGuard], loadComponent: () => import('./features/projects/custom-fields/custom-field-admin-page/custom-field-admin-page.component').then(m => m.CustomFieldAdminPageComponent) },
             { path: 'process-library/:code/edit', canActivate: [tenantAdminGuard], loadComponent: () => import('./features/process/flow-editor/flow-editor.component').then(m => m.FlowEditorComponent) },
             { path: 'process-library', loadComponent: () => import('./features/process/process-library/process-library.component').then(m => m.ProcessLibraryComponent) },

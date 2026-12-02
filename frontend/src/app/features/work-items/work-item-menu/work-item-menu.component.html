@@ -1,0 +1,70 @@
+<div class="menu" role="menu" [style.left.px]="x()" [style.top.px]="y()">
+    <div class="menu-main">
+        <p class="menu-title">{{ title() }}</p>
+        <button type="button" role="menuitem" [class.on]="submenu() === 'status'" (click)="submenu.set('status')">Durum ›</button>
+        <button type="button" role="menuitem" [class.on]="submenu() === 'priority'" (click)="submenu.set('priority')">Öncelik ›</button>
+        <button type="button" role="menuitem" [class.on]="submenu() === 'assignee'" (click)="submenu.set('assignee')">Sorumlu ›</button>
+        <button type="button" role="menuitem" [class.on]="submenu() === 'dueDate'" (click)="submenu.set('dueDate')">Termin ›</button>
+        <button type="button" role="menuitem" [class.on]="submenu() === 'label'" (click)="submenu.set('label')">Etiketler ›</button>
+        <button type="button" role="menuitem" [class.on]="submenu() === 'milestone'" (click)="submenu.set('milestone')">Aşama ›</button>
+    </div>
+    @switch (submenu()) {
+    @case ('status') {
+    <div class="menu-sub">
+        @for (s of statuses; track s) {
+        <button type="button" role="menuitem" (click)="change.emit({ status: s })">
+            <app-work-item-status [status]="s" aria-hidden="true" />{{ statusLabels[s] }}
+        </button>
+        }
+    </div>
+    }
+    @case ('priority') {
+    <div class="menu-sub">
+        @for (p of priorities; track p) {
+        <button type="button" role="menuitem" (click)="change.emit({ priority: p })">
+            <app-work-item-priority [priority]="p" aria-hidden="true" />{{ priorityLabels[p] }}
+        </button>
+        }
+    </div>
+    }
+    @case ('assignee') {
+    <div class="menu-sub scroll">
+        @for (u of users(); track u.id) {
+        <button type="button" role="menuitemcheckbox" [attr.aria-checked]="allHaveAssignee(u.id)" (click)="toggleAssignee(u.id)">
+            <span class="tick">{{ allHaveAssignee(u.id) ? '✓' : '' }}</span>{{ u.fullName }}
+        </button>
+        }
+    </div>
+    }
+    @case ('dueDate') {
+    <div class="menu-sub">
+        <label class="date">
+            Termin
+            <input #due type="date" />
+        </label>
+        <button type="button" class="save" (click)="setDueDate(due.value)">Kaydet</button>
+        <button type="button" role="menuitem" (click)="setDueDate('')">Termini kaldır</button>
+    </div>
+    }
+    @case ('label') {
+    <div class="menu-sub scroll">
+        @for (l of labels(); track l.id) {
+        <button type="button" role="menuitemcheckbox" [attr.aria-checked]="allHaveLabel(l.id)" (click)="toggleLabel(l.id)">
+            <span class="tick">{{ allHaveLabel(l.id) ? '✓' : '' }}</span>
+            <span class="dot" [style.background]="l.color"></span>{{ l.name }}
+        </button>
+        } @empty {
+        <p class="empty">Şirkette etiket tanımlanmamış.</p>
+        }
+    </div>
+    }
+    @case ('milestone') {
+    <div class="menu-sub scroll">
+        @for (ms of milestones(); track ms.id) {
+        <button type="button" role="menuitem" (click)="change.emit({ milestoneId: ms.id })">{{ ms.name }}</button>
+        }
+        <button type="button" role="menuitem" (click)="change.emit({ milestoneId: 0 })">Aşamasız</button>
+    </div>
+    }
+    }
+</div>

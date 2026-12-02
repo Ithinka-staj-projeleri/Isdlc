@@ -1,0 +1,104 @@
+@use '../../../shared/styles/ui' as ui;
+
+:host {
+    display: block;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.small {
+    font-size: 12px;
+}
+
+.code {
+    @include ui.code;
+    color: var(--muted);
+}
+
+.approval {
+    padding: 0 6px;
+    border: 1px solid var(--info);
+    border-radius: 4px;
+    color: var(--info);
+    font-size: 11px;
+    line-height: 18px;
+}
+
+.board {
+    display: grid;
+    grid-auto-columns: minmax(230px, 1fr);
+    grid-auto-flow: column;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 200px;
+    padding: 8px;
+    border-radius: var(--r);
+    background: #e9edef;
+}
+
+.column-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px;
+}
+
+.card {
+    @include ui.card;
+    padding: 8px 10px;
+
+    &.selected {
+        border-color: var(--accent);
+    }
+
+    &[draggable="true"] {
+        cursor: grab;
+    }
+
+    .card-top {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+
+        .spacer {
+            flex: 1;
+        }
+    }
+
+    .title {
+        display: block;
+        width: 100%;
+        margin: 4px 0 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--fg);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    .meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+
+        app-work-item-assignees {
+            margin-left: auto;
+        }
+    }
+}

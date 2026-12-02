@@ -1,0 +1,65 @@
+@use '../../../shared/styles/admin';
+@use '../../../shared/styles/ui' as ui;
+
+@include admin.page;
+@include ui.dialog;
+
+.dialog {
+    max-width: 440px;
+}
+
+.field {
+    @include ui.field;
+    margin-bottom: 14px;
+}
+
+.chip {
+    display: inline-block;
+    padding: 0 10px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 22px;
+}
+
+.swatches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.swatch {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    cursor: pointer;
+
+    &.on {
+        outline: 2px solid var(--fg);
+        outline-offset: 1px;
+    }
+}
+
+.field .color-text {
+    width: 100px;
+    margin-left: 6px;
+}
+
+.preview {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 12px;
+}

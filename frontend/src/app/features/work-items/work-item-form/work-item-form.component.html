@@ -1,0 +1,181 @@
+<!-- Closes only with "Kapat" / "Vazgeç", so a stray click outside does not lose what was typed. -->
+<div class="overlay">
+    <form class="panel" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        <div class="panel-head">
+            <h3>
+                @if (item(); as it) {
+                <span class="code">{{ it.code }}</span>
+                @if (it.isBlocked) {
+                <app-work-item-lock />
+                }
+                } @else if (workItemId() === null) {
+                Yeni görev
+                }
+            </h3>
+            @if (link(); as l) { <app-copy-link-button [link]="l" /> }
+        </div>
+
+        @if (loading()) {
+        <p class="muted">Yükleniyor…</p>
+        } @else {
+        <label class="field" [class.invalid]="errorFor('title')">
+            Başlık
+            <input formControlName="title" maxlength="300" />
+            @if (errorFor('title'); as error) { <span class="error">{{ error }}</span> }
+        </label>
+
+        <label class="field" [class.invalid]="errorFor('description')">
+            Açıklama
+            <textarea formControlName="description" rows="5"></textarea>
+            @if (errorFor('description'); as error) { <span class="error">{{ error }}</span> }
+        </label>
+
+        <div class="grid">
+            @if (workItemId() !== null) {
+            <label class="field">
+                Durum
+                <select formControlName="status">
+                    @for (s of statuses; track s) { <option [value]="s">{{ statusLabels[s] }}</option> }
+                </select>
+            </label>
+            }
+            <label class="field">
+                Öncelik
+                <select formControlName="priority">
+                    @for (p of priorities; track p) { <option [value]="p">{{ priorityLabels[p] }}</option> }
+                </select>
+            </label>
+            <label class="field" [class.invalid]="errorFor('milestoneId')">
+                Aşama
+                <select formControlName="milestoneId">
+                    <option [ngValue]="null">Aşamasız</option>
+                    @for (m of milestoneOptions(); track m.id) {
+                    <option [ngValue]="m.id">{{ m.name }}{{ m.isActive ? '' : ' (pasif)' }}</option>
+                    }
+                </select>
+                @if (errorFor('milestoneId'); as error) { <span class="error">{{ error }}</span> }
+            </label>
+            <label class="field" [class.invalid]="errorFor('dueDate')">
+                Termin
+                <input type="date" formControlName="dueDate" />
+                @if (errorFor('dueDate'); as error) { <span class="error">{{ error }}</span> }
+            </label>
+        </div>
+
+        <fieldset class="field" [class.invalid]="errorFor('assigneeIds')" [disabled]="readOnly()">
+            <legend>Sorumlular</legend>
+            <div class="choices">
+                @for (u of users(); track u.id) {
+                <label class="choice" [class.on]="assigneeIds().has(u.id)">
+                    <input type="checkbox" [checked]="assigneeIds().has(u.id)" (change)="toggle('assignee', u.id)" />
+                    {{ u.fullName }}
+                </label>
+                }
+            </div>
+            @if (errorFor('assigneeIds'); as error) { <span class="error">{{ error }}</span> }
+        </fieldset>
+
+        <fieldset class="field" [class.invalid]="errorFor('labelIds')" [disabled]="readOnly()">
+            <legend>Etiketler</legend>
+            <div class="choices">
+                @for (l of labelOptions(); track l.id) {
+                <label class="choice label-choice" [class.on]="labelIds().has(l.id)"
+                    [style.background]="labelIds().has(l.id) ? l.color : null"
+                    [style.color]="labelIds().has(l.id) ? labelTextColor(l.color) : null">
+                    <input type="checkbox" [checked]="labelIds().has(l.id)" (change)="toggle('label', l.id)" />
+                    {{ l.name }}{{ l.isActive ? '' : ' (pasif)' }}
+                </label>
+                } @empty {
+                <span class="muted small">Şirkette etiket tanımlanmamış. Şirket yöneticisi Yönetim → Etiketler'den ekler.</span>
+                }
+            </div>
+            @if (errorFor('labelIds'); as error) { <span class="error">{{ error }}</span> }
+        </fieldset>
+
+        <label class="check">
+            <input type="checkbox" formControlName="requiresApproval" />
+            Onay gerekir
+            <span class="hint">
+                {{ canApprove() ? "Tamamlandı'ya yalnızca Onay yetkisi olan alır." : 'İşareti yalnızca Onay yetkisi olan değiştirir.' }}
+            </span>
+        </label>
+
+        @if (workItemId() === null && previous(); as prev) {
+        <label class="check">
+            <input type="checkbox" formControlName="linkToPrevious" />
+            Önceki göreve bağla
+            <span class="hint">
+                @if (canLink()) {
+                Bu görev <b>{{ prev.code }}</b> {{ prev.title }} bitince başlayabilir.
+                } @else {
+                Bağlantıyı yalnızca Proje Yönetimi yetkisi olan kurar.
+                }
+            </span>
+        </label>
+        }
+
+        @if (item(); as it) {
+        <section class="links">
+            <h4>Beklediği görevler</h4>
+            @for (w of it.waitsFor; track w.id) {
+            <div class="link-row">
+                <app-work-item-status [status]="w.status" />
+                <span class="code">{{ w.code }}</span>
+                <span class="link-title">{{ w.title }}</span>
+                @if (canLink()) {
+                <button type="button" class="button small link" [disabled]="linking()" (click)="removeLink(w.id)">Kaldır</button>
+                }
+            </div>
+            } @empty {
+            <p class="muted small">Bu görev hiçbir görevi beklemiyor.</p>
+            }
+
+            @if (canLink()) {
+            <div class="link-add">
+                @if (previous(); as prev) {
+                <button type="button" class="button small" [disabled]="linking()" (click)="addLink(prev.id)">
+                    Önceki göreve bağla ({{ prev.code }})
+                </button>
+                }
+                <select [value]="linkTarget() ?? ''" (change)="linkTarget.set($any($event.target).value ? +$any($event.target).value : null)"
+                    aria-label="Beklenecek görev">
+                    <option value="">Görev seçin…</option>
+                    @for (c of linkCandidates(); track c.id) {
+                    <option [value]="c.id">{{ c.code }} · {{ c.title }}</option>
+                    }
+                </select>
+                <button type="button" class="button small" [disabled]="linking() || linkTarget() === null" (click)="addLink(linkTarget())">Ekle</button>
+            </div>
+            } @else if (!readOnly()) {
+            <p class="muted small">Bağlantı eklemek ve kaldırmak için Proje Yönetimi yetkisi gerekir.</p>
+            }
+
+            <h4>Bu görevi bekleyenler</h4>
+            @for (w of it.waitedBy; track w.id) {
+            <div class="link-row">
+                <app-work-item-status [status]="w.status" />
+                <span class="code">{{ w.code }}</span>
+                <span class="link-title">{{ w.title }}</span>
+            </div>
+            } @empty {
+            <p class="muted small">Bu görevi bekleyen görev yok.</p>
+            }
+        </section>
+
+        <p class="audit muted small">
+            {{ it.createdBy.fullName }} ekledi · {{ it.createdAt | localDate }}
+            @if (it.updatedBy; as by) { <br>Son değişiklik: {{ by.fullName }} · {{ it.updatedAt | localDate }} }
+        </p>
+        }
+        }
+
+        <div class="panel-actions">
+            @if (readOnly()) {
+            <button type="button" class="button" (click)="closed.emit()">Kapat</button>
+            } @else {
+            <button type="button" class="button" (click)="closed.emit()">Vazgeç</button>
+            <button type="submit" class="button primary" [disabled]="saving() || loading()">{{ saving() ? 'Kaydediliyor…' : 'Kaydet' }}</button>
+            }
+        </div>
+    </form>
+</div>
