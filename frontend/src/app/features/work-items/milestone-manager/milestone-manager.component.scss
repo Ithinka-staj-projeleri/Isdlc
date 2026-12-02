@@ -1,0 +1,83 @@
+@use '../../../shared/styles/ui' as ui;
+
+@include ui.dialog;
+@include ui.dialog-head;
+
+.hint {
+    margin: -8px 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.field {
+    @include ui.field;
+}
+
+.button {
+    @include ui.button;
+}
+
+.edit {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+
+    .full {
+        grid-column: 1 / -1;
+    }
+
+    .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 6px;
+    }
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+
+    &.inactive .name b {
+        color: var(--muted);
+    }
+}
+
+.order {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.name {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+h4 {
+    margin: 16px 0 4px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.small {
+    font-size: 12px;
+}
+
+@media (max-width: 560px) {
+    .edit {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

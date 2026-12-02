@@ -1,0 +1,70 @@
+<div class="overlay">
+    <div class="dialog" role="dialog" aria-labelledby="milestones-title">
+        <div class="dialog-head">
+            <h3 id="milestones-title">Aşamalar</h3>
+            <button type="button" class="button small primary" (click)="edit(null)" [disabled]="editing() !== undefined">+ Yeni aşama</button>
+        </div>
+        <p class="hint">Görevleri gruplayan kilometre taşları. Aşama silinmez; pasife alınınca görevleri içinde kalır.</p>
+
+        @if (editing() !== undefined) {
+        <form class="edit" (ngSubmit)="save()" novalidate>
+            <label class="field" [class.invalid]="errorFor('name')">
+                Ad
+                <input name="name" [(ngModel)]="name" maxlength="200" />
+                @if (errorFor('name'); as error) { <span class="error">{{ error }}</span> }
+            </label>
+            <label class="field" [class.invalid]="errorFor('targetDate')">
+                Hedef tarih
+                <input name="targetDate" type="date" [(ngModel)]="targetDate" />
+                @if (errorFor('targetDate'); as error) { <span class="error">{{ error }}</span> }
+            </label>
+            <label class="field full" [class.invalid]="errorFor('description')">
+                Açıklama
+                <textarea name="description" [(ngModel)]="description" rows="2" maxlength="2000"></textarea>
+                @if (errorFor('description'); as error) { <span class="error">{{ error }}</span> }
+            </label>
+            <div class="full actions">
+                <button type="button" class="button small" (click)="editing.set(undefined)">Vazgeç</button>
+                <button type="submit" class="button small primary" [disabled]="busy()">Kaydet</button>
+            </div>
+        </form>
+        }
+
+        @for (m of active(); track m.id; let i = $index, last = $last) {
+        <div class="row">
+            <span class="order">
+                <button type="button" class="button small" [disabled]="busy() || i === 0" (click)="move(i, -1)" aria-label="Yukarı taşı">↑</button>
+                <button type="button" class="button small" [disabled]="busy() || last" (click)="move(i, 1)" aria-label="Aşağı taşı">↓</button>
+            </span>
+            <span class="name">
+                <b>{{ m.name }}</b>
+                <span class="muted small">
+                    {{ total(m) }} görev · {{ m.counts.completed }} tamamlandı
+                    @if (m.targetDate) { · Hedef {{ m.targetDate | dateOnly }} }
+                </span>
+            </span>
+            <button type="button" class="button small" [disabled]="busy()" (click)="edit(m)">Düzenle</button>
+            <button type="button" class="button small" [disabled]="busy()" (click)="setActive(m, false)">Pasife al</button>
+        </div>
+        } @empty {
+        <p class="muted">Bu projede aşama yok. Görevler aşamasız da durabilir.</p>
+        }
+
+        @if (inactive().length > 0) {
+        <h4>Pasif aşamalar</h4>
+        @for (m of inactive(); track m.id) {
+        <div class="row inactive">
+            <span class="name">
+                <b>{{ m.name }}</b>
+                <span class="muted small">{{ total(m) }} görev</span>
+            </span>
+            <button type="button" class="button small" [disabled]="busy()" (click)="setActive(m, true)">Etkinleştir</button>
+        </div>
+        }
+        }
+
+        <div class="dialog-actions">
+            <button type="button" class="button" (click)="closed.emit()">Kapat</button>
+        </div>
+    </div>
+</div>

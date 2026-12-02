@@ -18,6 +18,7 @@ import { OpenIssueListComponent } from '../../open-issues/open-issue-list/open-i
 import { ProjectProcessComponent } from '../../process/project-process/project-process.component';
 import { RequirementListComponent } from '../../requirements/requirement-list/requirement-list.component';
 import { RiskListComponent } from '../../risks/risk-list/risk-list.component';
+import { WorkItemListComponent } from '../../work-items/work-item-list/work-item-list.component';
 import { AddOnListComponent } from '../add-on-list/add-on-list.component';
 import { ProjectSummaryComponent } from '../project-summary/project-summary.component';
 import { RequestAnalysisTabComponent } from '../../request-analysis/request-analysis-tab/request-analysis-tab.component';
@@ -35,6 +36,7 @@ import { CustomFieldService } from '../custom-fields/custom-field.service';
 
 type DetailTab =
   | 'general'
+  | 'work-items'
   | 'process'
   | 'timeline'
   | 'request-analysis'
@@ -76,6 +78,7 @@ const LAST_REQUEST_STAGE = 2;
     AddOnListComponent,
     ProjectSummaryComponent,
     RequestAnalysisTabComponent,
+    WorkItemListComponent,
   ],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
@@ -94,6 +97,7 @@ export class ProjectDetailComponent {
 
   private static readonly ALL_TABS: { key: DetailTab; label: string }[] = [
     { key: 'general', label: 'Genel Bilgiler' },
+    { key: 'work-items', label: 'Görevler' },
     { key: 'process', label: 'Süreç' },
     { key: 'timeline', label: 'Zaman Çizelgesi' },
     { key: 'request-analysis', label: 'Talep Analizi' },

@@ -1,0 +1,29 @@
+<div class="board">
+    @for (group of groups(); track group.key) {
+    <section class="column" (dragover)="$event.preventDefault()" (drop)="dropped.emit({ event: $event, group })">
+        <header class="column-head">
+            <app-work-item-status [status]="group.status!" />
+            <b>{{ group.title }}</b>
+            <span class="muted">{{ group.items.length }}</span>
+        </header>
+        @for (item of group.items; track item.id) {
+        <article class="card" [class.selected]="selected().has(item.id)" [draggable]="draggable()"
+            (dragstart)="dragStarted.emit({ event: $event, item })" (contextmenu)="menu.emit({ event: $event, item })">
+            <div class="card-top">
+                <span class="code">{{ item.code }}</span>
+                @if (item.isBlocked) { <app-work-item-lock /> }
+                <span class="spacer"></span>
+                <app-work-item-priority [priority]="item.priority" />
+            </div>
+            <button type="button" class="title" (click)="open.emit(item.id)">{{ item.title }}</button>
+            <div class="meta">
+                @if (item.requiresApproval) { <span class="approval">Onay</span> }
+                <app-work-item-labels [labels]="item.labels" />
+                @if (item.dueDate) { <span class="due muted small">{{ item.dueDate | dateOnly }}</span> }
+                <app-work-item-assignees [assignees]="item.assignees" />
+            </div>
+        </article>
+        }
+    </section>
+    }
+</div>

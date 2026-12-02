@@ -1,0 +1,97 @@
+<header class="page-head">
+    <div>
+        <h2>Etiketler</h2>
+        <p class="hint">
+            Görevlere verilen etiketler (ör. Geliştirme, Test, Satış). Bütün projelerde kullanılır. Etiket silinmez, pasife
+            alınır; pasif etiket yeni göreve verilemez, verildiği görevlerde görünmeye devam eder.
+        </p>
+    </div>
+    <button type="button" class="button primary" (click)="edit(null)">+ Yeni etiket</button>
+</header>
+
+@if (labels.error()) {
+<app-empty-state message="Liste yüklenemedi. Sayfayı yenileyip tekrar deneyin." />
+} @else if (labels.hasValue()) {
+@if (labels.value().length === 0) {
+<app-empty-state message="Henüz etiket eklenmedi." />
+} @else {
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>Etiket</th>
+                <th>Renk</th>
+                <th>Durum</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (label of labels.value(); track label.id) {
+            <tr [class.inactive]="!label.isActive">
+                <td>
+                    <span class="chip" [style.background]="label.color" [style.color]="labelTextColor(label.color)">{{ label.name }}</span>
+                </td>
+                <td><span class="code">{{ label.color }}</span></td>
+                <td class="status">
+                    @if (label.isActive) {
+                    <app-status-badge label="Aktif" tone="ok" />
+                    } @else {
+                    <app-status-badge label="Pasif" />
+                    }
+                </td>
+                <td class="actions">
+                    <button type="button" class="button small" (click)="edit(label)">Düzenle</button>
+                </td>
+            </tr>
+            }
+        </tbody>
+    </table>
+</div>
+}
+} @else {
+<app-empty-state message="Yükleniyor…" />
+}
+
+@if (editing() !== undefined) {
+<!-- Closes only with "Vazgeç", so a stray click outside does not lose what was typed. -->
+<div class="overlay">
+    <form class="dialog" (ngSubmit)="save()" novalidate>
+        <h3>{{ editing() ? editing()!.name + ' · düzenle' : 'Yeni etiket' }}</h3>
+
+        <label class="field" [class.invalid]="errorFor('name')">
+            Ad
+            <input name="name" [(ngModel)]="name" maxlength="50" />
+            @if (errorFor('name'); as error) { <span class="error">{{ error }}</span> }
+        </label>
+
+        <div class="field" [class.invalid]="errorFor('color')">
+            Renk
+            <div class="swatches" role="radiogroup" aria-label="Renk">
+                @for (c of colors; track c) {
+                <button type="button" class="swatch" role="radio" [attr.aria-checked]="color.toUpperCase() === c"
+                    [attr.aria-label]="c" [class.on]="color.toUpperCase() === c" [style.background]="c" (click)="color = c"></button>
+                }
+                <input name="color" class="color-text" [(ngModel)]="color" maxlength="7" aria-label="Renk kodu" />
+            </div>
+            @if (errorFor('color'); as error) { <span class="error">{{ error }}</span> }
+        </div>
+
+        <p class="preview">
+            Önizleme:
+            <span class="chip" [style.background]="color" [style.color]="labelTextColor(color)">{{ name.trim() || 'Etiket' }}</span>
+        </p>
+
+        @if (editing()) {
+        <label class="check">
+            <input type="checkbox" name="isActive" [(ngModel)]="isActive" />
+            Aktif <span class="hint">(pasif etiket yeni göreve verilemez)</span>
+        </label>
+        }
+
+        <div class="dialog-actions">
+            <button type="button" class="button" (click)="editing.set(undefined)">Vazgeç</button>
+            <button type="submit" class="button primary" [disabled]="saving()">{{ saving() ? 'Kaydediliyor…' : 'Kaydet' }}</button>
+        </div>
+    </form>
+</div>
+}

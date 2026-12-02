@@ -1,0 +1,170 @@
+<div class="toolbar">
+    <div class="segmented" role="group" aria-label="Görünüm">
+        <button type="button" [class.on]="view() === 'list'" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">Liste</button>
+        <button type="button" [class.on]="view() === 'board'" [attr.aria-pressed]="view() === 'board'" (click)="view.set('board')">Pano</button>
+    </div>
+    @if (view() === 'list') {
+    <label class="field">
+        Grupla
+        <select [ngModel]="groupBy()" (ngModelChange)="groupBy.set($event)">
+            <option value="status">Duruma göre</option>
+            <option value="milestone">Aşamaya göre</option>
+        </select>
+    </label>
+    }
+    <label class="field">
+        Aşama
+        <select [ngModel]="milestoneFilter()" (ngModelChange)="milestoneFilter.set($event)">
+            <option value="">Tümü</option>
+            @for (m of milestoneList(); track m.id) {
+            <option [ngValue]="m.id">{{ m.name }}{{ m.isActive ? '' : ' (pasif)' }}</option>
+            }
+            <option [ngValue]="0">Aşamasız</option>
+        </select>
+    </label>
+    <label class="field">
+        Etiket
+        <select [ngModel]="labelFilter()" (ngModelChange)="labelFilter.set($event)">
+            <option value="">Tümü</option>
+            @for (l of labelList(); track l.id) {
+            <option [ngValue]="l.id">{{ l.name }}</option>
+            }
+        </select>
+    </label>
+    <label class="field">
+        Sorumlu
+        <select [ngModel]="assigneeFilter()" (ngModelChange)="assigneeFilter.set($event)">
+            <option value="">Tümü</option>
+            @for (u of users(); track u.id) {
+            <option [ngValue]="u.id">{{ u.fullName }}</option>
+            }
+        </select>
+    </label>
+    <label class="field search">
+        Ara
+        <input type="search" placeholder="Kod ya da başlık" [(ngModel)]="searchText" (keyup.enter)="applySearch()"
+            (blur)="applySearch()" maxlength="100" />
+    </label>
+    @if (hasFilter()) {
+    <button type="button" class="button small" (click)="clearFilters()">Filtreleri temizle</button>
+    }
+    <span class="spacer"></span>
+    @if (!readOnly()) {
+    @if (canManage()) {
+    <button type="button" class="button" (click)="managingMilestones.set(true)">Aşamalar</button>
+    }
+    <button type="button" class="button primary" (click)="openNew()">+ Görev ekle</button>
+    }
+</div>
+
+@if (readOnly()) {
+<p class="note">Proje bu durumda kayıt almadığı için görevler yalnızca görüntülenebilir.</p>
+}
+
+@if (result(); as r) {
+<div class="result" [class.partial]="r.skipped.length > 0" role="status">
+    <div>
+        <b>{{ bulkSummary(r) }}</b>
+        @if (r.skipped.length > 0) {
+        <span> Değişmeyen görevler:</span>
+        <ul>
+            @for (s of r.skipped; track s.code) {
+            <li><span class="code">{{ s.code }}</span>: {{ s.reason }}</li>
+            }
+        </ul>
+        }
+    </div>
+    <button type="button" class="button small" (click)="result.set(null)">Kapat</button>
+</div>
+}
+
+@if (selected().size > 0 && !readOnly()) {
+<div class="selection-bar">
+    <b>{{ selected().size }} görev seçildi</b>
+    <button type="button" class="button small" (click)="openSelectionMenu($event)">Değiştir…</button>
+    <button type="button" class="button small" (click)="clearSelection()">Seçimi kaldır</button>
+    <span class="muted small">Seçili bir göreve sağ tıklayarak da değiştirebilirsiniz.</span>
+</div>
+}
+
+@if (items.error()) {
+<app-empty-state message="Görevler yüklenemedi." />
+} @else if (items.hasValue()) {
+@if (itemList().length === 0) {
+<app-empty-state [message]="hasFilter() ? 'Bu filtrede görev bulunmuyor.' : 'Bu projede henüz görev yok.'" />
+} @else if (view() === 'list') {
+<div class="list" [class.loading]="items.isLoading()">
+    @for (group of groups(); track group.key) {
+    @if (group.items.length > 0 || group.milestoneId !== null) {
+    <section class="group" (dragover)="onDragOver($event)" (drop)="onDrop($event, group)">
+        <header class="group-head">
+            <button type="button" class="fold" [attr.aria-expanded]="!folded().has(group.key)" (click)="toggleFold(group.key)">
+                <span class="chevron" [class.closed]="folded().has(group.key)">▾</span>
+                @if (group.status) { <app-work-item-status [status]="group.status" /> }
+                <b>{{ group.title }}</b>
+                <span class="muted">{{ group.items.length }}</span>
+            </button>
+            @if (!readOnly() && group.acceptsNew) {
+            <button type="button" class="button small link" (click)="openNew(group.milestoneId)">+ Görev</button>
+            }
+        </header>
+
+        @if (!folded().has(group.key)) {
+        @for (item of group.items; track item.id) {
+        <div class="row" [class.selected]="selected().has(item.id)" [class.done]="item.statusCategory === 'Completed' || item.statusCategory === 'Canceled'"
+            [draggable]="canDrag()" (dragstart)="onDragStart($event, item)" (dragover)="onDragOver($event)"
+            (drop)="onDrop($event, group, item.id)" (contextmenu)="openMenu($event, item)">
+            @if (!readOnly()) {
+            <input type="checkbox" [checked]="selected().has(item.id)" (change)="toggleSelected(item.id)"
+                [attr.aria-label]="item.code + ' seç'" />
+            }
+            <app-work-item-priority [priority]="item.priority" />
+            <span class="code">{{ item.code }}</span>
+            <app-work-item-status [status]="item.status" />
+            @if (item.isBlocked) {
+            <app-work-item-lock />
+            }
+            <button type="button" class="title" (click)="editing.set(item.id)">{{ item.title }}</button>
+            <span class="meta">
+                @if (item.requiresApproval) { <span class="approval" title="Tamamlandı'ya yalnızca Onay yetkisi olan alır">Onay</span> }
+                <app-work-item-labels [labels]="item.labels" />
+                @if (groupBy() === 'status' && item.milestoneId !== null) {
+                <span class="milestone muted small">{{ milestoneName(item.milestoneId) }}</span>
+                }
+                @if (item.dueDate) { <span class="due muted small">{{ item.dueDate | dateOnly }}</span> }
+                <app-work-item-assignees [assignees]="item.assignees" />
+            </span>
+        </div>
+        } @empty {
+        <p class="muted small empty-group">Bu aşamada görev yok.</p>
+        }
+        }
+    </section>
+    }
+    }
+</div>
+} @else {
+<app-work-item-board [class.loading]="items.isLoading()" [groups]="groups()" [selected]="selected()"
+    [draggable]="canDrag()" (open)="editing.set($event)" (menu)="openMenu($event.event, $event.item)"
+    (dragStarted)="onDragStart($event.event, $event.item)" (dropped)="onDrop($event.event, $event.group)" />
+}
+} @else {
+<app-empty-state message="Yükleniyor…" />
+}
+
+@if (menu(); as m) {
+<app-work-item-menu [x]="m.x" [y]="m.y" [items]="menuItems()" [users]="users()" [labels]="activeLabels()"
+    [milestones]="activeMilestones()" (change)="applyToMenu($event)" />
+}
+
+@if (editing(); as target) {
+<app-work-item-form [projectId]="projectId()" [workItemId]="target === 'new' ? null : target"
+    [initialMilestoneId]="newInMilestone()" [items]="allItems.hasValue() ? allItems.value() : []"
+    [milestones]="milestoneList()" [labels]="labelList()" [users]="users()" [readOnly]="readOnly()"
+    (saved)="reload()" (linksChanged)="reload()" (closed)="closeForm()" />
+}
+
+@if (managingMilestones()) {
+<app-milestone-manager [projectId]="projectId()" [milestones]="milestoneList()" (changed)="reload()"
+    (closed)="managingMilestones.set(false)" />
+}

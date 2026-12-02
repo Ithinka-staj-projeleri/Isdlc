@@ -7,7 +7,7 @@ export interface RecordLink {
 }
 
 /** The project detail tabs that hold records with their own form or detail. */
-export type RecordTab = 'open-issues' | 'risks' | 'requirements' | 'meetings';
+export type RecordTab = 'open-issues' | 'risks' | 'requirements' | 'meetings' | 'work-items';
 
 export function projectLink(projectId: number): RecordLink {
   return { commands: ['/projects', projectId] };
