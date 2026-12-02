@@ -6,6 +6,8 @@ using Isdlc.Application.Common.Models;
 using Isdlc.Application.Notifications;
 using Isdlc.Application.Process;
 using Isdlc.Application.Projects.Dtos;
+using Isdlc.Application.WorkItems;
+using Isdlc.Application.WorkItems.Dtos;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
@@ -157,6 +159,8 @@ public class ProjectService(
         var flowId = await dbContext.ProcessFlows.FlowIdForAsync(use, cancellationToken);
         var flowSteps = await dbContext.ProcessSteps.ConditionalStepsAsync(flowId, cancellationToken);
 
+        var template = request.TemplateId is { } templateId ? await LoadTemplateAsync(templateId, cancellationToken) : null;
+
         var project = new Project { Status = ProjectStatus.Active, ProcessFlowId = flowId, ParentProjectId = parent?.Id };
         ApplyContent(project, request);
         await ApplyCustomValuesAsync(project, request, cancellationToken);
@@ -167,14 +171,63 @@ public class ProjectService(
             ?? throw new BusinessRuleException("Akışta bu talep için yapılacak bir adım yok.");
         dbContext.Projects.Add(project);
 
+        // The template's records need the project's id, so they are a second save in the same transaction.
+        await using var transaction = template is null
+            ? null
+            : await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
         await SaveWithNewCodeAsync(project, parent is null
             ? async () => ProjectCodes.Format(ProjectCodes.NextNumber(await HighestCodeAsync(flowId, cancellationToken)))
             : async () => ProjectCodes.FormatAddOn(
                 parent.Code, ProjectCodes.NextAddOnNumber(await HighestAddOnCodeAsync(parent.Id, cancellationToken))),
             cancellationToken);
+
+        if (template is not null)
+        {
+            await ApplyTemplateAsync(project.Id, template, cancellationToken);
+            await transaction!.CommitAsync(cancellationToken);
+        }
+
         await NotifyAssignedPeopleAsync(project, previousAnalystId: null, previousManagerId: null, userId, cancellationToken);
 
         return await GetAsync(project.Id, cancellationToken);
+    }
+
+    /// <summary>An active template of the company; otherwise a field error under the template choice.</summary>
+    private async Task<ProjectTemplateContentDto> LoadTemplateAsync(int templateId, CancellationToken cancellationToken)
+    {
+        var json = await dbContext.ProjectTemplates.AsNoTracking()
+            .Where(t => t.Id == templateId && t.IsActive)
+            .Select(t => t.Content)
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw new FieldValidationException(new Dictionary<string, string[]>
+            {
+                ["templateId"] = ["Seçilen proje şablonu bulunamadı ya da pasif."],
+            });
+        return ProjectTemplateService.Read(json);
+    }
+
+    /// <summary>The template's milestones, work items, active labels and links on the new project (docs/work-items.md → 3.8).</summary>
+    private async Task ApplyTemplateAsync(
+        int projectId, ProjectTemplateContentDto content, CancellationToken cancellationToken)
+    {
+        var labels = await dbContext.Labels.AsNoTracking()
+            .Select(l => new { l.Id, l.IsActive })
+            .ToListAsync(cancellationToken);
+
+        // Checked when saved; checked again in case the stored content was damaged since.
+        if (ProjectTemplateRules.Validate(content, labels.Select(l => l.Id).ToHashSet()).Count > 0)
+        {
+            throw new BusinessRuleException(
+                "Proje şablonu bozuk. Şirket yöneticisi şablonu açıp yeniden kaydetmelidir.");
+        }
+
+        var built = ProjectTemplateRules.Build(
+            content, projectId, labels.Where(l => l.IsActive).Select(l => l.Id).ToHashSet());
+        dbContext.Milestones.AddRange(built.Milestones);
+        dbContext.WorkItems.AddRange(built.WorkItems);
+        dbContext.WorkItemDependencies.AddRange(built.Links);
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<ProjectDto> UpdateAsync(

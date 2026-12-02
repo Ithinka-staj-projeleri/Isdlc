@@ -1,0 +1,118 @@
+<header class="page-head">
+    <div>
+        <a routerLink="/admin/project-templates" class="back">← Proje Şablonları</a>
+        <h2>{{ templateId() === null ? 'Yeni proje şablonu' : 'Proje şablonunu düzenle' }}</h2>
+        <p class="hint">
+            Yeni proje bu şablondan açılınca aşamalar ve görevler sırasıyla eklenir. Görevler "Bekleyen" durumunda açılır;
+            sorumlu ve termin projede verilir. Şablon sonradan değişse de açılmış projeler etkilenmez.
+        </p>
+    </div>
+</header>
+
+@if (loadFailed()) {
+<app-empty-state message="Şablon yüklenemedi. Sayfayı yenileyip tekrar deneyin." />
+} @else if (loading()) {
+<app-empty-state message="Yükleniyor…" />
+} @else {
+<form (ngSubmit)="save()" novalidate>
+    <section class="card head">
+        <label class="field" [class.invalid]="errorFor('name')">
+            Şablon adı
+            <input name="name" [(ngModel)]="name" maxlength="200" />
+            @if (errorFor('name'); as error) { <span class="error">{{ error }}</span> }
+        </label>
+        <label class="field" [class.invalid]="errorFor('description')">
+            Açıklama
+            <input name="description" [(ngModel)]="description" maxlength="2000" />
+            @if (errorFor('description'); as error) { <span class="error">{{ error }}</span> }
+        </label>
+        @if (templateId() !== null) {
+        <label class="check">
+            <input type="checkbox" name="isActive" [(ngModel)]="isActive" />
+            Aktif <span class="hint">(pasif şablon yeni projede seçilemez)</span>
+        </label>
+        }
+    </section>
+
+    @if (problems().length > 0) {
+    <div class="problems" role="alert">
+        <b>Şablon kaydedilemedi:</b>
+        <ul>
+            @for (p of problems(); track $index) { <li>{{ p }}</li> }
+        </ul>
+    </div>
+    }
+
+    @for (group of groups(); track group.key ?? 'none'; let first = $first) {
+    <section class="card group">
+        <header class="group-head">
+            @if (group.key !== null) {
+            <input class="milestone-name" [ngModel]="content().milestones[group.index].name"
+                (ngModelChange)="renameMilestone(group.index, $event)" [name]="'milestone-' + group.key"
+                placeholder="Aşama adı" maxlength="200" aria-label="Aşama adı" />
+            <button type="button" class="button small" [disabled]="first" (click)="moveMilestone(group.index, -1)" aria-label="Aşamayı yukarı taşı">↑</button>
+            <button type="button" class="button small" [disabled]="group.index === content().milestones.length - 1"
+                (click)="moveMilestone(group.index, 1)" aria-label="Aşamayı aşağı taşı">↓</button>
+            <button type="button" class="button small" (click)="removeMilestone(group.key)">Aşamayı kaldır</button>
+            } @else {
+            <b>Aşamasız görevler</b>
+            }
+        </header>
+
+        @for (item of group.items; track item.key; let i = $index, last = $last) {
+        <div class="item">
+            <div class="item-main">
+                <input class="title" [ngModel]="item.title" (ngModelChange)="updateItem(item.key, { title: $event })"
+                    [name]="'title-' + item.key" placeholder="Görev başlığı" maxlength="300" aria-label="Görev başlığı" />
+                <select [ngModel]="item.priority" (ngModelChange)="setPriority(item.key, $event)" [name]="'priority-' + item.key"
+                    aria-label="Öncelik">
+                    @for (p of priorities; track p) { <option [value]="p">{{ priorityLabels[p] }}</option> }
+                </select>
+                <select [ngModel]="item.milestoneKey" (ngModelChange)="updateItem(item.key, { milestoneKey: $event })"
+                    [name]="'milestone-of-' + item.key" aria-label="Aşama">
+                    @for (m of content().milestones; track m.key) { <option [ngValue]="m.key">{{ m.name || 'Adsız aşama' }}</option> }
+                    <option [ngValue]="null">Aşamasız</option>
+                </select>
+                <label class="check small">
+                    <input type="checkbox" [ngModel]="item.requiresApproval" [name]="'approval-' + item.key"
+                        (ngModelChange)="updateItem(item.key, { requiresApproval: $event })" />
+                    Onay gerekir
+                </label>
+                <button type="button" class="button small" [disabled]="i === 0" (click)="moveItem(item.key, -1)" aria-label="Görevi yukarı taşı">↑</button>
+                <button type="button" class="button small" [disabled]="last" (click)="moveItem(item.key, 1)" aria-label="Görevi aşağı taşı">↓</button>
+                <button type="button" class="button small" (click)="removeItem(item.key)">Kaldır</button>
+            </div>
+            <div class="item-extra">
+                @for (l of labelOptions(); track l.id) {
+                <button type="button" class="chip" [class.on]="item.labelIds.includes(l.id)" [attr.aria-pressed]="item.labelIds.includes(l.id)"
+                    [style.background]="item.labelIds.includes(l.id) ? l.color : null"
+                    [style.color]="item.labelIds.includes(l.id) ? labelTextColor(l.color) : null"
+                    (click)="toggleLabel(item, l.id)">{{ l.name }}</button>
+                }
+                <span class="waits">
+                    Bekler:
+                    @for (w of waitsFor(item.key); track w) {
+                    <span class="chip on link">{{ titleOf(w) }} <button type="button" (click)="removeLink(item.key, w)" aria-label="Bağlantıyı kaldır">×</button></span>
+                    }
+                    <select #link (change)="addLink(item.key, link.value); link.value = ''" aria-label="Beklenecek görev">
+                        <option value="">Görev seçin…</option>
+                        @for (o of linkOptions(item.key); track o.key) { <option [value]="o.key">{{ titleOf(o.key) }}</option> }
+                    </select>
+                </span>
+            </div>
+        </div>
+        } @empty {
+        <p class="muted">Bu bölümde görev yok.</p>
+        }
+        <button type="button" class="button small link" (click)="addItem(group.key)">+ Görev</button>
+    </section>
+    }
+
+    <div class="actions">
+        <button type="button" class="button" (click)="addMilestone()">+ Aşama</button>
+        <span class="spacer"></span>
+        <a routerLink="/admin/project-templates" class="button">Vazgeç</a>
+        <button type="submit" class="button primary" [disabled]="saving()">{{ saving() ? 'Kaydediliyor…' : 'Kaydet' }}</button>
+    </div>
+</form>
+}

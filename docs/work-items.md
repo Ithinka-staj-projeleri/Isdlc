@@ -131,7 +131,7 @@ görev, aşama, etiket ve ekler içindir; ilişki satırları bu kuralın istisn
 - `key`'ler yalnızca şablon içinde geçerlidir (en fazla 20 karakter). Sıra, dizideki sıradır.
 - Kaydederken doğrulanır: anahtarlar benzersiz, `milestoneKey` ve bağlantı anahtarları var olan kayda bakar, bağlantılarda
   döngü yok (`WorkItemRules.Waits` ile), etiketler şirketin etiketi. Hata `FieldValidationException` ile ilgili alanda döner
-  (`errors: { "workItems[1].milestoneKey": [...] }`).
+  (`errors: { "content.workItems[1].milestoneKey": [...] }`; yol, istekteki JSON alanıdır).
 - Pasife alınmış etiket şablonda kalabilir; şablon uygulanırken pasif etiket atlanır.
 - Şablonda sorumlu, termin ve durum yoktur: bunlar projeye özeldir.
 
@@ -236,7 +236,7 @@ Yetkiler token'a yazılmaz; servis `LoadAccessAsync` ile okur ve mesajı `Permis
 
 ### 3.8 Şablondan proje açmak
 
-`POST /projects` isteğine `templateId` eklenir (isteğe bağlı). Proje kaydıyla aynı transaction'da: şablonun aşamaları ve
+`POST /projects` isteğine `templateId` eklenir (isteğe bağlı; `PUT` yok sayar). Şablon yoksa ya da pasifse 400 (`errors.templateId`: "Seçilen proje şablonu bulunamadı ya da pasif."). Proje kaydıyla aynı transaction'da: şablonun aşamaları ve
 görevleri sırasıyla oluşur, görevler `Backlog` durumunda ve `GRV-001`'den başlayarak numaralanır, bağlantılar kurulur, aktif
 etiketler bağlanır. Şablon sonradan değişse de açılmış projeler etkilenmez.
 
@@ -328,7 +328,7 @@ Etiket listesi küçük olduğu için sayfalanmaz.
 | `GET /project-templates/{id}` | Şablonun tamamı (`content` dahil) | `200` `ProjectTemplateDto` |
 | `POST /project-templates` | Yeni şablon (Şirket Yöneticisi) | `201` `ProjectTemplateDto` |
 | `PUT /project-templates/{id}` | Şablonun tamamını kaydet; aktiflik dahil (Şirket Yöneticisi) | `200` `ProjectTemplateDto` |
-| `POST /project-templates/from-project/{projectId}` | Projenin aşama ve görevlerinden yeni şablon (Şirket Yöneticisi); sorumlu, termin ve durum alınmaz | `201` `ProjectTemplateDto` |
+| `POST /project-templates/from-project/{projectId}` | `{ "name", "description" }`. Projenin aktif aşamalarından ve iptal edilmemiş görevlerinden yeni şablon (Şirket Yöneticisi); öncelik, onay işareti, etiketler ve aralarındaki bağlantılar alınır, sorumlu, termin ve durum alınmaz. Pasif aşamadaki görev aşamasız gelir | `201` `ProjectTemplateDto` |
 
 ### 4.7 Projenin durumu (B8)
 
