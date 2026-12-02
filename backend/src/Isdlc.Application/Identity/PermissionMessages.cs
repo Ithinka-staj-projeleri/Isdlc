@@ -1,5 +1,6 @@
 using Isdlc.Application.Common;
 using Isdlc.Domain.Identity;
+using Isdlc.Domain.Projects;
 
 namespace Isdlc.Application.Identity;
 
@@ -32,6 +33,10 @@ public static class PermissionMessages
     /// <summary>Adding or removing a waiting link between work items (Faz 8, karar 7b).</summary>
     public static string ForWorkItemLinks(IReadOnlyList<string> admins) =>
         $"Görevler arasında bekleme bağlantısı kurmak ya da kaldırmak için «{Permission.ProjectManagement.ToDisplayName()}» yetkisi gerekir. {AskAdmins(admins)}";
+
+    /// <summary>Moving a project into or out of a status that needs a permission (Faz 8, karar 17b).</summary>
+    public static string ForProjectStatus(Permission permission, ProjectStatus from, ProjectStatus to, IReadOnlyList<string> admins) =>
+        $"Projeyi «{from.ToDisplayName()}» durumundan «{to.ToDisplayName()}» durumuna almak için «{permission.ToDisplayName()}» yetkisi gerekir. {AskAdmins(admins)}";
 
     /// <summary>400 when the chosen analyst or project manager lacks the permission.</summary>
     public static string SelectedUserLacks(Permission permission) =>
