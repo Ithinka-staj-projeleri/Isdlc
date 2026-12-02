@@ -57,6 +57,7 @@ public interface IApplicationDbContext
     DbSet<WorkItemLabel> WorkItemLabels { get; }
     DbSet<WorkItemDependency> WorkItemDependencies { get; }
     DbSet<Label> Labels { get; }
+    DbSet<Attachment> Attachments { get; }
     DbSet<ProjectTemplate> ProjectTemplates { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

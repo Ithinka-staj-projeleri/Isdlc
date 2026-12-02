@@ -91,7 +91,8 @@ public class WorkItemService(
                 x.Labels
                     .OrderBy(l => l.Label.Name)
                     .Select(l => new LabelSummaryDto(l.Label.Id, l.Label.Name, l.Label.Color))
-                    .ToList()))
+                    .ToList(),
+                x.Attachments.Count(a => a.RemovedAt == null)))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<WorkItemListItemDto>(items, totalCount);
@@ -737,6 +738,18 @@ public class WorkItemService(
             x.WaitedBy
                 .OrderBy(d => d.WorkItem.Code.Length).ThenBy(d => d.WorkItem.Code)
                 .Select(d => new WorkItemLinkDto(d.WorkItem.Id, d.WorkItem.Code, d.WorkItem.Title, d.WorkItem.Status))
+                .ToList(),
+            // Removed attachments are kept but not listed (karar 13a); the newest first.
+            x.Attachments
+                .Where(a => a.RemovedAt == null)
+                .OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)
+                .Select(a => new AttachmentDto(
+                    a.Id,
+                    a.FileName,
+                    a.ContentType,
+                    a.SizeBytes,
+                    dbContext.Users.Where(u => u.Id == a.CreatedById).Select(u => new UserSummaryDto(u.Id, u.FullName)).First(),
+                    a.CreatedAt))
                 .ToList(),
             x.CompletedAt,
             x.CanceledAt,

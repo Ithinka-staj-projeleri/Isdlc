@@ -4,6 +4,7 @@ Faz 8'in uygulama ayrıntıları: veri modeli, kurallar, uç noktalar, dosya ekl
 mesajları ve testler. Plan, kararlar ve iş dağılımı: [phase-8-plan.md](phase-8-plan.md).
 Durum: **onaylandı** (2 Aralık 2026, #203). Sorumlu: Dide (B1). Uygulama: B2–B11.
 Saf kurallar uygulandı: `WorkItems/WorkItemRules.cs` (#202, Erva); bu belge onlarla aynı kuralları anlatır.
+Görev ekleri ve dosya depolama (B3, Bölüm 4.4 ve 6) uygulandı: `AttachmentService`, `LocalFileStorage` (#205, Dide).
 
 "Karar 7a" plan Bölüm 3'teki 7a numaralı karardır. Kurallar uygulandıkça AGENTS.md'ye taşınır (Bölüm 13).
 

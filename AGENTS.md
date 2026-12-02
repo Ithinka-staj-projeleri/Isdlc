@@ -335,6 +335,9 @@ Veri modeli: [docs/data-model.md](docs/data-model.md).
   kayıt yazılamazsa yalnızca loglanır). Aylık token sınırı (`Tenant.AiMonthlyTokenLimit`) dolduysa metin gönderen yardımcılar
   servis çağrılmadan 503 döner (`AiUsageRules`). Yeni bir yardımcı da `TrackAsync` ile çağrılır.
   Yalnızca sahte veriyle çalışılır (şirketin veri gönderme kararı bekleniyor).
+- **Dosyalar (Faz 8 · B3):** Yüklenen dosyalar `IFileStorage` ile saklanır (bugün `LocalFileStorage`, klasör `Storage:RootPath`, boşsa
+  `App_Data/files`; git dışında). Diskteki ad uygulamanın ürettiği anahtardır, kullanıcının dosya adı yola girmez. Dosya yalnızca API
+  üzerinden, kayıt şirket filtresinden geçerek indirilir; kaldırılan ekin kaydı ve dosyası saklanır (bkz. [docs/work-items.md](docs/work-items.md) → 6).
 - **Eşzamanlılık:** `Project.RowVersion` aynı kaydın aynı anda güncellenmesini yakalar ve 409 döner.
 - **Seed:** `Isdlc.Infrastructure/Seed/` altındaki akış, doküman türü ve soru seti dosyaları **şablondur**. Uygulama her
   açılışta **her aktif şirket** için sırayla çalışır (`DatabaseInitializer`): şirketin henüz almadığı şablonları ona kopyalar,
