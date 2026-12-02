@@ -67,6 +67,23 @@
           <small class="muted">Yalnızca kabul edilmiş ya da tamamlanmış yeni yazılım projeleri listelenir.</small>
         </label>
       }
+
+      <!-- Faz 8 · B7: the project starts with the template's milestones and work items. -->
+      @if (templates().length > 0) {
+        <label class="field wide">
+          <span>Proje şablonu</span>
+          <select formControlName="templateId" [class.invalid]="errorFor('templateId')">
+            <option [ngValue]="null">Şablonsuz başla</option>
+            @for (t of templates(); track t.id) {
+              <option [ngValue]="t.id">{{ t.name }} ({{ t.milestoneCount }} aşama, {{ t.workItemCount }} görev)</option>
+            }
+          </select>
+          @if (errorFor('templateId')) {
+            <small class="error">{{ errorFor('templateId') }}</small>
+          }
+          <small class="muted">Şablonun aşama ve görevleri projeye eklenir; sonradan değiştirilebilir.</small>
+        </label>
+      }
     </section>
   } @else if (existing()?.parentProject; as parent) {
     <section class="card">

@@ -90,6 +90,8 @@ export interface ProjectInput {
   requestType: RequestType;
   /** Ek geliştirme: the project it belongs to; required exactly when requestType is AdditionalModule. Never changes. */
   parentProjectId: number | null;
+  /** New project only: the project template it starts from (Faz 8 · B7); its milestones and work items are added. */
+  templateId?: number | null;
   customerName: string;
   requesterName: string;
   requesterContact: string | null;
