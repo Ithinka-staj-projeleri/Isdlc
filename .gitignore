@@ -491,3 +491,6 @@ $RECYCLE.BIN/
 ai/.venv/
 ai/output/
 .pytest_cache/
+
+# Uploaded files kept on disk in development (Storage:RootPath, docs/work-items.md)
+App_Data/
