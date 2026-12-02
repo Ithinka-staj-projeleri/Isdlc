@@ -67,7 +67,6 @@ export interface Project extends ProjectListItem {
   notes: string | null;
   /** Whether an offer will be prepared; the offer steps of the flow are skipped when false. */
   requiresOffer: boolean;
-  requiresNda: boolean;
   projectManager: UserSummary | null;
   /** Talebi kayda alan. */
   createdBy: UserSummary;
@@ -96,7 +95,6 @@ export interface ProjectInput {
   requesterContact: string | null;
   notes: string | null;
   requiresOffer: boolean;
-  requiresNda: boolean;
   businessAnalystId: number | null;
   projectManagerId: number | null;
   /** Date only, e.g. "2026-11-05". */

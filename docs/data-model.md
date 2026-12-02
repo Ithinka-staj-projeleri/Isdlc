@@ -173,7 +173,6 @@ Faz 7 · A2'de `Role` kolonu kalktı; migration her kullanıcıya eski unvanın�
 | `RequesterName` | string | Talebi ileten kişi veya unvan; sisteme giriş yapan bir kullanıcı değildir |
 | `RequesterContact` | string? | Faz 4. Talebi iletenin e-postası ya da telefonu; serbest metin, en fazla 200 |
 | `Notes` | string? | Faz 4. Talep kaydındaki notlar, en fazla 2000 |
-| `RequiresNda` | bool | Görüşme öncesi gizlilik sözleşmesi gerekiyor mu |
 | `BusinessAnalystId` | int? (FK → User) | |
 | `ProjectManagerId` | int? (FK → User) | |
 | `Level` | int? | 1–3; seviye belirlenene kadar boş. Yalnızca `Assessment` değiştirir ("Seviyeyi uygula") |

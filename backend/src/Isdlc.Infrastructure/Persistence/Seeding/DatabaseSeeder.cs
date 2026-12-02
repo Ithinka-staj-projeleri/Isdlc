@@ -442,7 +442,6 @@ public class DatabaseSeeder(IsdlcDbContext db, TimeProvider timeProvider, ILogge
                 RequesterName = seed.RequesterName,
                 RequesterContact = seed.RequesterContact,
                 Notes = seed.Notes,
-                RequiresNda = seed.RequiresNda,
                 BusinessAnalystId = businessAnalyst?.Id,
                 ProjectManagerId = projectManager?.Id,
                 Level = seed.Level,

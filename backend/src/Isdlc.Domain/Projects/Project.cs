@@ -40,8 +40,6 @@ public class Project : AuditableEntity, IAudited, ITenantOwned
 
     public string? Notes { get; set; }
 
-    public bool RequiresNda { get; set; }
-
     public int? BusinessAnalystId { get; set; }
     public User? BusinessAnalyst { get; set; }
 

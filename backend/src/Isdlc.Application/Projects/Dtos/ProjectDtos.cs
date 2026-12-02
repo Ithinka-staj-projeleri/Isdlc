@@ -80,7 +80,6 @@ public record ProjectDto(
     string? RequesterContact,
     string? Notes,
     bool RequiresOffer,
-    bool RequiresNda,
     ProjectStatus Status,
     CurrentStepSummaryDto? CurrentStep, // null when the project is not active
     UserSummaryDto? BusinessAnalyst,
@@ -146,8 +145,6 @@ public record CreateProjectDto : IValidatableObject
     /// <summary>Nullable so a missing answer is an error instead of silently becoming false.</summary>
     [Required(ErrorMessage = "Teklif hazırlanıp hazırlanmayacağı belirtilmelidir.")]
     public bool? RequiresOffer { get; init; }
-
-    public bool RequiresNda { get; init; }
 
     /// <summary>Optional; must be an active Business Analyst.</summary>
     public int? BusinessAnalystId { get; init; }

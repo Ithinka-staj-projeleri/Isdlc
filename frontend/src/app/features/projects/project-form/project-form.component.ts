@@ -244,7 +244,6 @@ export class ProjectFormComponent {
       customerName: this._fb.nonNullable.control('', [Validators.required, notBlank, Validators.maxLength(200)]),
       requesterName: this._fb.nonNullable.control('', [Validators.required, notBlank, Validators.maxLength(200)]),
       requesterContact: this._fb.nonNullable.control('', Validators.maxLength(200)),
-      requiresNda: this._fb.nonNullable.control(false),
       notes: this._fb.nonNullable.control('', Validators.maxLength(2000)),
       // Opening a request needs "Analiz adımları": the one who registers it is its analyst until changed.
       businessAnalystId: this._fb.control<number | null>(
@@ -298,7 +297,6 @@ export class ProjectFormComponent {
         customerName: project.customerName,
         requesterName: project.requesterName,
         requesterContact: project.requesterContact ?? '',
-        requiresNda: project.requiresNda,
         notes: project.notes ?? '',
         businessAnalystId: project.businessAnalyst?.id ?? null,
         projectManagerId: project.projectManager?.id ?? null,
@@ -515,7 +513,6 @@ export class ProjectFormComponent {
       customerName: value.customerName.trim(),
       requesterName: value.requesterName.trim(),
       requesterContact: textOrNull(value.requesterContact),
-      requiresNda: value.requiresNda,
       notes: textOrNull(value.notes),
       // A <select> gives text; the API wants a number or null.
       businessAnalystId: value.businessAnalystId ? Number(value.businessAnalystId) : null,

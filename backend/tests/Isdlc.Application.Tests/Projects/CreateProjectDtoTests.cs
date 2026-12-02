@@ -47,7 +47,7 @@ public class CreateProjectDtoTests
     [Fact]
     public void Validate_OnlyRequiredFields_IsValid()
     {
-        // Due date, NDA, contact, notes and the people are optional.
+        // Due date, contact, notes and the people are optional.
         Assert.Empty(Validate(Valid() with
         {
             DueDate = null, BusinessAnalystId = null, ProjectManagerId = null, RequesterContact = null, Notes = null,

@@ -1113,9 +1113,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<bool>("RequiresNda")
-                        .HasColumnType("bit");
-
                     b.Property<bool>("RequiresOffer")
                         .HasColumnType("bit");
 
