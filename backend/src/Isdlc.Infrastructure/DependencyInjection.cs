@@ -7,6 +7,7 @@ using Isdlc.Infrastructure.Persistence;
 using Isdlc.Infrastructure.QuestionBank;
 using Isdlc.Infrastructure.Persistence.Interceptors;
 using Isdlc.Infrastructure.Persistence.Seeding;
+using Isdlc.Infrastructure.Storage;
 using Isdlc.Infrastructure.Tenants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -53,6 +54,13 @@ public static class DependencyInjection
             configuration["Platform:AdminEmail"], configuration["Platform:AdminPassword"], configuration["Identity:TestPassword"]));
 
         AddAgents(services, configuration);
+
+        // Uploaded files (work item attachments, docs/work-items.md → Dosya depolama). Empty Storage:RootPath keeps
+        // them in App_Data/files next to the running API (ignored by git).
+        var storageRoot = configuration["Storage:RootPath"];
+        services.AddSingleton<IFileStorage>(new LocalFileStorage(string.IsNullOrWhiteSpace(storageRoot)
+            ? Path.Combine(Directory.GetCurrentDirectory(), "App_Data", "files")
+            : storageRoot));
 
         return services;
     }
