@@ -39,7 +39,8 @@ Aşağıdaki liste kesin değildir; kapsam netleştikçe güncellenir.
 | --- | --- | --- |
 | Giriş ve kullanıcı/rol yönetimi | `Identity` | Kullanıcı girişi, roller |
 | Talepler ve projeler | `Projects` | Talep kaydı, proje listesi ve detayı |
-| Süreç akışı | `Process` | 13 aşamalı ISDLC adımları, Evet/Hayır kararları, onaylar |
+| Süreç akışı | `Process` | 13 aşamalı ISDLC adımları, Evet/Hayır kararları, onaylar (Faz 8 · B8'de kalkar; yerini `WorkItems` alır) |
+| Görevler (Faz 8) | `WorkItems` | Projede aşama ve görev, sorumlular, etiketler, bekleme bağlantıları, görev ekleri, proje şablonları (bkz. [docs/work-items.md](docs/work-items.md)) |
 | Seviye ve uygunluk | `Assessment` | Seviye belirleme formu, müşteri uygunluk anketi (Faz 4 · B2) |
 | Doküman takibi | `Documents` | Proje dokümanlarının durumu |
 | Gereksinimler | `Requirements` | Gereksinim / User Story kayıtları |
@@ -226,6 +227,15 @@ Aynı kavram için herkesin aynı ismi kullanması amacıyla:
 | Pilot hedefi / gerçekleşen / sonuç | `PilotTarget`, `PilotActual`, `PilotResult` (`Met`, `PartiallyMet`, `NotMet`) |
 | Genel arama / sonuç grubu | `ISearchService` (`GET /search?q=`), `SearchResultDto` / `SearchGroupDto<T>` (her türden en fazla 5 satır ve toplam; bkz. [docs/search-api.md](docs/search-api.md)) |
 | Kayıt bağlantısı ("Bağlantıyı kopyala") | `RecordLink` (`shared/models/record-link.ts`), `app-copy-link-button`; proje içi kayıt `/projects/{id}?tab=risks&id=12` (bkz. [docs/record-links.md](docs/record-links.md)) |
+| Görev / aşama (Faz 8) | `WorkItem` (kodu `GRV-001`) / `Milestone`; modül `WorkItems` (bkz. [docs/work-items.md](docs/work-items.md)) |
+| Görevin durumu / kategorisi | `WorkItemStatus` (`Backlog` Bekleyen, `Todo` Yapılacak, `InProgress` Devam Ediyor, `InReview` İncelemede, `Done` Tamamlandı, `Canceled` İptal Edildi, `Duplicate` Mükerrer; sabit) / `WorkItemStatusCategory` (saklanmaz); kurallar `WorkItemRules` |
+| Görevin önceliği | `WorkItemPriority` (`None`, `Urgent`, `High`, `Medium`, `Low`) |
+| Görevin sorumluları / etiketi | `WorkItemAssignee` (görev başına sıfır ya da daha fazla) / `Label` (şirketin tanımladığı), `WorkItemLabel` |
+| Bekleme bağlantısı ("bu görev şunu bekler") | `WorkItemDependency` (`WorkItemId`, `WaitsForId`) |
+| Onay gerekir | `WorkItem.RequiresApproval` |
+| Görev eki (belge) / dosya depolama | `Attachment` / `IFileStorage`, `LocalFileStorage` |
+| Proje şablonu | `ProjectTemplate` (`Content`: aşamalar, görevler, bağlantılar; JSON) |
+| Projenin türü (Faz 8) | `ProjectKind` (`Request`, `Improvement`); `ProcessFlow.UsedFor`'un yerini alır |
 | Yapay zekâ yardımcısı / önerisi | `Agents` modülü; tutanak önerileri `MeetingSuggestionsDto`, risk önerileri `RiskSuggestionsDto` ve `RiskAssessmentSuggestionDto`, e-postadan talep taslağı `RequestDraftDto`, ses kaydının metni `MeetingTranscriptDto` (kaydedilmez, formu doldurur) |
 
 Yeni bir kavram gerektiğinde önce bu tabloya eklenir.
