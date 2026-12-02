@@ -127,6 +127,12 @@ public record CreateProjectDto : IValidatableObject
     /// </summary>
     public int? ParentProjectId { get; init; }
 
+    /// <summary>
+    /// The company's project template the new project starts from (karar 15b): its milestones and work items are added
+    /// with the project. Optional; read only when the project is created (an update ignores it).
+    /// </summary>
+    public int? TemplateId { get; init; }
+
     [Required(ErrorMessage = "Talep sahibi zorunludur.")]
     [MaxLength(200, ErrorMessage = "Talep sahibi en fazla 200 karakter olabilir.")]
     public string? CustomerName { get; init; }

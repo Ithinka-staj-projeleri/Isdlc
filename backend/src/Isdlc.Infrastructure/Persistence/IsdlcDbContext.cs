@@ -63,6 +63,7 @@ public class IsdlcDbContext(DbContextOptions<IsdlcDbContext> options, ITenantCon
     public DbSet<WorkItemDependency> WorkItemDependencies => Set<WorkItemDependency>();
     public DbSet<Label> Labels => Set<Label>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
+    public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

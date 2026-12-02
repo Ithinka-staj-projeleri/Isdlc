@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IMilestoneService, MilestoneService>();
         services.AddScoped<ILabelService, LabelService>();
         services.AddScoped<IAttachmentService, AttachmentService>();
+        services.AddScoped<IProjectTemplateService, ProjectTemplateService>();
 
         // Modules send through INotificationService; the inbox reads and marks the signed-in user's own notifications.
         services.AddScoped<INotificationService, NotificationService>();

@@ -29,6 +29,7 @@ import {
 import { CustomField, toCustomValue } from '../custom-fields/custom-field';
 import { CustomFieldService } from '../custom-fields/custom-field.service';
 import { ProjectInput, RequestChannel, RequestSource, RequestType } from '../project.model';
+import { ProjectTemplateService } from '../../work-items/project-template.service';
 import { ProjectService } from '../project.service';
 import { RequestEmailAssistantComponent } from '../request-email-assistant/request-email-assistant.component';
 
@@ -174,6 +175,14 @@ export class ProjectFormComponent {
   });
   readonly parents = computed(() => (this._parents.hasValue() ? this._parents.value() : []));
 
+  /** The company's active project templates (Faz 8 · B7). Loaded only for a new request; the choice is hidden without any. */
+  private readonly _templateService = inject(ProjectTemplateService);
+  private readonly _templates = rxResource({
+    params: () => (this.isEdit() ? undefined : true),
+    stream: () => this._templateService.list(true),
+  });
+  readonly templates = computed(() => (this._templates.hasValue() ? this._templates.value() : []));
+
   /** The project being edited. Not loaded for a new request (params undefined = idle). */
   private readonly _existing = rxResource({
     params: () => this.projectId() ?? undefined,
@@ -239,6 +248,7 @@ export class ProjectFormComponent {
       // and can be changed on the edit form (the offer only until step 4).
       requestType: this._fb.control<RequestType | null>('NewProject', Validators.required),
       parentProjectId: this._fb.control<number | null>(null),
+      templateId: this._fb.control<number | null>(null),
       // "Offer" skips nothing, so it is the safe start; "no offer" is set on the edit form before step 4.
       requiresOffer: this._fb.control<boolean | null>(true, Validators.required),
       customerName: this._fb.nonNullable.control('', [Validators.required, notBlank, Validators.maxLength(200)]),
@@ -509,6 +519,8 @@ export class ProjectFormComponent {
       // A <select> gives text; the API wants a number or null. Only an add-on has a project.
       parentProjectId:
         value.requestType === 'AdditionalModule' && value.parentProjectId ? Number(value.parentProjectId) : null,
+      // Only when opening the project; the API ignores it on an update.
+      ...(this.isEdit() ? {} : { templateId: value.templateId ? Number(value.templateId) : null }),
       requiresOffer: value.requiresOffer!,
       customerName: value.customerName.trim(),
       requesterName: value.requesterName.trim(),

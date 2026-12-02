@@ -1,0 +1,11 @@
+@use '../../../shared/styles/admin';
+
+@include admin.page;
+
+a.button {
+    text-decoration: none;
+}
+
+.muted {
+    font-size: 12px;
+}

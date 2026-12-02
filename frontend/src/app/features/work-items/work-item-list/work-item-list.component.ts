@@ -13,6 +13,7 @@ import {
 import { MilestoneManagerComponent } from '../milestone-manager/milestone-manager.component';
 import { WorkItemChange, WorkItemMenuComponent } from '../work-item-menu/work-item-menu.component';
 import { WorkItemBoardComponent } from '../work-item-board/work-item-board.component';
+import { SaveAsTemplateComponent } from '../save-as-template/save-as-template.component';
 import { WorkItemFormComponent } from '../work-item-form/work-item-form.component';
 import { WorkItemService } from '../work-item.service';
 import {
@@ -41,7 +42,7 @@ interface Menu {
     imports: [
         FormsModule, EmptyStateComponent, DateOnlyPipe, WorkItemFormComponent, MilestoneManagerComponent,
         WorkItemStatusComponent, WorkItemPriorityComponent, WorkItemLockComponent, WorkItemMenuComponent,
-        WorkItemLabelsComponent, WorkItemAssigneesComponent, WorkItemBoardComponent,
+        WorkItemLabelsComponent, WorkItemAssigneesComponent, WorkItemBoardComponent, SaveAsTemplateComponent,
     ],
     templateUrl: './work-item-list.component.html',
     styleUrl: './work-item-list.component.scss',
@@ -68,6 +69,11 @@ export class WorkItemListComponent {
 
     /** Adding and ordering milestones needs Proje Yönetimi (karar 20); the menu is not shown to others. */
     protected readonly canManage = computed(() => this.auth.hasPermission('ProjectManagement'));
+    /** "Şablon olarak kaydet" is for the company administrator, who manages templates (Faz 8 · B7). */
+    protected readonly isTenantAdmin = this.auth.isTenantAdmin;
+    protected readonly savingAsTemplate = signal(false);
+    /** The template just saved from this project, named in a note. */
+    protected readonly savedTemplate = signal<string | null>(null);
 
     protected readonly view = signal<View>('list');
     protected readonly groupBy = signal<GroupBy>('status');
