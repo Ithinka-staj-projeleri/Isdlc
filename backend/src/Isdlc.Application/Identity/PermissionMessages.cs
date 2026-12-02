@@ -22,6 +22,17 @@ public static class PermissionMessages
     public static string ForNewRequest(IReadOnlyList<string> admins) =>
         $"Talep açmak için «{Permission.Analysis.ToDisplayName()}» yetkisi gerekir. {AskAdmins(admins)}";
 
+    /// <summary>A work item marked "Onay gerekir" is moved to Done (Faz 8, karar 21).</summary>
+    public static string ForCompletingWorkItem(IReadOnlyList<string> admins) =>
+        $"Bu görevi tamamlamak için «{Permission.Approval.ToDisplayName()}» yetkisi gerekir. {AskAdmins(admins)}";
+
+    public static string ForApprovalFlag(IReadOnlyList<string> admins) =>
+        $"«Onay gerekir» işaretini değiştirmek için «{Permission.Approval.ToDisplayName()}» yetkisi gerekir. {AskAdmins(admins)}";
+
+    /// <summary>Adding or removing a waiting link between work items (Faz 8, karar 7b).</summary>
+    public static string ForWorkItemLinks(IReadOnlyList<string> admins) =>
+        $"Görevler arasında bekleme bağlantısı kurmak ya da kaldırmak için «{Permission.ProjectManagement.ToDisplayName()}» yetkisi gerekir. {AskAdmins(admins)}";
+
     /// <summary>400 when the chosen analyst or project manager lacks the permission.</summary>
     public static string SelectedUserLacks(Permission permission) =>
         $"Seçilen kişinin «{permission.ToDisplayName()}» yetkisi yok.";
