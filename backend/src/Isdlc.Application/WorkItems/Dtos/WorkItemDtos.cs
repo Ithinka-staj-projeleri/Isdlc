@@ -21,7 +21,8 @@ public record WorkItemListItemDto(
     bool RequiresApproval,
     bool IsBlocked,
     IReadOnlyList<UserSummaryDto> Assignees,
-    IReadOnlyList<LabelSummaryDto> Labels)
+    IReadOnlyList<LabelSummaryDto> Labels,
+    int AttachmentCount)
 {
     /// <summary>Derived from the status; never stored.</summary>
     public WorkItemStatusCategory StatusCategory => WorkItemRules.CategoryOf(Status);
@@ -44,6 +45,7 @@ public record WorkItemDto(
     IReadOnlyList<LabelSummaryDto> Labels,
     IReadOnlyList<WorkItemLinkDto> WaitsFor,
     IReadOnlyList<WorkItemLinkDto> WaitedBy,
+    IReadOnlyList<AttachmentDto> Attachments,
     DateTime? CompletedAt,
     DateTime? CanceledAt,
     UserSummaryDto CreatedBy,

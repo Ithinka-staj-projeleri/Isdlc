@@ -52,4 +52,7 @@ public class WorkItem : AuditableEntity, IAudited, IProjectRecord, ITenantOwned
 
     /// <summary>The items that wait for this one.</summary>
     public List<WorkItemDependency> WaitedBy { get; set; } = [];
+
+    /// <summary>The files added to the item, removed ones included (they are only marked).</summary>
+    public List<Attachment> Attachments { get; set; } = [];
 }
