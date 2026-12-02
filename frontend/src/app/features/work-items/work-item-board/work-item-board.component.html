@@ -12,6 +12,7 @@
             <div class="card-top">
                 <span class="code">{{ item.code }}</span>
                 @if (item.isBlocked) { <app-work-item-lock /> }
+                @if (item.attachmentCount) { <app-work-item-attachment-count [count]="item.attachmentCount" /> }
                 <span class="spacer"></span>
                 <app-work-item-priority [priority]="item.priority" />
             </div>

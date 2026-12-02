@@ -76,6 +76,23 @@ export class WorkItemPriorityComponent {
 })
 export class WorkItemLockComponent {}
 
+/** A paper clip with the number of the item's attachments (B5); shown only when there is at least one. */
+@Component({
+    selector: 'app-work-item-attachment-count',
+    template: `
+        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+                d="M10.5 4.5 5.8 9.2a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5 5a4.2 4.2 0 0 0 6 6l4.2-4.2" />
+        </svg>
+        <span>{{ count() }}</span>
+    `,
+    host: { '[title]': 'count() + " belge"' },
+    styles: `:host { display: inline-flex; flex: none; align-items: center; gap: 2px; color: var(--muted); font-size: 12px; }`,
+})
+export class WorkItemAttachmentCountComponent {
+    readonly count = input.required<number>();
+}
+
 /** The item's labels as colored chips. */
 @Component({
     selector: 'app-work-item-labels',

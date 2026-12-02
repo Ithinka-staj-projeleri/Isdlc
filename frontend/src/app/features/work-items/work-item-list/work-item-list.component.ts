@@ -17,8 +17,8 @@ import { SaveAsTemplateComponent } from '../save-as-template/save-as-template.co
 import { WorkItemFormComponent } from '../work-item-form/work-item-form.component';
 import { WorkItemService } from '../work-item.service';
 import {
-    WorkItemAssigneesComponent, WorkItemLabelsComponent, WorkItemLockComponent, WorkItemPriorityComponent,
-    WorkItemStatusComponent,
+    WorkItemAssigneesComponent, WorkItemAttachmentCountComponent, WorkItemLabelsComponent, WorkItemLockComponent,
+    WorkItemPriorityComponent, WorkItemStatusComponent,
 } from '../work-item-marks.component';
 
 type View = 'list' | 'board';
@@ -42,7 +42,7 @@ interface Menu {
     imports: [
         FormsModule, EmptyStateComponent, DateOnlyPipe, WorkItemFormComponent, MilestoneManagerComponent,
         WorkItemStatusComponent, WorkItemPriorityComponent, WorkItemLockComponent, WorkItemMenuComponent,
-        WorkItemLabelsComponent, WorkItemAssigneesComponent, WorkItemBoardComponent, SaveAsTemplateComponent,
+        WorkItemAttachmentCountComponent, WorkItemLabelsComponent, WorkItemAssigneesComponent, WorkItemBoardComponent, SaveAsTemplateComponent,
     ],
     templateUrl: './work-item-list.component.html',
     styleUrl: './work-item-list.component.scss',

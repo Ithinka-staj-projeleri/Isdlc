@@ -48,4 +48,15 @@ describe('historyLine', () => {
     it('leaves out a change of the list order only', () => {
         expect(historyLine(log('WorkItem', 'Updated', [{ field: 'SortOrder', oldValue: '1', newValue: '3' }]), 'GRV-002')).toBeNull();
     });
+
+    it('words an added and a removed attachment by its file name (B5)', () => {
+        const added = { ...log('Attachment', 'Created', [{ field: 'FileName', oldValue: null, newValue: 'Kapsam.pdf' }]), recordCode: 'Kapsam.pdf' };
+        expect(historyLine(added, 'GRV-002')?.text).toBe('Belge ekledi: Kapsam.pdf');
+
+        const removed = { ...log('Attachment', 'Updated', [
+            { field: 'RemovedAt', oldValue: null, newValue: '2026-12-02T10:05:00Z' },
+            { field: 'RemovedById', oldValue: null, newValue: 'Ayşe Demir' },
+        ]), recordCode: 'Kapsam.pdf' };
+        expect(historyLine(removed, 'GRV-002')?.text).toBe('Belgeyi kaldırdı: Kapsam.pdf');
+    });
 });

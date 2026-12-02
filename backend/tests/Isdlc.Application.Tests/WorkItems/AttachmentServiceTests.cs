@@ -1,10 +1,13 @@
 using System.Text;
+using Isdlc.Application.Audit;
+using Isdlc.Application.Audit.Dtos;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Common.Models;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Application.WorkItems;
 using Isdlc.Application.WorkItems.Dtos;
+using Isdlc.Domain.Audit;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.Tenants;
 using Isdlc.Infrastructure.Storage;
@@ -316,6 +319,31 @@ public sealed class AttachmentServiceTests(DatabaseFixture database) : IDisposab
 
         Assert.Equal([third.Id, first.Id], item.Attachments.Select(a => a.Id));
         Assert.Equal(2, await AttachmentCountInListAsync(projectId, workItemId));
+    }
+
+    // --- History (docs/work-items.md → 8) ---
+
+    [Fact]
+    public async Task History_OfTheWorkItem_ShowsAddedAndRemovedAttachmentsByName_WithoutTheStorageKey()
+    {
+        var (projectId, workItemId) = await NewItemAsync();
+        var otherItemId = await TestWorkItems.CreateAsync(database, projectId);
+        var created = await UploadAsync(projectId, workItemId, File("Kapsam.pdf"));
+        await UploadAsync(projectId, otherItemId, File("Baska.pdf"));
+        await AsAsync(s => s.RemoveAsync(projectId, workItemId, created.Id, CancellationToken.None));
+
+        await using var scope = database.CreateScope();
+        var audit = scope.ServiceProvider.GetRequiredService<IAuditService>();
+        var history = await audit.ListProjectLogAsync(
+            projectId, new AuditLogFilter { WorkItemId = workItemId }, new PageRequest { Page = 1, PageSize = 100 },
+            CancellationToken.None);
+
+        var rows = history.Items.Where(r => r.EntityType == "Attachment").ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.Equal("Kapsam.pdf", r.RecordCode));
+        Assert.Contains(rows, r => r.Action == AuditAction.Created);
+        Assert.Contains(rows, r => r.Changes.Any(c => c.Field == "RemovedAt" && c.NewValue != null));
+        Assert.DoesNotContain(history.Items.SelectMany(r => r.Changes), c => c.Field == "StorageKey");
     }
 
     // --- File name ---

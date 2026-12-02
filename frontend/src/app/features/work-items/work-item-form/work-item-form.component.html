@@ -114,6 +114,12 @@
         </label>
         }
 
+        @if (workItemId() === null || item()) {
+        <app-work-item-attachments [projectId]="projectId()" [workItemId]="workItemId()"
+            [attachments]="item()?.attachments ?? []" [readOnly]="readOnly()" [(pending)]="pendingFiles"
+            (changed)="onAttachmentsChanged()" />
+        }
+
         @if (item(); as it) {
         <section class="links">
             <h4>Beklediği görevler</h4>

@@ -1,0 +1,55 @@
+<section class="attachments">
+    <h4>Belgeler</h4>
+
+    @for (a of attachments(); track a.id) {
+    <div class="file-row">
+        <span class="kind" [class]="'kind ' + kindOf(a.fileName).toLowerCase()">{{ kindOf(a.fileName) }}</span>
+        <span class="file-main">
+            <button type="button" class="file-name" [title]="a.fileName + ' indir'" (click)="download(a)">{{ a.fileName }}</button>
+            <span class="muted small">{{ formatSize(a.sizeBytes) }} · {{ a.createdBy.fullName }} · {{ a.createdAt | localDate }}</span>
+        </span>
+        <button type="button" class="button small" (click)="download(a)">İndir</button>
+        @if (!readOnly()) {
+        <button type="button" class="button small" [class.danger]="confirmingRemove() === a.id" [disabled]="busy()"
+            (click)="remove(a)" (blur)="confirmingRemove() === a.id && confirmingRemove.set(null)">
+            {{ confirmingRemove() === a.id ? 'Emin misiniz? Kaldır' : 'Kaldır' }}
+        </button>
+        }
+    </div>
+    } @empty {
+    @if (workItemId() !== null && uploading().length === 0) {
+    <p class="muted small">Bu göreve belge eklenmemiş.</p>
+    }
+    }
+
+    @for (name of uploading(); track $index) {
+    <div class="file-row uploading">
+        <span class="kind">…</span>
+        <span class="file-main"><span class="file-name plain">{{ name }}</span><span class="muted small">Yükleniyor…</span></span>
+    </div>
+    }
+
+    @for (file of pending(); track $index) {
+    <div class="file-row pending">
+        <span class="kind" [class]="'kind ' + kindOf(file.name).toLowerCase()">{{ kindOf(file.name) }}</span>
+        <span class="file-main">
+            <span class="file-name plain">{{ file.name }}</span>
+            <span class="muted small">{{ formatSize(file.size) }} · görev kaydedilince eklenecek</span>
+        </span>
+        <button type="button" class="button small" (click)="removePending($index)">Çıkar</button>
+    </div>
+    }
+
+    @if (!readOnly()) {
+    <label class="drop" [class.over]="dragging()" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)"
+        (drop)="onDrop($event)">
+        <input type="file" multiple [accept]="accept" (change)="onChosen($event)" />
+        <span><b>Dosya seçin</b> ya da buraya sürükleyin</span>
+        <span class="muted small">PDF, Excel ve Word · en fazla 100 MB</span>
+    </label>
+    }
+
+    @for (r of refused(); track $index) {
+    <p class="error small"><b>{{ r.name }}</b>: {{ r.reason }}</p>
+    }
+</section>

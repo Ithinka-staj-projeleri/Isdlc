@@ -24,6 +24,8 @@ public class AuditLogInterceptor(TimeProvider timeProvider) : SaveChangesInterce
     private static readonly HashSet<string> IgnoredProperties =
     [
         "Id", "PasswordHash", "RowVersion", nameof(ITenantOwned.TenantId),
+        // Where an attachment's file is kept: never sent to the browser (docs/work-items.md → 6).
+        "StorageKey",
         nameof(AuditableEntity.CreatedAt), nameof(AuditableEntity.CreatedById),
         nameof(AuditableEntity.UpdatedAt), nameof(AuditableEntity.UpdatedById),
     ];

@@ -137,6 +137,7 @@
             <button type="button" class="title" (click)="editing.set(item.id)">{{ item.title }}</button>
             <span class="meta">
                 @if (item.requiresApproval) { <span class="approval" title="Tamamlandı'ya yalnızca Onay yetkisi olan alır">Onay</span> }
+                @if (item.attachmentCount) { <app-work-item-attachment-count [count]="item.attachmentCount" /> }
                 <app-work-item-labels [labels]="item.labels" />
                 @if (groupBy() === 'status' && item.milestoneId !== null) {
                 <span class="milestone muted small">{{ milestoneName(item.milestoneId) }}</span>
@@ -171,7 +172,7 @@
 <app-work-item-form [projectId]="projectId()" [workItemId]="target === 'new' ? null : target"
     [initialMilestoneId]="newInMilestone()" [items]="allItems.hasValue() ? allItems.value() : []"
     [milestones]="milestoneList()" [labels]="labelList()" [users]="users()" [readOnly]="readOnly()"
-    (saved)="reload()" (linksChanged)="reload()" (closed)="closeForm()" />
+    (saved)="reload()" (linksChanged)="reload()" (attachmentsChanged)="reload()" (closed)="closeForm()" />
 }
 
 @if (managingMilestones()) {

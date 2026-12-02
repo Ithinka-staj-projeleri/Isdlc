@@ -42,12 +42,21 @@ const OTHER_ENTITY_LABELS: Record<string, string> = {
     WorkItemAssignee: 'Görev sorumlusu',
     WorkItemLabel: 'Görev etiketi',
     WorkItemDependency: 'Bekleme bağlantısı',
+    Attachment: 'Görev belgesi',
 };
 
 const OTHER_FIELD_LABELS: Record<string, Record<string, string>> = {
     WorkItemAssignee: { WorkItemId: 'Görev', UserId: 'Sorumlu' },
     WorkItemLabel: { WorkItemId: 'Görev', LabelId: 'Etiket' },
     WorkItemDependency: { WorkItemId: 'Bekleyen görev', WaitsForId: 'Beklenen görev' },
+    Attachment: {
+        WorkItemId: 'Görev',
+        FileName: 'Dosya adı',
+        ContentType: 'Dosya türü',
+        SizeBytes: 'Boyut (bayt)',
+        RemovedAt: 'Kaldırılma zamanı',
+        RemovedById: 'Kaldıran',
+    },
     RequestDecision: {
         Decision: 'Karar',
         DecisionDate: 'Karar tarihi',

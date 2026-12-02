@@ -42,6 +42,14 @@ export function historyLine(log: AuditLog, itemCode: string): HistoryLine | null
             }
             return { ...base, text: removed ? `${waiting} artık bu görevi beklemiyor` : `${waiting} bu görevi beklemeye başladı` };
         }
+        // Attachments are never deleted: adding is Created, removing an update that sets RemovedAt (karar 13a).
+        case 'Attachment': {
+            const name = log.recordCode ?? 'belge';
+            if (log.action === 'Created') return { ...base, text: `Belge ekledi: ${name}` };
+            return log.changes.some(c => c.field === 'RemovedAt' && c.newValue !== null)
+                ? { ...base, text: `Belgeyi kaldırdı: ${name}` }
+                : null;
+        }
     }
 
     if (log.action === 'Created') {
