@@ -58,6 +58,13 @@ public class AuditableEntityInterceptor(ICurrentUserService currentUser, TimePro
                     entry.Property(x => x.CreatedAt).IsModified = false;
                     entry.Property(x => x.CreatedById).IsModified = false;
                     break;
+
+                // Only link rows are deleted (a work item's assignee, label or waiting link). The row is gone after
+                // the save, but AuditLogInterceptor reads who removed it and when from these fields.
+                case EntityState.Deleted:
+                    entry.Entity.UpdatedAt = now;
+                    entry.Entity.UpdatedById = RequireUserId();
+                    break;
             }
         }
 

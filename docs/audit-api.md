@@ -14,6 +14,10 @@ Değiştirilmez, silinmez, elle eklenmez.
 
 - **Okuma:** giriş yapmış her kullanıcı. Proje yoksa `404`.
 - **Filtre** (isteğe bağlı): `entityType` = `Project`, `OpenIssue`, `Meeting`, `Requirement`, `ProjectDocument`, `Risk`, `ProjectAssessment`.
+- **Görevin geçmişi** (Faz 8 · B4): `workItemId=5` görevin kendi kayıtlarını ve ona ait sorumlu (`WorkItemAssignee`), etiket
+  (`WorkItemLabel`) ve bekleme bağlantısı (`WorkItemDependency`) satırlarını getirir. Bağlantıda görev bekleyen de beklenen de
+  olabilir. Görev bu projede yoksa `404` ("Görev bulunamadı."). İlişki satırları kaldırılınca silinir; kaydında `Deleted` ve
+  kaldıran kişi görünür. Bu satırların `recordCode`'u görevin kodudur (`GRV-002`).
 - **Sayfalama:** `page`, `pageSize` (en fazla 100). Sıralama: `performedAt` azalan, eşitlikte `id` azalan.
 
 ## DTO
@@ -41,7 +45,7 @@ Değiştirilmez, silinmez, elle eklenmez.
 | --- | --- |
 | `changes[].field` | C# alan adı (`Status`, `DueDate`). Türkçe karşılığı ekranda: `features/audit/audit-labels.ts` |
 | `changes[].oldValue` / `newValue` | Metin. Enum değeri adıyla (`"Closed"`), tarih `"2026-11-12"`, zaman ISO 8601, `"true"`/`"false"`. `null`: boş ya da (yeni kayıtta) eski değer yok |
-| Okunur değerler | Başka kayda işaret eden alanlar backend'de çevrilir: `OwnerUserId`, `BusinessAnalystId`, `ProjectManagerId`, `RecordedById` → kişi adı; tutanağın `Participants` listesi "Ad (Rol), Ad" olarak gösterilir; `CurrentStepId` → adım kodu (`1.2`); `SourceMeetingId` → tutanak kodu; `DocumentTypeId` → doküman adı. Kayıt bulunamazsa sayı olarak kalır |
+| Okunur değerler | Başka kayda işaret eden alanlar backend'de çevrilir: `OwnerUserId`, `BusinessAnalystId`, `ProjectManagerId`, `RecordedById` → kişi adı; tutanağın `Participants` listesi "Ad (Rol), Ad" olarak gösterilir; `CurrentStepId` → adım kodu (`1.2`); `SourceMeetingId` → tutanak kodu; `DocumentTypeId` → doküman adı; görevlerde `UserId` → kişi adı, `LabelId` → etiket adı, `MilestoneId` → aşama adı, `WorkItemId` ve `WaitsForId` → görev kodu. Kayıt bulunamazsa sayı olarak kalır |
 | Yer almayan | `ProjectId` (her satırda aynı), ve AuditLog'a hiç yazılmayan alanlar (`Id`, `RowVersion`, `PasswordHash`, `CreatedAt/By`, `UpdatedAt/By`) |
 
 Süreç adımları (`StepRecord`) loglanmaz; ama adım değişince proje güncellendiği için geçmişte

@@ -24,8 +24,12 @@ public record AuditLogDto(
 /// </summary>
 public record AuditFieldChangeDto(string Field, string? OldValue, string? NewValue);
 
-/// <summary>List filter: ?entityType=OpenIssue (Project, OpenIssue, Meeting, Requirement, ProjectDocument, Risk).</summary>
+/// <summary>
+/// List filters: ?entityType=OpenIssue (Project, OpenIssue, Meeting, Requirement, ProjectDocument, Risk, WorkItem...),
+/// ?workItemId=5 (the work item's own changes and its assignees, labels and waiting links; Faz 8 · B4).
+/// </summary>
 public record AuditLogFilter
 {
     public string? EntityType { get; init; }
+    public int? WorkItemId { get; init; }
 }

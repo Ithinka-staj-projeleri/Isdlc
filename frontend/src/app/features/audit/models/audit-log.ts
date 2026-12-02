@@ -1,7 +1,9 @@
 import { UserSummary } from '../../../shared/models/user-summary';
 
 /** Entity names written by the backend's AuditLogInterceptor. */
-export type AuditEntityType = 'Project' | 'OpenIssue' | 'Meeting' | 'Requirement' | 'ProjectDocument' | 'Risk' | 'ProjectAssessment';
+export type AuditEntityType =
+    | 'Project' | 'OpenIssue' | 'Meeting' | 'Requirement' | 'ProjectDocument' | 'Risk' | 'ProjectAssessment' | 'WorkItem'
+    | 'Milestone';
 export type AuditAction = 'Created' | 'Updated' | 'Deleted';
 
 /** A row of GET /api/v1/projects/{projectId}/audit-logs (newest first). */
