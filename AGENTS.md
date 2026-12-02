@@ -360,8 +360,13 @@ Veri modeli: [docs/data-model.md](docs/data-model.md).
 - Bütün testler aynı veritabanını paylaşır. Veri değiştiren bir test, başka testlerin kullandığı seed kayıtlarını
   değiştirmez; kendi kaydını oluşturup onunla çalışır.
 - Ortak yardımcılar (`tests/Isdlc.Application.Tests/Common/`):
+  - `TestProjects.CreateAsync(database)`: hiçbir adımda beklemeyen yeni, aktif bir proje (Faz 8). Akışa ihtiyacı olmayan
+    yeni testler bunu kullanır; başka şirkette `TestProjects.CreateAsync(database, database.DenemeId)`.
+  - `TestWorkItems`: görev (`CreateAsync`, kodu `GRV-001`'den sırayla), bekleme bağlantısı (`LinkAsync`), aşama
+    (`CreateMilestoneAsync`) ve etiket (`CreateLabelAsync`, her seferinde benzersiz adla) doğrudan veritabanına yazılır.
   - `TestProjects.CreateAsync(database, "4.7")`: istenen adımda bekleyen yeni bir proje; seed kullanıcılarının e-postaları da burada.
     Başka şirkette: `TestProjects.CreateAsync(database, "5", tenantId: database.DenemeId)` (şirketin akış kopyası ve kullanıcıları).
+    B8'de kalkar.
   - `TestUser`: servisi belirli bir kullanıcı giriş yapmış gibi kurmak için (`new ProcessService(db, new TestUser(id), ...)`).
     Şirketi Ithinka'dır; başka şirket için `new TestUser(id, tenantId)`.
   - **Şirket:** `database.CreateScope()` Ithinka olarak çalışır. Başka şirket için `database.CreateScope(tenantId)`:

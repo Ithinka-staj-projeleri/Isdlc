@@ -15,6 +15,7 @@ using Isdlc.Domain.QuestionBank;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
 using Isdlc.Domain.Tenants;
+using Isdlc.Domain.WorkItems;
 using Isdlc.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,6 +56,12 @@ public class IsdlcDbContext(DbContextOptions<IsdlcDbContext> options, ITenantCon
     public DbSet<ProcessImprovement> ProcessImprovements => Set<ProcessImprovement>();
     public DbSet<CustomField> CustomFields => Set<CustomField>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
+    public DbSet<Milestone> Milestones => Set<Milestone>();
+    public DbSet<WorkItem> WorkItems => Set<WorkItem>();
+    public DbSet<WorkItemAssignee> WorkItemAssignees => Set<WorkItemAssignee>();
+    public DbSet<WorkItemLabel> WorkItemLabels => Set<WorkItemLabel>();
+    public DbSet<WorkItemDependency> WorkItemDependencies => Set<WorkItemDependency>();
+    public DbSet<Label> Labels => Set<Label>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

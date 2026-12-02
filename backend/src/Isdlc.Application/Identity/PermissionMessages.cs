@@ -34,6 +34,10 @@ public static class PermissionMessages
     public static string ForWorkItemLinks(IReadOnlyList<string> admins) =>
         $"Görevler arasında bekleme bağlantısı kurmak ya da kaldırmak için «{Permission.ProjectManagement.ToDisplayName()}» yetkisi gerekir. {AskAdmins(admins)}";
 
+    /// <summary>Adding, editing, ordering or deactivating a project's milestones (Faz 8, docs/work-items.md → 3.7).</summary>
+    public static string ForMilestones(IReadOnlyList<string> admins) =>
+        $"Aşama eklemek ve düzenlemek için «{Permission.ProjectManagement.ToDisplayName()}» yetkisi gerekir. {AskAdmins(admins)}";
+
     /// <summary>Moving a project into or out of a status that needs a permission (Faz 8, karar 17b).</summary>
     public static string ForProjectStatus(Permission permission, ProjectStatus from, ProjectStatus to, IReadOnlyList<string> admins) =>
         $"Projeyi «{from.ToDisplayName()}» durumundan «{to.ToDisplayName()}» durumuna almak için «{permission.ToDisplayName()}» yetkisi gerekir. {AskAdmins(admins)}";
