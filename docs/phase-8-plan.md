@@ -3,6 +3,7 @@
 Bu dosya Faz 8'de yapılacak işleri, kimin neyi yapacağını ve işlerin sırasını anlatır.
 Ortak kurallar için: [AGENTS.md](../AGENTS.md), ekip ve çalışma kuralları için: [PLANNING.md](../PLANNING.md).
 Durum: **taslak, ekip onayı bekliyor** (1 Aralık 2026). Kararlar Dide ile konuşularak alındı; Erva ve Baran'ın onayı gerekiyor.
+2 Aralık: Erva'nın incelemesiyle 7d, 17b, 21'deki işaret kuralı ve B2'deki test yardımcısı eklendi.
 
 ## 1. Neden
 
@@ -67,6 +68,7 @@ Akış motorunun kodu (Process modülü) kalmaz. Bütün testler yeşil.
 | 7a | Bekleme bağlantısı | Linear'daki "engelleniyor" ilişkisi: bir görev, aynı projedeki bir ya da daha fazla görevi **bekler** (`WorkItemDependency`: görev, beklediği görev). Beklediği görevlerin hepsi Tamamlandı, İptal Edildi ya da Mükerrer olmadan görev **Devam Ediyor, İncelemede ya da Tamamlandı'ya alınamaz**; Bekleyen ve Yapılacak arasında serbestçe gezer. Engel varsa 400 ve Türkçe mesaj: "Bu görev başlamadan önce şu görevler bitmeli: GRV-003 Kapsam onaylanır". Kural yalnızca durum değişirken bakılır; beklenen görev sonradan yeniden açılırsa başlamış görevler geri alınmaz |
 | 7b | Bağlantının kuralları | Görev kendini ya da dolaylı olarak kendisini bekleyeni bekleyemez (döngü engellenir). Bağlantı yalnızca aynı projedeki görevler arasında kurulur. Bağlantıyı ekleyip kaldırmak **Proje Yönetimi** yetkisi ister; aksi halde herkes kaldırıp kuralı atlayabilir |
 | 7c | Ekranda | Görev detayında "Beklediği görevler" ve "Bu görevi bekleyenler"; listede ve panoda engelli görevde kilit işareti. Görev eklerken **"Önceki göreve bağla"** tek tıkla bir önceki görevi bekletir; sıralı bir akış böylece hızlı kurulur. Bağlantılar proje şablonunda da kurulur ve şablondan proje açılınca kopyalanır |
+| 7d | Toplu değişiklik | Linear'daki gibi seçilen görevlerin her birine **ayrı ayrı** uygulanır. Kurala (7a, 21) takılmayan görevler kaydedilir; takılanlar değişmez ve cevapta nedeniyle listelenir ("GRV-004: Bu görev başlamadan önce şu görevler bitmeli: GRV-003 Kapsam onaylanır"). Ekran kaç görevin değiştiğini ve hangilerinin neden değişmediğini gösterir |
 | 8 | Silme | Görev ve aşama silinmez (AGENTS.md → Kayıt silinmez). Görev "İptal Edildi" ya da "Mükerrer" yapılır; aşama pasife alınır |
 
 | Durum (ekranda) | Kodda | Kategori |
@@ -107,6 +109,7 @@ Yeni görev "Bekleyen" durumunda açılır. Görev "Tamamlandı"ya geçince `Com
 | 16 | Projenin türü | Akışın kullanımı (`UsedFor`) yerine projede tür alanı: yeni talep, ek geliştirme, süreç iyileştirme. Süreç iyileştirme (`SI-001`) ve ek geliştirme (`14 / EG-01`) kodları bugünkü gibi kalır |
 | 17 | Tek liste | **Talepler ve Projeler tek listede birleşir** (Linear gibi). Menüde yalnızca **Projeler** kalır; sayfanın üstünde **Talepler** (Değerlendirmede olanlar), **Aktif** ve **Tümü** sekmeleri olur. Talep ayrı bir kayıt değil, projenin durumudur. Talep formu "Yeni proje" formu olarak kalır. Bugünkü "akışın 3. aşamasına gelince proje olur" kuralı (`ProjectStageOrder`) kalkar |
 | 17a | Projenin durumu | **Sabit**, kategorili (aşağıdaki tablo). Yeni kayıt "Değerlendirmede" açılır; durum elle değiştirilir. İlk görev başlayınca ekran projeyi "Devam Ediyor"a almayı önerir. Talep Ret / Erteleme Formu (`RequestDecision`) kalır; kaydedilince durum "Reddedildi" ya da "Ertelendi" olur. Akışın sonuna gelince kendiliğinden kapanma yerine proje elle kapatılır |
+| 17b | Durumu kim değiştirir | Linear'daki gibi **şirketteki herkes**: Değerlendirmede, Planlandı, Devam Ediyor, Kaybedildi ve Yönlendirildi arasında yetki istenmez. İstisnalar: Reddedildi ve Ertelendi yalnızca Talep Ret / Erteleme Formu ile ve **Onay** yetkisiyle, bu durumlardan geri almak da Onay ister (karar 21); Tamamlandı'ya almak ve oradan geri açmak **Proje Yönetimi** ister (karar 20). Her durum değişikliği değişiklik geçmişinde görünür |
 
 | Projenin durumu (ekranda) | Kodda | Kategori | Bugün |
 | --- | --- | --- | --- |
@@ -126,7 +129,7 @@ Yeni görev "Bekleyen" durumunda açılır. Görev "Tamamlandı"ya geçince `Com
 | 18 | Liste | Altı yetki üçe iner ve anlamları değişir. **Satış, Geliştirme ve Test kalkar** (bunlar artık etiket) |
 | 19 | Analiz | Talep açar; projenin iş analisti olabilir |
 | 20 | Proje Yönetimi | Projede aşama ekler, düzenler, sıralar ve pasife alır; projeyi kapatır; projenin proje yöneticisi olabilir |
-| 21 | Onay | Talebi reddeder, erteler, değerlendirmeye geri alır. Görevde **"Onay gerekir"** işareti vardır (`WorkItem.RequiresApproval`); işaretli görevi, hangi durumdan gelirse gelsin, "Tamamlandı"ya yalnızca Onay yetkisi olan alır. İşaretsiz görevi herkes kapatır |
+| 21 | Onay | Talebi reddeder, erteler, değerlendirmeye geri alır. Görevde **"Onay gerekir"** işareti vardır (`WorkItem.RequiresApproval`); işaretli görevi, hangi durumdan gelirse gelsin, "Tamamlandı"ya yalnızca Onay yetkisi olan alır. İşaretsiz görevi herkes kapatır. İşareti koymak ve kaldırmak da **Onay** yetkisi ister; aksi halde herkes işareti kaldırıp kuralı atlayabilir (7b'deki gibi) |
 | 22 | Yetkisiz işler | Görev eklemek, düzenlemek, sorumlu ve etiket vermek, durumu değiştirmek (kural 21 dışında) ve belge eklemek şirketteki herkese açıktır. Eksik yetkide bugünkü gibi `ForbiddenException(PermissionMessages…)` |
 
 ### Menüler ve soru setleri
@@ -145,7 +148,7 @@ dosya depolama altyapısı Dide'ye, yetkiler ve soru setleri Baran'a.
 | No | İş | Sorumlu | Bağımlılık |
 | --- | --- | --- | --- |
 | B1 | **Sözleşme:** `docs/work-items.md`. Bölüm 3'teki kararların uygulama ayrıntıları: entity'ler, uç noktalar, görev ve proje durum geçişi kuralları, bekleme bağlantısı kuralları, dosya kuralları, hata mesajları, kaldırılan tablo ve kolonların listesi. AGENTS.md'nin modül tablosu ve alan sözlüğü bu işle güncellenir | Dide | — |
-| B2 | **Görevler (backend):** `Milestone`, `WorkItem`, `WorkItemAssignee`, `Label`, `WorkItemLabel`; migration; aşama ve görev API'leri (proje içinde liste: duruma, aşamaya, etikete, sorumluya göre süzme; ekle, düzenle, sırala, toplu durum değiştirme); etiket API'si; "Tamamlandı" kuralı (karar 21); bekleme bağlantıları ve durum kuralı (karar 7a, 7b; saf kural sınıfı, bütün kombinasyonlar veritabanısız test edilir); bildirim: göreve atanan kişiye ve beklediği görevler bitince bekleyen görevin sorumlularına. `IAudited` ve `IProjectRecord` ile denetim kaydı | Erva | B1 |
+| B2 | **Görevler (backend):** `Milestone`, `WorkItem`, `WorkItemAssignee`, `Label`, `WorkItemLabel`; migration; aşama ve görev API'leri (proje içinde liste: duruma, aşamaya, etikete, sorumluya göre süzme; ekle, düzenle, sırala, toplu durum değiştirme (karar 7d)); etiket API'si; "Tamamlandı" kuralı (karar 21); bekleme bağlantıları ve durum kuralı (karar 7a, 7b; saf kural sınıfı, bütün kombinasyonlar veritabanısız test edilir); bildirim: göreve atanan kişiye ve beklediği görevler bitince bekleyen görevin sorumlularına. `IAudited` ve `IProjectRecord` ile denetim kaydı. **Test yardımcısı:** `TestProjects`'e projeyi adımsız kuran yol ve adım gerektirmeyen testlerin ona taşınması (Bölüm 7, Riskler) | Erva | B1 |
 | B3 | **Dosya depolama (backend):** `IFileStorage`, `LocalFileStorage`, `Attachment`; yükleme, indirme, kaldırma uç noktaları; tür ve boyut kontrolü (karar 10–13) | Dide | B1 |
 | B4 | **Görevler ekranı:** proje detayında **Görevler** sekmesi. Duruma göre gruplu liste ve pano görünümü; aşamaya göre gruplama; satıra sağ tıklayınca Durum, Öncelik, Sorumlu, Termin, Etiketler, Aşama menüsü; görev detay paneli (açıklama, sorumlular, etiketler, bekleme bağlantıları, değişiklik geçmişi); engelli görevde kilit işareti ve "Önceki göreve bağla" (karar 7c); aşama ekleme ve sıralama. **Yönetim → Etiketler** ekranı | Erva | B2 |
 | B5 | **Belge ekleme ekranı:** görev formunda ve detayında dosya ekleme (sürükle bırak), ek listesi, indirme, kaldırma | Dide | B3, B4 |
@@ -205,7 +208,7 @@ Dalga 7       B10 çapraz testler · B11 belgeler ve demo
 
 | Risk | Önlem |
 | --- | --- |
-| B8 çok büyür ve testler uzun süre kırmızı kalır | Önce `TestProjects`'e adımsız bir yol açılır ve testler ona taşınır (B2 ile birlikte); B8 yalnızca eski yolu siler. Akışı test eden dosyalar (`Process/`) silinir |
+| B8 çok büyür ve testler uzun süre kırmızı kalır | Önce `TestProjects`'e adımsız bir yol açılır ve testler ona taşınır (B2'de); B8 yalnızca eski yolu siler. Akışı test eden dosyalar (`Process/`) silinir |
 | Faz 7'deki emeğin çoğu kalkar (A2, A4, A5, A7, A8) | Bilinçli bir karar. Kalanlar: özel alanlar (A6), yapay zekâ modeli ve kullanımı (A9), yetki altyapısı (A2'nin yükleme ve mesaj yapısı) |
 | Soru setleri akış koduna bağlı (`WorkType`) | Bugün bütün sorular tek iş tipinde (`new-software-project`), yani iş tipi seçimi hiçbir şeyi değiştirmiyor. B6'da `WorkType` kalkar, sorular yalnızca talep kaynağına (`Subcategory`) göre seçilir; davranış aynı kalır |
 | Diske yazılan dosyalar yedeklenmez ve sunucu değişince kaybolur | Lokal deneme için kabul. Üretimden önce Blob'a geçiş ayrı iş; `IFileStorage` arayüzü bunun için |
