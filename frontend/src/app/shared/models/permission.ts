@@ -1,7 +1,8 @@
 /**
  * Yetki: a fixed, short list, the same in every company; a user can have any number of them, or none. Faz 8 · B9 kept three
  * (Analiz, Proje Yönetimi, Onay); everything else in a project is open to every user. Contract: docs/work-items.md →
- * Kim ne yapabilir. The names are the backend's PermissionNames; the ready-made sets come from GET /api/v1/permissions.
+ * Kim ne yapabilir. The names are the backend's PermissionNames. There are no roles
+ * or ready-made sets: each permission is ticked on its own.
  */
 export type Permission = 'Analysis' | 'ProjectManagement' | 'Approval';
 
@@ -14,26 +15,15 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
     Approval: 'Onay',
 };
 
-/** GET /api/v1/permissions: the list and the ready-made sets (today's titles; they only fill the boxes). */
+/** GET /api/v1/permissions: the list with the names the screen shows. */
 export interface PermissionCatalog {
     permissions: { value: Permission; name: string }[];
-    presets: PermissionPreset[];
-}
-
-export interface PermissionPreset {
-    name: string;
-    permissions: Permission[];
 }
 
 /** "Analiz, Onay" in the list's order; `empty` when there are none. */
 export function permissionNames(permissions: readonly Permission[] | null | undefined, empty = 'Yetki yok'): string {
     const names = PERMISSIONS.filter(p => permissions?.includes(p)).map(p => PERMISSION_LABELS[p]);
     return names.length ? names.join(', ') : empty;
-}
-
-/** The preset whose permissions are exactly these, so the form can show which one is ticked; null when none is. */
-export function matchingPreset(presets: readonly PermissionPreset[], permissions: readonly Permission[]): PermissionPreset | null {
-    return presets.find(p => p.permissions.length === permissions.length && p.permissions.every(x => permissions.includes(x))) ?? null;
 }
 
 /** "Şirket yöneticinizden isteyin: Deniz Aydın, Mert Kaya." — the backend's PermissionMessages.AskAdmins. */

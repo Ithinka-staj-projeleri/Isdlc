@@ -39,18 +39,6 @@
                     Analiz talep açar; Proje Yönetimi aşamaları ve görev bağlantılarını yönetir, projeyi kapatır; Onay talebi
                     reddeder, erteler ve "Onay gerekir" işaretli görevi tamamlar. Görevler ve diğer kayıtlar herkese açıktır.
                 </p>
-                @if (presets().length) {
-                <label class="preset">
-                    Hazır set
-                    <select name="preset" [ngModel]="preset()?.name ?? ''" (ngModelChange)="applyPreset($event)">
-                        <option value="">{{ preset() ? '' : (permissions().length ? 'Özel' : 'Seçin…') }}</option>
-                        @for (p of presets(); track p.name) {
-                        <option [value]="p.name">{{ p.name }}</option>
-                        }
-                    </select>
-                    <span class="hint">Kutucukları doldurur; sonra tek tek değiştirebilirsiniz.</span>
-                </label>
-                }
                 <div class="boxes">
                     @for (option of permissionOptions(); track option.value) {
                     <label class="check">

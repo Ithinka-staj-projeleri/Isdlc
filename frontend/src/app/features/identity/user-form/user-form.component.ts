@@ -4,15 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { fieldErrorsOf } from '../../../core/http/problem-details';
-import { PERMISSIONS, PERMISSION_LABELS, Permission, PermissionPreset, matchingPreset } from '../../../shared/models/permission';
+import { PERMISSIONS, PERMISSION_LABELS, Permission } from '../../../shared/models/permission';
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../models/password';
 import { ManagedUser } from '../models/managed-user';
 import { UserAdminService } from '../user-admin.service';
 
 /**
  * New user of the company (with a temporary password) or editing one: name, permissions, active, company administrator.
- * The e-mail is the sign-in name and never changes. Permissions are boxes; a ready-made set only ticks them
- * (docs/configurability.md → Ekranlar). Messages: docs/multi-tenancy.md → Hata mesajları.
+ * The e-mail is the sign-in name and never changes. Permissions are boxes, ticked one by one; there are no roles
+ * or ready-made sets (docs/configurability.md → Ekranlar). Messages: docs/multi-tenancy.md → Hata mesajları.
  */
 @Component({
     selector: 'app-user-form',
@@ -29,11 +29,10 @@ export class UserFormComponent implements OnInit {
     readonly saved = output<ManagedUser>();
     readonly cancelled = output<void>();
 
-    /** The API's list and sets; until it answers (or if it fails) the boxes use the built-in names and there are no sets. */
+    /** The API's list; until it answers (or if it fails) the boxes use the built-in names. */
     private readonly catalog = toSignal(this.service.catalog().pipe(catchError(() => of(null))), { initialValue: null });
     protected readonly permissionOptions = computed(() =>
         this.catalog()?.permissions ?? PERMISSIONS.map(value => ({ value, name: PERMISSION_LABELS[value] })));
-    protected readonly presets = computed(() => this.catalog()?.presets ?? []);
 
     /** The API refuses deactivating one's own account; the form does not offer it. */
     protected readonly isSelf = computed(() => this.user()?.id === this.auth.user()?.id);
@@ -41,8 +40,6 @@ export class UserFormComponent implements OnInit {
     protected fullName = '';
     protected email = '';
     protected readonly permissions = signal<Permission[]>([]);
-    /** The set whose permissions are exactly the ticked ones, shown in the set selector. */
-    protected readonly preset = computed(() => matchingPreset(this.presets(), this.permissions()));
     protected isActive = true;
     protected isTenantAdmin = false;
     protected temporaryPassword = generateTemporaryPassword();
@@ -68,14 +65,6 @@ export class UserFormComponent implements OnInit {
 
     protected toggle(permission: Permission, on: boolean): void {
         this.permissions.update(list => on ? [...list.filter(p => p !== permission), permission] : list.filter(p => p !== permission));
-    }
-
-    /** Ticks exactly the set's boxes; they can still be changed one by one. */
-    protected applyPreset(name: string): void {
-        const preset = this.presets().find((p: PermissionPreset) => p.name === name);
-        if (preset) {
-            this.permissions.set([...preset.permissions]);
-        }
     }
 
     protected newPassword(): void {

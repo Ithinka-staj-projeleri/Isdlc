@@ -417,7 +417,8 @@ Alan adları JSON'daki gibidir; tarih ve enum biçimi AGENTS.md Bölüm 7'deki g
 
 **Backend:** `Isdlc.Domain/Process`, `Isdlc.Application/Process`, `Isdlc.Domain/Documents`, `Isdlc.Application/Documents`,
 `ProcessFlowsController`, `ProjectProcessController`, doküman controller'ı; `ITenantTemplates`'in akış ve doküman türü
-kopyalaması; `PermissionPresets`'teki unvan setleri yeni üç yetkiye göre yeniden yazılır (B9).
+kopyalaması; `PermissionPresets`'teki unvan setleri önce yeni üç yetkiye göre yeniden yazıldı (B9), sonra tamamen kaldırıldı: rol ya da hazır
+set yoktur.
 
 **Seed:** `Seed/flows/*.json`, `Seed/document-types.json`. Soru setleri yeni şirkete kopyalanmaz; Ithinka'nınkiler kalır.
 

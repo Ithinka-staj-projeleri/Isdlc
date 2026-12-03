@@ -59,7 +59,7 @@ public class PermissionTests(DatabaseFixture database)
     // ---- The list and the ready-made sets ----
 
     [Fact]
-    public void Catalog_HasTheThreePermissionsWithTheirNames_AndTheUsualJobs()
+    public void Catalog_HasTheThreePermissionsWithTheirNames()
     {
         var catalog = PermissionCatalogDto.Build();
 
@@ -70,14 +70,6 @@ public class PermissionTests(DatabaseFixture database)
                 (Permission.Approval, "Onay"),
             ],
             catalog.Permissions.Select(p => (p.Value, p.Name)));
-        Assert.Equal(
-            [
-                ("İş Analisti", "Analysis"),
-                ("Proje Yöneticisi", "ProjectManagement"),
-                ("Yazılım Departman Yöneticisi", "Approval"),
-                ("Ekip üyesi", ""), // developers, testers, sales: work items need no permission
-            ],
-            catalog.Presets.Select(p => (p.Name, string.Join(",", p.Permissions))));
     }
 
     // ---- What the seed and the migration left ----

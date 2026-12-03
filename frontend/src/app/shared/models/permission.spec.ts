@@ -1,20 +1,10 @@
-import { askAdmins, matchingPreset, newRequestBlockedMessage, permissionNames, splitPermissionName } from './permission';
+import { askAdmins, newRequestBlockedMessage, permissionNames, splitPermissionName } from './permission';
 
 describe('permissions on screen', () => {
   it('lists names in the fixed order, or says there are none', () => {
     expect(permissionNames(['Approval', 'Analysis'])).toBe('Analiz, Onay');
     expect(permissionNames([])).toBe('Yetki yok');
     expect(permissionNames(undefined, 'Yetkisiz')).toBe('Yetkisiz');
-  });
-
-  it('finds the ready-made set that matches the boxes exactly', () => {
-    const presets = [
-      { name: 'İş Analisti', permissions: ['Analysis' as const] },
-      { name: 'Yazılım Departman Yöneticisi', permissions: ['Approval' as const] },
-    ];
-    expect(matchingPreset(presets, ['Analysis'])?.name).toBe('İş Analisti');
-    expect(matchingPreset(presets, ['Analysis', 'Approval'])).toBeNull();
-    expect(matchingPreset(presets, [])).toBeNull();
   });
 
   it('says whom to ask, like the API', () => {
