@@ -203,6 +203,7 @@ Aynı kavram için herkesin aynı ismi kullanması amacıyla:
 | Soru bankası: soru seti / soru / seçenek | `QuestionSet` (`level`, `request-analysis`, `risk-analysis`, `internal-approval`) / `Question` / `QuestionOption` |
 | Formu olan proje / alt kategori (soru listesi seçimi) | Yalnızca talep projeleri (`QuestionnaireRules.HasForms`; Faz 8 · B6-6'da iş tipi `WorkType` kalktı) / `Subcategory` (= `RequestSource`) |
 | Şirketin beş soru seti (soru olmadan, ortak seçenek ve eşiklerle) | `IQuestionSetDefaults` (yeni şirkette ve açılışta eksik olana; bkz. [docs/question-bank-api.md](docs/question-bank-api.md) → B6-1) |
+| Soru seti düzenleme (Şirket Yöneticisi) / düzenleme görünümü | `IQuestionSetEditService`, `QuestionSetEditRules` / `QuestionSetEditDto` (`GET /question-sets/{setCode}/edit`; bkz. [docs/question-bank-api.md](docs/question-bank-api.md) → B6-7) |
 | Projede doldurulan form / cevap | `Questionnaire` / `QuestionAnswer` |
 | Zorunlu / duruma bağlı soru | `QuestionRequirement` (`Required`, `Conditional`) |
 | Seçeneğin anlamı | `OptionMeaning` (`Complete`, `Partial`, `Open`, `Negative`, `NotApplicable`) |
