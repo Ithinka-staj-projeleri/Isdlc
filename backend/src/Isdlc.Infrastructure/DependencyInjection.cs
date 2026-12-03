@@ -3,6 +3,7 @@ using Isdlc.Application.Common.Interfaces;
 using Isdlc.Infrastructure.Agents;
 using Isdlc.Infrastructure.Identity;
 using Isdlc.Application.Identity;
+using Isdlc.Application.QuestionBank;
 using Isdlc.Infrastructure.Persistence;
 using Isdlc.Infrastructure.QuestionBank;
 using Isdlc.Infrastructure.Persistence.Interceptors;
@@ -46,6 +47,7 @@ public static class DependencyInjection
 
         services.AddScoped<DatabaseSeeder>();
         services.AddScoped<QuestionSetSeeder>();
+        services.AddScoped<IQuestionSetDefaults, QuestionSetDefaults>();
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddScoped<UserPasswordSeeder>();
         services.AddScoped<PlatformAdminSeeder>();

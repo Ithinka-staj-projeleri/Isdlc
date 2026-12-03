@@ -15,7 +15,7 @@ public class QuestionSetsController(IQuestionBankService questionBankService) : 
         return await questionBankService.ListSetsAsync(cancellationToken);
     }
 
-    /// <summary>?workType=new-software-project&amp;subcategory=External (work type may be left out).</summary>
+    /// <summary>?subcategory=External</summary>
     [HttpGet("{setCode}/questions")]
     [ProducesResponseType<IReadOnlyList<QuestionDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]

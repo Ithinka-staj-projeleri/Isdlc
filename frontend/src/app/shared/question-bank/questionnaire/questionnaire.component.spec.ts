@@ -10,7 +10,6 @@ function form(change: Partial<Questionnaire> = {}): Questionnaire {
   return {
     projectId: 7,
     set: { code: 'risk-analysis', name: 'Risk Analiz Formu', sourceDocument: 'ISDLC-Form-Analiz-014', version: '2.0', answerMode: 'SharedOptions' },
-    workType: 'new-software-project',
     subcategory: 'Internal',
     participants: null,
     assessedOn: null,

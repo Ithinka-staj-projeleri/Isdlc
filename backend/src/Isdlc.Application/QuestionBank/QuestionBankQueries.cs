@@ -27,7 +27,7 @@ internal static class QuestionBankQueries
     /// questionId narrows it to one question (empty list when that question is not listed).
     /// </summary>
     public static async Task<List<QuestionDto>> ListQuestionsAsync(
-        this IApplicationDbContext db, QuestionSetRef set, string workType, RequestSource subcategory,
+        this IApplicationDbContext db, QuestionSetRef set, RequestSource subcategory,
         CancellationToken cancellationToken, int? questionId = null)
     {
         var prefix = set.Dto.Code + "/";
@@ -42,7 +42,7 @@ internal static class QuestionBankQueries
         var query = db.Questions
             .AsNoTracking()
             .Where(q => q.QuestionSetId == set.Id)
-            .Where(QuestionnaireRules.ListedIn(workType, subcategory));
+            .Where(QuestionnaireRules.ListedIn(subcategory));
 
         if (questionId is { } id)
         {

@@ -25,8 +25,8 @@ public class QuestionnaireRulesTests
 
     // ---- Listing ----
 
-    private static Question Seeded(string workType = QuestionnaireRules.DefaultWorkType, RequestSource? subcategory = null, bool isActive = true) =>
-        new() { WorkType = workType, Subcategory = subcategory, IsActive = isActive };
+    private static Question Seeded(RequestSource? subcategory = null, bool isActive = true) =>
+        new() { Subcategory = subcategory, IsActive = isActive };
 
     [Theory]
     [InlineData(null, RequestSource.Internal, true)]                       // "TÜM ALT KATEGORİLER": every subcategory
@@ -35,24 +35,24 @@ public class QuestionnaireRulesTests
     [InlineData(RequestSource.Affiliated, RequestSource.Affiliated, true)]
     public void ListedIn_Subcategory_ListsOwnAndAllSubcategoryQuestions(RequestSource? questionSub, RequestSource formSub, bool listed)
     {
-        var rule = QuestionnaireRules.ListedIn(QuestionnaireRules.DefaultWorkType, formSub).Compile();
+        var rule = QuestionnaireRules.ListedIn(formSub).Compile();
 
         Assert.Equal(listed, rule(Seeded(subcategory: questionSub)));
     }
 
     [Fact]
-    public void ListedIn_InactiveOrOtherWorkTypeQuestion_IsNotListed()
+    public void ListedIn_InactiveQuestion_IsNotListed()
     {
-        var rule = QuestionnaireRules.ListedIn(QuestionnaireRules.DefaultWorkType, RequestSource.Internal).Compile();
+        var rule = QuestionnaireRules.ListedIn(RequestSource.Internal).Compile();
 
         Assert.False(rule(Seeded(isActive: false)));
-        Assert.False(rule(Seeded(workType: "add-on")));
     }
 
-    [Fact]
-    public void DefaultWorkType_IsTheOneTheSeedQuestionsHave() =>
-        // Every project's forms use it now that the flow is gone (Faz 8); B6 removes the work type.
-        Assert.Equal("new-software-project", QuestionnaireRules.DefaultWorkType);
+    [Theory]
+    [InlineData(ProjectKind.Request, true)]
+    [InlineData(ProjectKind.Improvement, false)] // Faz 8 · B6-6: a process improvement record has no forms
+    public void HasForms_OnlyRequests(ProjectKind kind, bool hasForms) =>
+        Assert.Equal(hasForms, QuestionnaireRules.HasForms(kind));
 
     // ---- Validation ----
 

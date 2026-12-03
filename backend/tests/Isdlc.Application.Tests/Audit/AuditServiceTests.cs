@@ -169,7 +169,6 @@ public class AuditServiceTests(DatabaseFixture database)
             {
                 ProjectId = projectId,
                 QuestionSetId = await db.QuestionSets.Where(s => s.Code == "level").Select(s => s.Id).SingleAsync(),
-                WorkType = "new-software-project",
                 Subcategory = RequestSource.Internal,
                 Participants = "Elif Yılmaz",
             });

@@ -60,7 +60,10 @@ public record QuestionSetFile(
 /// <summary>An option shared by every question of the set ("Yanıtlandı", "Risk Var").</summary>
 public record SharedOptionSeed(string Code, string Label, OptionMeaning Meaning, bool IsScored, bool RequiresNote);
 
-/// <summary>One question; Options only for sets whose questions have their own options (level).</summary>
+/// <summary>
+/// One question; Options only for sets whose questions have their own options (level). WorkType is only part of the
+/// permanent key: the work type itself is gone (Faz 8 · B6-6), the keys of seeded questions stay as they were.
+/// </summary>
 public record QuestionSeed(
     string WorkType,
     RequestSource? Subcategory,

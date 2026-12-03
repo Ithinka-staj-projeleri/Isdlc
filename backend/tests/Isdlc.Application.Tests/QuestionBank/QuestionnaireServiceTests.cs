@@ -95,7 +95,6 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
         var form = await GetAsync(projectId);
 
         Assert.Equal(RequestSource.Internal, form.Subcategory);
-        Assert.Equal(QuestionnaireRules.DefaultWorkType, form.WorkType);
         Assert.Equal(45, form.Questions.Count);
         Assert.All(form.Questions, item => Assert.Null(item.Answer));
         Assert.Equal(0, form.Summary.Answered);
@@ -103,13 +102,21 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     }
 
     [Fact]
-    public async Task Get_Request_ListsTheNewSoftwareProjectQuestions()
+    public async Task Get_AdditionalDevelopment_ListsTheQuestionsOfARequest()
     {
+        var parentId = await TestProjects.CreateAsync(database);
         var projectId = await TestProjects.CreateAsync(database);
+        await using (var scope = database.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+            var project = await db.Projects.SingleAsync(p => p.Id == projectId);
+            project.ParentProjectId = parentId;
+            project.RequestType = RequestType.AdditionalModule;
+            await db.SaveChangesAsync(default);
+        }
 
         var form = await GetAsync(projectId);
 
-        Assert.Equal(QuestionnaireRules.DefaultWorkType, form.WorkType);
         Assert.Equal(45, form.Summary.Listed);
     }
 
@@ -121,7 +128,6 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
 
         var form = await GetAsync(projectId);
 
-        Assert.Equal(QuestionnaireRules.ImprovementWorkType, form.WorkType);
         Assert.Empty(form.Questions);
         await Assert.ThrowsAsync<NotFoundException>(() =>
             AnswerAsync(projectId, riskQuestion.Id, new SaveAnswerDto { OptionId = riskQuestion.Options[0].Id }));

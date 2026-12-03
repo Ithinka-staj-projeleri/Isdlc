@@ -117,16 +117,8 @@ public class QuestionBankDtoValidationTests
     [Fact]
     public void QuestionFilter_NoSubcategory_HasTurkishMessage()
     {
-        var error = SingleErrorOn(new QuestionFilter { WorkType = "new-software-project" }, nameof(QuestionFilter.Subcategory));
+        var error = SingleErrorOn(new QuestionFilter(), nameof(QuestionFilter.Subcategory));
 
         Assert.Equal("Alt kategori seçilmelidir.", error.ErrorMessage);
-    }
-
-    [Fact]
-    public void QuestionFilter_WorkTypeOver50Characters_IsInvalid()
-    {
-        SingleErrorOn(
-            new QuestionFilter { Subcategory = RequestSource.Internal, WorkType = new string('a', 51) },
-            nameof(QuestionFilter.WorkType));
     }
 }

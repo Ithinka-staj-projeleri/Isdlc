@@ -178,7 +178,7 @@ public class DashboardService(
 
         var listed = await dbContext.Questions
             .Where(q => q.QuestionSetId == survey.Id)
-            .Where(QuestionnaireRules.ListedIn(QuestionnaireRules.DefaultWorkType, RequestSource.External))
+            .Where(QuestionnaireRules.ListedIn(RequestSource.External))
             .CountAsync(cancellationToken);
         var bands = ScoreBands.Parse(survey.Bands);
 

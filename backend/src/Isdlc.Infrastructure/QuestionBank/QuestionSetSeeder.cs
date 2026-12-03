@@ -118,7 +118,6 @@ public class QuestionSetSeeder(IsdlcDbContext db, ILogger<QuestionSetSeeder> log
     private static int SyncQuestion(Question question, QuestionSeed seed)
     {
         var changes = 0;
-        changes += Set(question.WorkType, seed.WorkType, v => question.WorkType = v);
         changes += Set(question.Subcategory, seed.Subcategory, v => question.Subcategory = v);
         changes += Set(question.No, seed.No, v => question.No = v);
         changes += Set(question.Order, seed.Order, v => question.Order = v);

@@ -1,4 +1,5 @@
 using Isdlc.Application.Common.Interfaces;
+using Isdlc.Application.QuestionBank;
 using Isdlc.Domain.Tenants;
 using Isdlc.Infrastructure.Persistence.Seeding;
 using Isdlc.Infrastructure.QuestionBank;
@@ -34,10 +35,39 @@ public static class DatabaseInitializer
             await SeedIthinkaAsync(services, isDevelopment);
         }
 
+        await AddMissingQuestionSetsAsync(services);
+
         // Last, with no company set: the Platform Administrator belongs to none (Faz 6 · T4).
         await using (var scope = services.CreateAsyncScope())
         {
             await scope.ServiceProvider.GetRequiredService<PlatformAdminSeeder>().SeedAsync(isDevelopment);
+        }
+    }
+
+    /// <summary>
+    /// Every other company has the five question set types (Faz 8 · B6-1): a company opened before B6 gets them empty, as a
+    /// new company does. Ithinka's come from its seed files above. A company that has them all is not written to.
+    /// </summary>
+    private static async Task AddMissingQuestionSetsAsync(IServiceProvider services)
+    {
+        List<int> tenantIds;
+        await using (var scope = services.CreateAsyncScope())
+        {
+            // Tenants has no query filter; nobody is signed in at startup.
+            tenantIds = await scope.ServiceProvider.GetRequiredService<IsdlcDbContext>().Tenants
+                .Where(t => t.Id != Tenant.IthinkaId)
+                .Select(t => t.Id)
+                .ToListAsync();
+        }
+
+        foreach (var tenantId in tenantIds)
+        {
+            await using var scope = services.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ITenantContext>().Use(tenantId);
+            if (await scope.ServiceProvider.GetRequiredService<IQuestionSetDefaults>().AddMissingAsync(default) > 0)
+            {
+                await scope.ServiceProvider.GetRequiredService<IsdlcDbContext>().SaveChangesAsync();
+            }
         }
     }
 

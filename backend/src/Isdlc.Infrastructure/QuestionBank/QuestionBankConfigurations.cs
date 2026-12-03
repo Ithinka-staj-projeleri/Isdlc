@@ -29,7 +29,6 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
     public void Configure(EntityTypeBuilder<Question> builder)
     {
         builder.Property(x => x.Key).HasMaxLength(150);
-        builder.Property(x => x.WorkType).HasMaxLength(50);
         builder.Property(x => x.Section).HasMaxLength(50);
         builder.Property(x => x.Group).HasMaxLength(200);
         builder.Property(x => x.Topic).HasMaxLength(200);
@@ -41,8 +40,8 @@ public class QuestionConfiguration : IEntityTypeConfiguration<Question>
 
         // Answers follow the key when the seed file changes, so it never repeats within a company.
         builder.HasIndex(x => new { x.TenantId, x.Key }).IsUnique();
-        // A form lists the questions of one set, work type and subcategory, in order.
-        builder.HasIndex(x => new { x.QuestionSetId, x.WorkType, x.Subcategory, x.Order });
+        // A form lists the questions of one set and subcategory, in order.
+        builder.HasIndex(x => new { x.QuestionSetId, x.Subcategory, x.Order });
 
         builder.HasOne(x => x.QuestionSet).WithMany(s => s.Questions).HasForeignKey(x => x.QuestionSetId);
     }
@@ -66,7 +65,6 @@ public class QuestionnaireConfiguration : IEntityTypeConfiguration<Questionnaire
 {
     public void Configure(EntityTypeBuilder<Questionnaire> builder)
     {
-        builder.Property(x => x.WorkType).HasMaxLength(50);
         builder.Property(x => x.Participants).HasMaxLength(1000);
         builder.Property(x => x.Method).HasMaxLength(200);
 

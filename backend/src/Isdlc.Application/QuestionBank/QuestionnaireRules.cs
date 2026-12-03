@@ -13,20 +13,14 @@ namespace Isdlc.Application.QuestionBank;
 public static class QuestionnaireRules
 {
     /// <summary>
-    /// The only work type the forms have questions for (Question.WorkType). Every project's forms use it now that the
-    /// flow is gone (Faz 8); B6 removes the work type and chooses questions by the request source only.
+    /// Forms are listed only on requests (and their additional developments); a process improvement record's forms are
+    /// empty and take no answers (Faz 8 · B6-6, in place of the work type).
     /// </summary>
-    public const string DefaultWorkType = "new-software-project";
+    public static bool HasForms(ProjectKind kind) => kind == ProjectKind.Request;
 
-    /// <summary>The work type of process improvement proposals: no form has questions for it, so their forms are empty.</summary>
-    public const string ImprovementWorkType = "process-improvement";
-
-    /// <summary>The work type whose questions a project's forms list: by the record's kind (Faz 8, in place of its flow).</summary>
-    public static string WorkTypeFor(ProjectKind kind) => kind == ProjectKind.Improvement ? ImprovementWorkType : DefaultWorkType;
-
-    /// <summary>Active questions of the work type, for the subcategory or for every subcategory (null).</summary>
-    public static Expression<Func<Question, bool>> ListedIn(string workType, RequestSource subcategory) =>
-        q => q.IsActive && q.WorkType == workType && (q.Subcategory == null || q.Subcategory == subcategory);
+    /// <summary>Active questions for the subcategory or for every subcategory (null).</summary>
+    public static Expression<Func<Question, bool>> ListedIn(RequestSource subcategory) =>
+        q => q.IsActive && (q.Subcategory == null || q.Subcategory == subcategory);
 
     /// <summary>A question without a requirement (level, internal approval) has to be answered like a required one.</summary>
     public static bool MustBeAnswered(QuestionDto question) => question.Requirement != QuestionRequirement.Conditional;
