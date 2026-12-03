@@ -3,10 +3,11 @@
     <h2>Merhaba{{ firstName() ? ', ' + firstName() : '' }}</h2>
   </div>
   <div class="scope" role="group" aria-label="Kapsam">
-    <button type="button" [class.on]="scope() === 'All'" [attr.aria-pressed]="scope() === 'All'" (click)="setScope('All')">
+    <button type="button" title="Şirketteki bütün talep ve projeler" [class.on]="scope() === 'All'" [attr.aria-pressed]="scope() === 'All'" (click)="setScope('All')">
       Tüm projeler
     </button>
-    <button type="button" [class.on]="scope() === 'Mine'" [attr.aria-pressed]="scope() === 'Mine'" (click)="setScope('Mine')">
+    <button type="button" title="Analist ya da proje yöneticisi olduğunuz, görev ya da açık konu atandığınız projeler"
+      [class.on]="scope() === 'Mine'" [attr.aria-pressed]="scope() === 'Mine'" (click)="setScope('Mine')">
       Benim projelerim
     </button>
   </div>
