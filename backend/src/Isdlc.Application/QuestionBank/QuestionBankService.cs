@@ -17,9 +17,8 @@ public class QuestionBankService(IApplicationDbContext dbContext) : IQuestionBan
         string setCode, QuestionFilter filter, CancellationToken cancellationToken)
     {
         var set = await dbContext.GetSetAsync(setCode, cancellationToken);
-        var workType = string.IsNullOrWhiteSpace(filter.WorkType) ? QuestionnaireRules.DefaultWorkType : filter.WorkType;
 
         // Subcategory is [Required]; the API answers 400 before this runs.
-        return await dbContext.ListQuestionsAsync(set, workType, filter.Subcategory!.Value, cancellationToken);
+        return await dbContext.ListQuestionsAsync(set, filter.Subcategory!.Value, cancellationToken);
     }
 }

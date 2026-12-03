@@ -35,13 +35,11 @@ Dört formun "Sorular" ve "Parametreler" sayfaları incelendi (`Arşiv` klasör�
 | Soruya eşlik eden metin | Beklenen bilgi / çıktı, kaynak | Kaynak | Olası risk tanımı, öngörülen aksiyon, kaynak | Kaynak |
 | Cevapta tutulan | Yanıt metni, açık konu / eksik bilgi, durum | Seçilen seçenek | Değerlendirme, risk nedeni, olasılık (1–3), şiddet (1–3) | Durum, açıklama |
 
-Ortak iskelet: **soru seti → (iş tipi, alt kategori) → bölüm → grup → soru → seçenek**; cevap ise **proje → doldurulan form → soru başına cevap.**
+Ortak iskelet: **soru seti → alt kategori → bölüm → grup → soru → seçenek**; cevap ise **proje → doldurulan form → soru başına cevap.**
 
-- **İş tipi:** formlarda şimdilik yalnızca *Yeni Yazılım Projesi* var. Kodda akışın anahtarıyla (`ProcessFlow.Code`) aynı tutulur:
-  `new-software-project` (akışlar Faz 8 · B8'de kaldırıldı). Ek geliştirme akışının anahtarı `add-on`'dur ama formlarda ona ait soru yok
-  (karar 4). Yeni bir iş tipi yeni soru satırı demektir, kod değişmez. Form oluşurken iş tipi projenin akışından alınır
-  (`QuestionnaireRules.WorkTypeFor`); `add-on` projeleri kendi soruları gelene kadar `new-software-project` sorularını listeler.
-  Formu olmayan akışlarda (süreç iyileştirme, kaynak planlama, faturalama) liste boş döner ve cevap kaydedilemez (404).
+- **İş tipi (Faz 8 · B6-6 ile kalktı):** sorular eskiden akışa göre (`new-software-project`) seçiliyordu; bütün sorular o tipteydi.
+  Artık formlar yalnızca **talep projelerinde** (ek geliştirmeler dahil) listelenir (`QuestionnaireRules.HasForms`); süreç
+  iyileştirme kaydında liste boş döner ve cevap kaydedilemez (404).
 - **Alt kategori:** projenin talep kaynağıdır (`RequestSource`: `Internal` kurum içi, `External` dış / müşteri, `Affiliated` ilişkili şirket;
   `Affiliated` D1 ile eklenir). Formlardaki "TÜM ALT KATEGORİLER" satırları `null` alt kategoriyle tutulur ve her alt kategoride listelenir.
 
@@ -87,7 +85,7 @@ Seviye setinde seçenekler soruya özgüdür ve anlamı yoktur, yalnızca puanı
 | İstek | Açıklama | Başarılı cevap |
 | --- | --- | --- |
 | `GET /question-sets` | Soru setleri (kod, ad, kaynak doküman, sürüm, cevap biçimi) | `200` `QuestionSetDto[]` |
-| `GET /question-sets/{setCode}/questions?workType=&subcategory=` | Bir iş tipi ve alt kategorinin soruları, sırasıyla ve seçenekleriyle (form doldurulmadan önce görmek için) | `200` `QuestionDto[]` |
+| `GET /question-sets/{setCode}/questions?subcategory=` | Bir alt kategorinin soruları, sırasıyla ve seçenekleriyle (form doldurulmadan önce görmek için) | `200` `QuestionDto[]` |
 | `GET /projects/{projectId}/questionnaires/{setCode}` | Projedeki form: başlık bilgileri, sorular, cevaplar ve özet. Hiç cevap yoksa boş cevaplarla döner | `200` `QuestionnaireDto` |
 | `PUT /projects/{projectId}/questionnaires/{setCode}` | Başlık bilgilerini kaydet (alt kategori, katılanlar, tarih, onaylayan) | `200` `QuestionnaireDto` |
 | `PUT /projects/{projectId}/questionnaires/{setCode}/answers/{questionId}` | Bir sorunun cevabını kaydet ya da boşalt | `200` `QuestionnaireDto` |
@@ -123,7 +121,6 @@ Cevap kaydedince bütün form döner, çünkü özet (sayılar, sonuç) her ceva
 {
   "projectId": 3,
   "set": { /* QuestionSetDto */ },
-  "workType": "new-software-project",
   "subcategory": "External",
   "participants": "Elif Yılmaz, Müşteri BT",
   "assessedOn": "2026-11-11",
@@ -302,7 +299,7 @@ alanı çıkar. Not ve yanıt alan terk edilince kaydedilir. Onaylayan seçimi (
 
 ## Faz 8 · B6: Soru seti düzenleme
 
-Durum: **taslak, ekip onayı bekliyor** (3 Aralık 2026). Sorumlu: Baran. Plan: [phase-8-plan.md](phase-8-plan.md) → karar 24, B6.
+Durum: **onaylandı** (#219); adım 2 (`WorkType`'ın kalkması, beş boş set) bu PR. Sorumlu: Baran. Plan: [phase-8-plan.md](phase-8-plan.md) → karar 24, B6.
 Çapraz testler: Erva.
 
 Faz 8 ile yeni şirkete şablon kopyalanmıyor (karar 15). Soru setleri de bu yüzden boş geliyor; soruları şirket yöneticisi
@@ -322,7 +319,10 @@ yalnızca seed'den yüklenmez, **şirket yöneticisi de düzenler**. Ithinka'nı
 - Set türleri **eklenmez ve silinmez**: ekranlar (Seviye & Uygunluk, Talep Analizi, Riskler, Gereksinimler) bu kodlara bakar.
 - **Yeni şirket açılınca** beş set soru olmadan oluşturulur: ad, cevap biçimi, ortak seçenekler (anlamları ve bugünkü etiketleriyle)
   ve eşikler (bugünkü aralıklarla). Soru yoktur; formlar boş listeyle açılır. `TenantService.CreateAsync` aynı transaction'da yapar.
-- **Bugün setleri olmayan şirketler** (B8'den sonra açılanlar) için migration eksik setleri aynı biçimde oluşturur.
+- **Bugün setleri olmayan şirketler** (B8'den sonra açılanlar) eksik setleri uygulama açılırken aynı biçimde alır
+  (`DatabaseInitializer`, Ithinka dışındaki her şirket; setleri tam olan şirkete yazılmaz). Setleri oluşturan tek yer
+  `IQuestionSetDefaults` (`QuestionSetDefaults`): seed dosyalarından adı, cevap biçimini, ortak seçenekleri ve eşikleri alır, soruları
+  almaz. Bu kopyaların `TemplateCode`'u boştur; şablon eşitlemesi onlara dokunmaz.
 - Ortak seçeneklerin ve eşik sonuçlarının **anlamı sabittir**, çünkü özetler ve sonuçlar (`QuestionnaireRules`, `LevelRules`,
   `CustomerFitRules`, risk özeti) anlama bakar. Yönetici yalnızca etiketleri ve aralıkları değiştirir (B6-3, B6-4).
 
@@ -367,7 +367,7 @@ Bir set ekrandan düzenlenince `IsCustomized = true` olur ve uygulama açılırk
 ### B6-6. İş tipi (`WorkType`) kalkar
 
 - `Question.WorkType` ve `Questionnaire.WorkType` kolonları ile `?workType=` sorgusu ve `QuestionnaireDto.workType` alanı kalkar
-  (migration). Sorular yalnızca alt kategoriye göre listelenir. Seed dosyasındaki `workType` alanı yok sayılır; kalıcı anahtarlar
+  (migration `RemoveQuestionWorkType`). Sorular yalnızca alt kategoriye göre listelenir. Seed dosyasındaki `workType` alanı yok sayılır; kalıcı anahtarlar
   değişmez.
 - **Davranış aynı kalır:** bugün süreç iyileştirme kayıtları (`ProjectKind.Improvement`) `process-improvement` iş tipine düşüyor ve
   o tipte soru olmadığı için formları boş. Bundan sonra kural açıktır: **formlar yalnızca talep projelerinde** listelenir

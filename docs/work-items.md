@@ -476,7 +476,7 @@ bölümleri (4, 5, 7) kaldırılır ya da "kaldırıldı (Faz 8)" notu alır (B1
 Bu PR (B1) modül tablosuna `WorkItems`'ı ve alan sözlüğüne yeni kavramları ekler. Geri kalanları her iş kendi PR'ında taşır:
 - **B2:** Bölüm 9'a `TestProjects.CreateAsync(database)` ve `TestWorkItems`.
 - **B3:** Bölüm 8'e dosya depolama (`IFileStorage`, `Storage:RootPath`, dosyanın yalnızca API'den indirilmesi).
-- **B6:** Bölüm 6'daki iş tipi (`WorkType`) satırı kalkar.
+- **B6 (yapıldı):** Bölüm 6'daki iş tipi (`WorkType`) satırı kalktı.
 - **B8 (yapıldı):** Bölüm 1'deki proje tanımı ("ISDLC sürecini yöneten…") ve Bölüm 3'teki `Process`, `Documents` satırları; Bölüm 6'da
   akış, adım, adım kaydı, ön koşul, atlama kuralı, doküman ve `ProcessFlow` satırları kalkar, `ProjectStatus` yeni durumlarla
   yazılır; Bölüm 8'de Seed (şirkete akış kopyalanmaz) ve "yalnızca aktif projede" kuralı (3.5); Bölüm 9'da adım isteyen

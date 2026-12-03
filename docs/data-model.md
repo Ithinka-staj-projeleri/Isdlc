@@ -433,14 +433,14 @@ QuestionAnswer * ──── 0..1 QuestionOption
 | Entity | Alanlar |
 | --- | --- |
 | `QuestionSet` | `Id`, `Code` (`level`, `request-analysis`, `risk-analysis`, `internal-approval`, `customer-fit`; benzersiz), `Name`, `SourceDocument`, `Version`, `AnswerMode` (`SharedOptions` / `QuestionOptions`), `Bands` (formlara özgü eşikler, JSON) |
-| `Question` | `Id`, `QuestionSetId`, `Key` (kalıcı anahtar, benzersiz), `WorkType` (akış anahtarı), `Subcategory` (`RequestSource?`; boş = bütün alt kategoriler), `No`, `Order`, `Section?`, `Group?`, `Topic?`, `Text` (2000), `Requirement` (`QuestionRequirement?`), `ExpectedInfo?`, `RiskDescription?`, `SuggestedAction?`, `Reference?` (1000), `IsActive` |
+| `Question` | `Id`, `QuestionSetId`, `Key` (kalıcı anahtar, benzersiz), `Subcategory` (`RequestSource?`; boş = bütün alt kategoriler), `No`, `Order`, `Section?`, `Group?`, `Topic?`, `Text` (2000), `Requirement` (`QuestionRequirement?`), `ExpectedInfo?`, `RiskDescription?`, `SuggestedAction?`, `Reference?` (1000), `IsActive` |
 | `QuestionOption` | `Id`, `QuestionSetId`, `QuestionId?` (doluysa soruya özgü), `Key` (kalıcı anahtar, benzersiz: ortak seçenekte `{set}/{kod}`, soruya özgüde `{soru anahtarı}/{sıra}`), `Label` (500), `Points?`, `Meaning?` (`OptionMeaning`), `IsScored`, `RequiresNote` (form açıklama bekliyor), `Order` |
 
 **İşlem verisi** (`AuditableEntity`, `IAudited`, `IProjectRecord`):
 
 | Entity | Alanlar |
 | --- | --- |
-| `Questionnaire` | `Id`, `ProjectId`, `QuestionSetId` (`(ProjectId, QuestionSetId)` benzersiz), `WorkType`, `Subcategory` (`RequestSource`), `Participants?` (1000), `AssessedOn?` (DateOnly), `Method?` (200; talep analizinde görüşme yöntemi, E3), `ApprovedById?` (FK → User), `ApprovedOn?` |
+| `Questionnaire` | `Id`, `ProjectId`, `QuestionSetId` (`(ProjectId, QuestionSetId)` benzersiz), `Subcategory` (`RequestSource`), `Participants?` (1000), `AssessedOn?` (DateOnly), `Method?` (200; talep analizinde görüşme yöntemi, E3), `ApprovedById?` (FK → User), `ApprovedOn?` |
 | `QuestionAnswer` | `Id`, `QuestionnaireId`, `ProjectId` (denetim kaydı için formunkinin aynısı), `QuestionId` (`(QuestionnaireId, QuestionId)` benzersiz), `OptionId?`, `Text?` (4000), `Note?` (2000), `Probability?` (1–3), `Severity?` (1–3) |
 
 - Formun sonucu (seviye, uygunluk oranı, risk derecesi) ve özet **saklanmaz**, cevaplardan hesaplanır.

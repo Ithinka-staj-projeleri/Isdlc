@@ -42,11 +42,11 @@ public class QuestionnaireCrossTests(DatabaseFixture database)
         return await action(service);
     }
 
-    private async Task<IReadOnlyList<QuestionDto>> ListAsync(string set, RequestSource subcategory, string? workType = null)
+    private async Task<IReadOnlyList<QuestionDto>> ListAsync(string set, RequestSource subcategory)
     {
         await using var scope = database.CreateScope();
         var service = new QuestionBankService(scope.ServiceProvider.GetRequiredService<IApplicationDbContext>());
-        return await service.ListQuestionsAsync(set, new QuestionFilter { Subcategory = subcategory, WorkType = workType }, default);
+        return await service.ListQuestionsAsync(set, new QuestionFilter { Subcategory = subcategory }, default);
     }
 
     private Task<QuestionnaireDto> GetAsync(int projectId, string set) =>
@@ -137,16 +137,6 @@ public class QuestionnaireCrossTests(DatabaseFixture database)
 
         Assert.All(questions.SelectMany(q => q.Options), o => Assert.Null(o.Meaning));
         Assert.Equal(questions.Count * 5, questions.SelectMany(q => q.Options).Select(o => o.Id).Distinct().Count());
-    }
-
-    [Fact]
-    public async Task ListQuestions_NoWorkType_IsTheNewSoftwareProject_AnotherFlowHasNoQuestionsYet()
-    {
-        var byDefault = await ListAsync(Risk, RequestSource.Internal);
-        var named = await ListAsync(Risk, RequestSource.Internal, QuestionnaireRules.DefaultWorkType);
-
-        Assert.Equal(named.Select(q => q.Id), byDefault.Select(q => q.Id));
-        Assert.Empty(await ListAsync(Risk, RequestSource.Internal, "add-on")); // decision 4: no add-on questions in the forms
     }
 
     // ---- Reading a project's form ----

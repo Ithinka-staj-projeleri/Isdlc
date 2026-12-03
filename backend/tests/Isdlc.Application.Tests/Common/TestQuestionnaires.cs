@@ -28,7 +28,7 @@ public static class TestQuestionnaires
         var questions = await db.Questions
             .Include(q => q.Options)
             .Where(q => q.QuestionSetId == set.Id)
-            .Where(QuestionnaireRules.ListedIn(QuestionnaireRules.DefaultWorkType, subcategory))
+            .Where(QuestionnaireRules.ListedIn(subcategory))
             .Where(q => section == null || q.Section == section)
             .OrderBy(q => q.Order)
             .ToListAsync();
@@ -38,8 +38,7 @@ public static class TestQuestionnaires
         {
             form = new Questionnaire
             {
-                ProjectId = projectId, QuestionSetId = set.Id,
-                WorkType = QuestionnaireRules.DefaultWorkType, Subcategory = subcategory,
+                ProjectId = projectId, QuestionSetId = set.Id, Subcategory = subcategory,
             };
             db.Questionnaires.Add(form);
         }

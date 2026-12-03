@@ -22,15 +22,16 @@ public class QuestionnaireService(IApplicationDbContext dbContext, ICurrentUserS
             .Where(x => x.ProjectId == projectId && x.QuestionSetId == set.Id)
             .Select(x => new
             {
-                x.Id, x.WorkType, x.Subcategory, x.Participants, x.AssessedOn, x.Method, x.ApprovedOn,
+                x.Id, x.Subcategory, x.Participants, x.AssessedOn, x.Method, x.ApprovedOn,
                 ApprovedBy = x.ApprovedBy == null ? null : new UserSummaryDto(x.ApprovedBy.Id, x.ApprovedBy.FullName),
             })
             .SingleOrDefaultAsync(cancellationToken);
 
-        // Before the first save the form follows the project: its flow is the work type, its request source the subcategory.
-        var workType = form?.WorkType ?? project.WorkType;
+        // Before the first save the form follows the project: its request source is the subcategory.
         var subcategory = form?.Subcategory ?? project.Source;
-        var questions = await dbContext.ListQuestionsAsync(set, workType, subcategory, cancellationToken);
+        var questions = project.HasForms
+            ? await dbContext.ListQuestionsAsync(set, subcategory, cancellationToken)
+            : [];
 
         var answers = form is null
             ? []
@@ -58,7 +59,6 @@ public class QuestionnaireService(IApplicationDbContext dbContext, ICurrentUserS
         return new QuestionnaireDto(
             projectId,
             set.Dto,
-            workType,
             subcategory,
             form?.Participants,
             form?.AssessedOn,
@@ -101,9 +101,13 @@ public class QuestionnaireService(IApplicationDbContext dbContext, ICurrentUserS
         RequireSignedIn();
         await dbContext.GetWritableProjectAsync(projectId, cancellationToken);
         var set = await dbContext.GetSetAsync(setCode, cancellationToken);
+        var project = await GetProjectAsync(projectId, cancellationToken);
         var form = await LoadOrAddAsync(projectId, set, cancellationToken);
 
-        var question = (await dbContext.ListQuestionsAsync(set, form.WorkType, form.Subcategory, cancellationToken, questionId))
+        // A process improvement record lists no questions, so none of them is on its form.
+        var question = (project.HasForms
+                ? await dbContext.ListQuestionsAsync(set, form.Subcategory, cancellationToken, questionId)
+                : [])
             .SingleOrDefault()
             ?? throw new NotFoundException("Soru bu formda yer almıyor.");
 
@@ -177,13 +181,13 @@ public class QuestionnaireService(IApplicationDbContext dbContext, ICurrentUserS
             ?? throw new NotFoundException("Proje bulunamadı.");
 
         return new ProjectForForm(
-            QuestionnaireRules.WorkTypeFor(project.Kind), project.Source, project.Level, project.ResearchDays);
+            QuestionnaireRules.HasForms(project.Kind), project.Source, project.Level, project.ResearchDays);
     }
 
-    /// <summary>The work type and request source of the project's forms, and the level applied to it.</summary>
-    private sealed record ProjectForForm(string WorkType, RequestSource Source, int? Level, int? ResearchDays);
+    /// <summary>Whether the project lists forms, the request source of its forms, and the level applied to it.</summary>
+    private sealed record ProjectForForm(bool HasForms, RequestSource Source, int? Level, int? ResearchDays);
 
-    /// <summary>The project's form for the set; a new one (not yet added) taking the project's flow and request source.</summary>
+    /// <summary>The project's form for the set; a new one (not yet added) taking the project's request source.</summary>
     private async Task<Questionnaire> LoadOrAddAsync(int projectId, QuestionSetRef set, CancellationToken cancellationToken)
     {
         var form = await dbContext.Questionnaires
@@ -196,7 +200,6 @@ public class QuestionnaireService(IApplicationDbContext dbContext, ICurrentUserS
             {
                 ProjectId = projectId,
                 QuestionSetId = set.Id,
-                WorkType = project.WorkType,
                 Subcategory = project.Source,
             };
             dbContext.Questionnaires.Add(form);

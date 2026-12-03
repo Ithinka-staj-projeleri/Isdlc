@@ -3,6 +3,7 @@ using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Common.Models;
 using Isdlc.Application.Identity;
 using Isdlc.Application.Identity.Dtos;
+using Isdlc.Application.QuestionBank;
 using Isdlc.Application.Tenants.Dtos;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.Tenants;
@@ -15,6 +16,7 @@ public class TenantService(
     ICurrentUserService currentUser,
     ITenantContext tenantContext,
     IPasswordHasher passwordHasher,
+    IQuestionSetDefaults questionSetDefaults,
     TimeProvider timeProvider) : ITenantService
 {
     public async Task<PagedResult<TenantDto>> ListAsync(PageRequest pageRequest, CancellationToken cancellationToken)
@@ -62,14 +64,14 @@ public class TenantService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var tenant = new Tenant { Code = code, Name = request.Name.Trim(), IsActive = true, CreatedAt = now };
 
-        // The company and its first administrator are saved together or not at all. Nothing else is copied: a new
-        // company starts empty and sets up its own work (Faz 8, karar 15).
+        // The company, its first administrator and its five empty question sets are saved together or not at all. Nothing
+        // else is copied: a new company starts empty and sets up its own work and questions (Faz 8, karar 15; B6-1).
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync(cancellationToken);
 
         // Opening a company is the one place a service works as another company (docs/multi-tenancy.md → Seed ve şablon):
-        // the administrator is written to the new company, then the request goes back to its own.
+        // the administrator and the sets are written to the new company, then the request goes back to its own.
         var previous = tenantContext.TenantId;
         tenantContext.Use(tenant.Id);
         try
@@ -83,6 +85,7 @@ public class TenantService(
                 PasswordHash = passwordHasher.Hash(admin.TemporaryPassword),
                 CreatedAt = now,
             });
+            await questionSetDefaults.AddMissingAsync(cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

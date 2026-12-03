@@ -20,9 +20,6 @@ public class Questionnaire : AuditableEntity, IAudited, IProjectRecord, ITenantO
     public int QuestionSetId { get; set; }
     public QuestionSet QuestionSet { get; set; } = null!;
 
-    /// <summary>The flow whose questions are listed (ProcessFlow.Code).</summary>
-    public string WorkType { get; set; } = string.Empty;
-
     /// <summary>Taken from the project's request source when the form is created; changing it changes the list.</summary>
     public RequestSource Subcategory { get; set; }
 

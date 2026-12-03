@@ -918,17 +918,12 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<string>("WorkType")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "Key")
                         .IsUnique();
 
-                    b.HasIndex("QuestionSetId", "WorkType", "Subcategory", "Order");
+                    b.HasIndex("QuestionSetId", "Subcategory", "Order");
 
                     b.ToTable("Questions");
                 });
@@ -1167,11 +1162,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("UpdatedById")
                         .HasColumnType("int");
-
-                    b.Property<string>("WorkType")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
 
                     b.HasKey("Id");
 

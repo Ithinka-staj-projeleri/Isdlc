@@ -33,13 +33,9 @@ public record QuestionDto(
     string? Reference,
     IReadOnlyList<QuestionOptionDto> Options);
 
-/// <summary>?workType=new-software-project&amp;subcategory=External</summary>
+/// <summary>?subcategory=External</summary>
 public record QuestionFilter
 {
-    /// <summary>The flow's key; the only one the forms have so far when left empty.</summary>
-    [MaxLength(50)]
-    public string? WorkType { get; init; }
-
     [Required(ErrorMessage = "Alt kategori seçilmelidir.")]
     public RequestSource? Subcategory { get; init; }
 }
@@ -71,7 +67,6 @@ public record QuestionnaireSummaryDto(
 public record QuestionnaireDto(
     int ProjectId,
     QuestionSetDto Set,
-    string WorkType,
     RequestSource Subcategory,
     string? Participants,
     DateOnly? AssessedOn,

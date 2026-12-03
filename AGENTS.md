@@ -201,7 +201,8 @@ Aynı kavram için herkesin aynı ismi kullanması amacıyla:
 | Bildirim | `Notification` (alıcı başına bir satır; `ReadAt` okunma zamanı). Modüller yalnızca `INotificationService` ile gönderir |
 | Denetim kaydı | `AuditLog` |
 | Soru bankası: soru seti / soru / seçenek | `QuestionSet` (`level`, `request-analysis`, `risk-analysis`, `internal-approval`) / `Question` / `QuestionOption` |
-| İş tipi / alt kategori (soru listesi seçimi) | `WorkType` (projenin türünden: `new-software-project`, `process-improvement`; `QuestionnaireRules.WorkTypeFor`) / `Subcategory` (= `RequestSource`) |
+| Formu olan proje / alt kategori (soru listesi seçimi) | Yalnızca talep projeleri (`QuestionnaireRules.HasForms`; Faz 8 · B6-6'da iş tipi `WorkType` kalktı) / `Subcategory` (= `RequestSource`) |
+| Şirketin beş soru seti (soru olmadan, ortak seçenek ve eşiklerle) | `IQuestionSetDefaults` (yeni şirkette ve açılışta eksik olana; bkz. [docs/question-bank-api.md](docs/question-bank-api.md) → B6-1) |
 | Projede doldurulan form / cevap | `Questionnaire` / `QuestionAnswer` |
 | Zorunlu / duruma bağlı soru | `QuestionRequirement` (`Required`, `Conditional`) |
 | Seçeneğin anlamı | `OptionMeaning` (`Complete`, `Partial`, `Open`, `Negative`, `NotApplicable`) |

@@ -57,12 +57,13 @@ public class DatabaseFixture : IAsyncLifetime
         await _services.InitializeDatabaseAsync(isDevelopment: true);
 
         // The other companies exist before the second startup: the startup seeds only Ithinka (Faz 8: a new company
-        // starts empty) and a second start writes nothing new for Ithinka.
+        // starts empty), gives the others the five empty question sets they lack (B6-1) and writes nothing new for
+        // Ithinka. Deneme's test copy of the seed sets is written first, so the startup finds its sets complete.
         DenemeId = await AddTenantAsync(TestTenants.DenemeCode, TestTenants.DenemeName, isActive: true);
         InactiveTenantId = await AddTenantAsync("pasif-sirket", "Pasif Şirket", isActive: false);
+        await AddDenemeQuestionSetsAsync();
         await _services.InitializeDatabaseAsync(isDevelopment: true);
         await AddDenemeUsersAsync();
-        await AddDenemeQuestionSetsAsync();
 
         // Same default as before: scope-resolved services run as the first Business Analyst.
         await using var scope = _services.CreateAsyncScope();

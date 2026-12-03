@@ -18,7 +18,7 @@ public class QuestionSetFileTests
 
     /// <summary>The questions a form lists for one subcategory: its own plus the ones for every subcategory.</summary>
     private static int ListedFor(QuestionSetFile file, RequestSource subcategory) =>
-        file.Questions.Count(q => q.WorkType == NewProject && (q.Subcategory is null || q.Subcategory == subcategory));
+        file.Questions.Count(q => (q.Subcategory is null || q.Subcategory == subcategory));
 
     // ---- The real files ----
 

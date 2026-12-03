@@ -210,7 +210,7 @@ Dalga 7       B10 çapraz testler · B11 belgeler ve demo
 | --- | --- |
 | B8 çok büyür ve testler uzun süre kırmızı kalır | Önce `TestProjects`'e adımsız bir yol açılır ve testler ona taşınır (B2'de); B8 yalnızca eski yolu siler. Akışı test eden dosyalar (`Process/`) silinir |
 | Faz 7'deki emeğin çoğu kalkar (A2, A4, A5, A7, A8) | Bilinçli bir karar. Kalanlar: özel alanlar (A6), yapay zekâ modeli ve kullanımı (A9), yetki altyapısı (A2'nin yükleme ve mesaj yapısı) |
-| Soru setleri akış koduna bağlı (`WorkType`) | Bugün bütün sorular tek iş tipinde (`new-software-project`), yani iş tipi seçimi hiçbir şeyi değiştirmiyor. B6'da `WorkType` kalkar, sorular yalnızca talep kaynağına (`Subcategory`) göre seçilir; davranış aynı kalır |
+| Soru setleri akış koduna bağlı (`WorkType`) | Bugün bütün sorular tek iş tipinde (`new-software-project`), yani iş tipi seçimi hiçbir şeyi değiştirmiyor. B6'da `WorkType` kalktı (`RemoveQuestionWorkType`), sorular yalnızca talep kaynağına (`Subcategory`) göre seçilir; formlar yalnızca talep projelerinde; davranış aynı kaldı |
 | Diske yazılan dosyalar yedeklenmez ve sunucu değişince kaybolur | Lokal deneme için kabul. Üretimden önce Blob'a geçiş ayrı iş; `IFileStorage` arayüzü bunun için |
 | Dosya yolu üzerinden başka şirketin dosyasına erişim | Dosya adı kullanıcıdan alınmaz (GUID); indirme kaydı global filtreden geçerek okur; ayrım testi yazılır (B10) |
 | Demo senaryosu ve README bugünkü akışı anlatıyor | B11'de baştan yazılır |

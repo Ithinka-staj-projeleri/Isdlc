@@ -17,12 +17,10 @@ public class Question : ITenantOwned
     public QuestionSet QuestionSet { get; set; } = null!;
 
     /// <summary>
-    /// Permanent key that answers follow when the seed file changes: "{set}/{workType}/{subcategory or all}/{no:000}".
+    /// Permanent key that answers follow when the seed file changes: "{set}/{workType}/{subcategory or all}/{no:000}" from a
+    /// seed file (the work type itself is gone, Faz 8 · B6-6; the keys stay), "{set}/custom/{no:000}" when added on screen.
     /// </summary>
     public string Key { get; set; } = string.Empty;
-
-    /// <summary>The flow the question belongs to (ProcessFlow.Code): "new-software-project".</summary>
-    public string WorkType { get; set; } = string.Empty;
 
     /// <summary>The request source it is asked for; null = every subcategory ("TÜM ALT KATEGORİLER").</summary>
     public RequestSource? Subcategory { get; set; }

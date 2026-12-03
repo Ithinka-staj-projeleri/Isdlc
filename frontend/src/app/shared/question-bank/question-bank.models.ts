@@ -77,7 +77,6 @@ export interface QuestionnaireSummary {
 export interface Questionnaire {
   projectId: number;
   set: QuestionSet;
-  workType: string;
   subcategory: Subcategory;
   participants: string | null;
   /** yyyy-MM-dd */
