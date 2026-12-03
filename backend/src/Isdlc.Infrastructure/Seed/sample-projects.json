@@ -1,4 +1,26 @@
 {
+  "labels": [
+    {
+      "name": "Analiz",
+      "color": "#2F63A8"
+    },
+    {
+      "name": "Tasarım",
+      "color": "#7C3AED"
+    },
+    {
+      "name": "Geliştirme",
+      "color": "#0F7C74"
+    },
+    {
+      "name": "Test",
+      "color": "#D97706"
+    },
+    {
+      "name": "Müşteri",
+      "color": "#DB2777"
+    }
+  ],
   "projects": [
     {
       "code": "14",
@@ -19,7 +41,264 @@
       "priority": "High",
       "status": "Active",
       "requestDate": "2026-09-01",
-      "dueDate": "2027-02-07"
+      "dueDate": "2027-02-07",
+      "milestones": [
+        {
+          "key": "m1",
+          "name": "Analiz",
+          "targetDate": "2026-09-30"
+        },
+        {
+          "key": "m2",
+          "name": "Tasarım",
+          "targetDate": "2026-10-31"
+        },
+        {
+          "key": "m3",
+          "name": "Geliştirme",
+          "targetDate": "2026-12-31"
+        },
+        {
+          "key": "m4",
+          "name": "Test ve Kabul",
+          "targetDate": "2027-01-31"
+        },
+        {
+          "key": "m5",
+          "name": "Canlıya Geçiş",
+          "targetDate": "2027-02-07"
+        }
+      ],
+      "workItems": [
+        {
+          "key": "w1",
+          "milestoneKey": "m1",
+          "title": "Talep görüşmesi yapılır",
+          "status": "Done",
+          "labels": [
+            "Analiz",
+            "Müşteri"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w2",
+          "milestoneKey": "m1",
+          "title": "Saha süreçleri yerinde incelenir",
+          "status": "Done",
+          "labels": [
+            "Analiz"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w3",
+          "milestoneKey": "m1",
+          "title": "Kapsam dokümanı hazırlanır",
+          "status": "Done",
+          "priority": "High",
+          "requiresApproval": true,
+          "description": "İş emri, servis formu, fotoğraf ve ERP senkronizasyonu kapsama alınır.",
+          "labels": [
+            "Analiz"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w4",
+          "milestoneKey": "m2",
+          "title": "Ekran taslakları çizilir",
+          "status": "Done",
+          "labels": [
+            "Tasarım"
+          ],
+          "assignees": [
+            "zeynep.arslan@isdlc.local"
+          ]
+        },
+        {
+          "key": "w5",
+          "milestoneKey": "m2",
+          "title": "ERP entegrasyon tasarımı yapılır",
+          "status": "Done",
+          "priority": "High",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "can.ozturk@isdlc.local"
+          ]
+        },
+        {
+          "key": "w6",
+          "milestoneKey": "m3",
+          "title": "İş emri listesi geliştirilir",
+          "status": "InProgress",
+          "priority": "High",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "can.ozturk@isdlc.local"
+          ],
+          "dueDate": "2026-12-12"
+        },
+        {
+          "key": "w7",
+          "milestoneKey": "m3",
+          "title": "Fotoğraflı servis formu geliştirilir",
+          "status": "InReview",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "zeynep.arslan@isdlc.local"
+          ],
+          "dueDate": "2026-12-10"
+        },
+        {
+          "key": "w8",
+          "milestoneKey": "m3",
+          "title": "Çevrimdışı çalışma desteği eklenir",
+          "status": "Todo",
+          "priority": "Medium",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "can.ozturk@isdlc.local"
+          ],
+          "dueDate": "2026-12-24"
+        },
+        {
+          "key": "w9",
+          "milestoneKey": "m3",
+          "title": "ERP senkronizasyonu geliştirilir",
+          "status": "Todo",
+          "priority": "Urgent",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "can.ozturk@isdlc.local",
+            "zeynep.arslan@isdlc.local"
+          ],
+          "dueDate": "2026-12-31"
+        },
+        {
+          "key": "w10",
+          "milestoneKey": "m4",
+          "title": "Test senaryoları yazılır",
+          "status": "Todo",
+          "labels": [
+            "Test"
+          ],
+          "assignees": [
+            "burak.sahin@isdlc.local"
+          ],
+          "dueDate": "2026-12-20"
+        },
+        {
+          "key": "w11",
+          "milestoneKey": "m4",
+          "title": "Kullanıcı kabul testi yapılır",
+          "status": "Backlog",
+          "priority": "High",
+          "requiresApproval": true,
+          "labels": [
+            "Test",
+            "Müşteri"
+          ],
+          "assignees": [
+            "burak.sahin@isdlc.local"
+          ]
+        },
+        {
+          "key": "w12",
+          "milestoneKey": "m5",
+          "title": "Teknisyen eğitimi verilir",
+          "status": "Backlog",
+          "labels": [
+            "Müşteri"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w13",
+          "milestoneKey": "m5",
+          "title": "Uygulama mağazalara yüklenir",
+          "status": "Backlog",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "can.ozturk@isdlc.local"
+          ]
+        },
+        {
+          "key": "w14",
+          "milestoneKey": null,
+          "title": "Harita servisi lisansı araştırılır",
+          "status": "Duplicate",
+          "labels": [
+            "Analiz"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "workItemKey": "w2",
+          "waitsForKey": "w1"
+        },
+        {
+          "workItemKey": "w3",
+          "waitsForKey": "w2"
+        },
+        {
+          "workItemKey": "w4",
+          "waitsForKey": "w3"
+        },
+        {
+          "workItemKey": "w5",
+          "waitsForKey": "w3"
+        },
+        {
+          "workItemKey": "w6",
+          "waitsForKey": "w4"
+        },
+        {
+          "workItemKey": "w7",
+          "waitsForKey": "w4"
+        },
+        {
+          "workItemKey": "w9",
+          "waitsForKey": "w5"
+        },
+        {
+          "workItemKey": "w11",
+          "waitsForKey": "w10"
+        },
+        {
+          "workItemKey": "w11",
+          "waitsForKey": "w9"
+        },
+        {
+          "workItemKey": "w12",
+          "waitsForKey": "w11"
+        },
+        {
+          "workItemKey": "w13",
+          "waitsForKey": "w11"
+        }
+      ]
     },
     {
       "code": "15",
@@ -40,7 +319,127 @@
       "priority": "Medium",
       "status": "Active",
       "requestDate": "2026-09-25",
-      "dueDate": "2026-11-18"
+      "dueDate": "2026-11-18",
+      "milestones": [
+        {
+          "key": "m1",
+          "name": "Analiz"
+        },
+        {
+          "key": "m2",
+          "name": "Geliştirme"
+        },
+        {
+          "key": "m3",
+          "name": "Test ve Kabul",
+          "targetDate": "2026-11-18"
+        }
+      ],
+      "workItems": [
+        {
+          "key": "w1",
+          "milestoneKey": "m1",
+          "title": "İzin türleri ve kuralları toplanır",
+          "status": "Done",
+          "labels": [
+            "Analiz"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w2",
+          "milestoneKey": "m2",
+          "title": "İzin talep ekranı geliştirilir",
+          "status": "Done",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "zeynep.arslan@isdlc.local"
+          ]
+        },
+        {
+          "key": "w3",
+          "milestoneKey": "m2",
+          "title": "Yönetici onay akışı geliştirilir",
+          "status": "Done",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "can.ozturk@isdlc.local"
+          ]
+        },
+        {
+          "key": "w4",
+          "milestoneKey": "m2",
+          "title": "İzin bakiyesi raporu geliştirilir",
+          "status": "InProgress",
+          "priority": "Medium",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "zeynep.arslan@isdlc.local"
+          ],
+          "dueDate": "2026-12-08"
+        },
+        {
+          "key": "w5",
+          "milestoneKey": "m3",
+          "title": "Test senaryoları çalıştırılır",
+          "status": "InProgress",
+          "labels": [
+            "Test"
+          ],
+          "assignees": [
+            "burak.sahin@isdlc.local"
+          ],
+          "dueDate": "2026-12-09"
+        },
+        {
+          "key": "w6",
+          "milestoneKey": "m3",
+          "title": "İK birimiyle kabul toplantısı yapılır",
+          "status": "Backlog",
+          "priority": "High",
+          "requiresApproval": true,
+          "labels": [
+            "Müşteri"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "workItemKey": "w2",
+          "waitsForKey": "w1"
+        },
+        {
+          "workItemKey": "w3",
+          "waitsForKey": "w1"
+        },
+        {
+          "workItemKey": "w5",
+          "waitsForKey": "w2"
+        },
+        {
+          "workItemKey": "w5",
+          "waitsForKey": "w3"
+        },
+        {
+          "workItemKey": "w6",
+          "waitsForKey": "w5"
+        },
+        {
+          "workItemKey": "w6",
+          "waitsForKey": "w4"
+        }
+      ]
     },
     {
       "code": "16",
@@ -61,7 +460,93 @@
       "priority": "Medium",
       "status": "Active",
       "requestDate": "2026-10-17",
-      "dueDate": "2027-03-04"
+      "dueDate": "2027-03-04",
+      "milestones": [
+        {
+          "key": "m1",
+          "name": "Analiz"
+        },
+        {
+          "key": "m2",
+          "name": "Geliştirme"
+        }
+      ],
+      "workItems": [
+        {
+          "key": "w1",
+          "milestoneKey": "m1",
+          "title": "Bayi görüşmeleri yapılır",
+          "status": "Done",
+          "labels": [
+            "Analiz",
+            "Müşteri"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w2",
+          "milestoneKey": "m1",
+          "title": "Sipariş ve fiyat kuralları belgelenir",
+          "status": "InProgress",
+          "priority": "High",
+          "labels": [
+            "Analiz"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ],
+          "dueDate": "2026-12-11"
+        },
+        {
+          "key": "w3",
+          "milestoneKey": "m1",
+          "title": "Kapsam onaylanır",
+          "status": "Backlog",
+          "priority": "High",
+          "requiresApproval": true,
+          "labels": [
+            "Analiz"
+          ]
+        },
+        {
+          "key": "w4",
+          "milestoneKey": "m2",
+          "title": "Ürün kataloğu ekranı geliştirilir",
+          "status": "Backlog",
+          "labels": [
+            "Geliştirme"
+          ]
+        },
+        {
+          "key": "w5",
+          "milestoneKey": "m2",
+          "title": "Sepet ve sipariş onayı geliştirilir",
+          "status": "Backlog",
+          "labels": [
+            "Geliştirme"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "workItemKey": "w2",
+          "waitsForKey": "w1"
+        },
+        {
+          "workItemKey": "w3",
+          "waitsForKey": "w2"
+        },
+        {
+          "workItemKey": "w4",
+          "waitsForKey": "w3"
+        },
+        {
+          "workItemKey": "w5",
+          "waitsForKey": "w3"
+        }
+      ]
     },
     {
       "code": "17",
@@ -82,7 +567,72 @@
       "priority": null,
       "status": "Planned",
       "requestDate": "2026-10-29",
-      "dueDate": null
+      "dueDate": null,
+      "milestones": [
+        {
+          "key": "m1",
+          "name": "Analiz",
+          "targetDate": "2027-01-15"
+        },
+        {
+          "key": "m2",
+          "name": "Geliştirme"
+        }
+      ],
+      "workItems": [
+        {
+          "key": "w1",
+          "milestoneKey": "m1",
+          "title": "Barkod okuyucu modelleri belirlenir",
+          "status": "Todo",
+          "labels": [
+            "Analiz"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w2",
+          "milestoneKey": "m1",
+          "title": "Depo akışı yerinde incelenir",
+          "status": "Todo",
+          "labels": [
+            "Analiz"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w3",
+          "milestoneKey": "m2",
+          "title": "Okuyucu entegrasyonu geliştirilir",
+          "status": "Backlog",
+          "labels": [
+            "Geliştirme"
+          ]
+        },
+        {
+          "key": "w4",
+          "milestoneKey": "m2",
+          "title": "Stok sayım ekranı geliştirilir",
+          "status": "Backlog",
+          "labels": [
+            "Geliştirme"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "workItemKey": "w3",
+          "waitsForKey": "w1"
+        },
+        {
+          "workItemKey": "w4",
+          "waitsForKey": "w2"
+        }
+      ]
     },
     {
       "code": "18",
@@ -103,7 +653,34 @@
       "priority": null,
       "status": "UnderReview",
       "requestDate": "2026-11-04",
-      "dueDate": null
+      "dueDate": null,
+      "workItems": [
+        {
+          "key": "w1",
+          "milestoneKey": null,
+          "title": "Talep sahibiyle ön görüşme yapılır",
+          "status": "Backlog",
+          "labels": [
+            "Analiz",
+            "Müşteri"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w2",
+          "milestoneKey": null,
+          "title": "Seviye belirleme formu doldurulur",
+          "status": "Backlog",
+          "labels": [
+            "Analiz"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        }
+      ]
     },
     {
       "code": "9",
@@ -124,7 +701,96 @@
       "priority": "Medium",
       "status": "Closed",
       "requestDate": "2026-04-08",
-      "dueDate": "2026-10-15"
+      "dueDate": "2026-10-15",
+      "milestones": [
+        {
+          "key": "m1",
+          "name": "Analiz"
+        },
+        {
+          "key": "m2",
+          "name": "Geliştirme"
+        },
+        {
+          "key": "m3",
+          "name": "Teslim"
+        }
+      ],
+      "workItems": [
+        {
+          "key": "w1",
+          "milestoneKey": "m1",
+          "title": "Doküman türleri ve onay kuralları toplanır",
+          "status": "Done",
+          "labels": [
+            "Analiz"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w2",
+          "milestoneKey": "m2",
+          "title": "Doküman yükleme ve sürümleme geliştirilir",
+          "status": "Done",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "can.ozturk@isdlc.local"
+          ]
+        },
+        {
+          "key": "w3",
+          "milestoneKey": "m2",
+          "title": "Elektronik imza entegrasyonu",
+          "status": "Canceled",
+          "description": "Kurumun mevcut imza altyapısı kullanılacağı için kapsamdan çıkarıldı.",
+          "labels": [
+            "Geliştirme"
+          ]
+        },
+        {
+          "key": "w4",
+          "milestoneKey": "m3",
+          "title": "Kabul testi yapılır",
+          "status": "Done",
+          "requiresApproval": true,
+          "labels": [
+            "Test"
+          ],
+          "assignees": [
+            "burak.sahin@isdlc.local"
+          ]
+        },
+        {
+          "key": "w5",
+          "milestoneKey": "m3",
+          "title": "Kullanıcı eğitimi verilir",
+          "status": "Done",
+          "labels": [
+            "Müşteri"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "workItemKey": "w2",
+          "waitsForKey": "w1"
+        },
+        {
+          "workItemKey": "w4",
+          "waitsForKey": "w2"
+        },
+        {
+          "workItemKey": "w5",
+          "waitsForKey": "w4"
+        }
+      ]
     },
     {
       "code": "11",
@@ -222,7 +888,21 @@
         "reasonOther": null,
         "explanation": "Ekip yıl sonuna kadar müşteri projelerinde; talep ocak ayında yeniden değerlendirilecek.",
         "reevaluationDate": "2027-01-15"
-      }
+      },
+      "workItems": [
+        {
+          "key": "w1",
+          "milestoneKey": null,
+          "title": "Kart okuyucu teklifleri toplanır",
+          "status": "Backlog",
+          "labels": [
+            "Analiz"
+          ],
+          "assignees": [
+            "selin.koc@isdlc.local"
+          ]
+        }
+      ]
     },
     {
       "code": "14 / EG-01",
@@ -243,7 +923,56 @@
       "priority": null,
       "status": "Planned",
       "requestDate": "2026-11-04",
-      "dueDate": "2026-12-15"
+      "dueDate": "2026-12-15",
+      "workItems": [
+        {
+          "key": "w1",
+          "milestoneKey": null,
+          "title": "İmza alanının yeri müşteriyle netleştirilir",
+          "status": "Todo",
+          "labels": [
+            "Analiz",
+            "Müşteri"
+          ],
+          "assignees": [
+            "elif.yilmaz@isdlc.local"
+          ]
+        },
+        {
+          "key": "w2",
+          "milestoneKey": null,
+          "title": "İmza bileşeni geliştirilir",
+          "status": "Backlog",
+          "labels": [
+            "Geliştirme"
+          ],
+          "assignees": [
+            "zeynep.arslan@isdlc.local"
+          ]
+        },
+        {
+          "key": "w3",
+          "milestoneKey": null,
+          "title": "İmzalı form PDF çıktısı test edilir",
+          "status": "Backlog",
+          "labels": [
+            "Test"
+          ],
+          "assignees": [
+            "burak.sahin@isdlc.local"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "workItemKey": "w2",
+          "waitsForKey": "w1"
+        },
+        {
+          "workItemKey": "w3",
+          "waitsForKey": "w2"
+        }
+      ]
     }
   ]
 }

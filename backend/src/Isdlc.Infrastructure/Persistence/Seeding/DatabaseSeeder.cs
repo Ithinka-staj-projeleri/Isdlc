@@ -1,5 +1,9 @@
+using Isdlc.Application.WorkItems;
+using Isdlc.Application.WorkItems.Dtos;
+using Isdlc.Domain.Common;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.Projects;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using static Isdlc.Infrastructure.Persistence.Seeding.SeedFiles;
@@ -159,7 +163,140 @@ public class DatabaseSeeder(IsdlcDbContext db, TimeProvider timeProvider, ILogge
 
         await db.SaveChangesAsync(cancellationToken);
 
-        logger.LogInformation("Seeded {Projects} sample projects.", file.Projects.Count);
+        // Milestones and work items need the projects' ids, so they come in a second save.
+        var labelIds = await SeedSampleLabelsAsync(file.Labels ?? [], users, now, cancellationToken);
+        var items = 0;
+        foreach (var seed in file.Projects.Where(s => s.WorkItems is { Count: > 0 } || s.Milestones is { Count: > 0 }))
+        {
+            items += AddSampleWorkItems(seed, projectsByCode[seed.Code], labelIds, users, now);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation(
+            "Seeded {Projects} sample projects with {Items} work items.", file.Projects.Count, items);
+    }
+
+    /// <summary>The labels the sample work items use, by name; the ones the company already has are kept as they are.</summary>
+    private async Task<Dictionary<string, int>> SeedSampleLabelsAsync(
+        List<LabelSeed> seeds, List<User> users, DateTime now, CancellationToken cancellationToken)
+    {
+        var existing = await db.Labels.ToListAsync(cancellationToken);
+        var adminId = users.FirstOrDefault(u => u.IsTenantAdmin)?.Id ?? users[0].Id;
+        foreach (var seed in seeds.Where(s => existing.All(l => l.Name != s.Name)))
+        {
+            var label = new Label { Name = seed.Name, Color = seed.Color };
+            Stamp(label, now, adminId);
+            db.Labels.Add(label);
+            existing.Add(label);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return existing.ToDictionary(l => l.Name, l => l.Id);
+    }
+
+    /// <summary>
+    /// A sample project's milestones, work items and links, checked with the template rules and with the waiting rule
+    /// (an item that has started waits only for finished ones), so the samples show what the screens allow.
+    /// Returns how many items were added.
+    /// </summary>
+    private int AddSampleWorkItems(
+        ProjectSeed seed, Project project, Dictionary<string, int> labelIds, List<User> users, DateTime now)
+    {
+        var milestoneSeeds = seed.Milestones ?? [];
+        var itemSeeds = seed.WorkItems ?? [];
+        var content = new ProjectTemplateContentDto
+        {
+            Milestones = milestoneSeeds
+                .Select(m => new TemplateMilestoneDto { Key = m.Key, Name = m.Name, Description = m.Description })
+                .ToList(),
+            WorkItems = itemSeeds
+                .Select(w => new TemplateWorkItemDto
+                {
+                    Key = w.Key,
+                    MilestoneKey = w.MilestoneKey,
+                    Title = w.Title,
+                    Description = w.Description,
+                    Priority = w.Priority,
+                    RequiresApproval = w.RequiresApproval,
+                    LabelIds = (w.Labels ?? [])
+                        .Select(name => labelIds.TryGetValue(name, out var id)
+                            ? id
+                            : throw new InvalidOperationException(
+                                $"Sample project {seed.Code}: label '{name}' is not in the file."))
+                        .ToList(),
+                })
+                .ToList(),
+            Links = (seed.Links ?? [])
+                .Select(l => new TemplateLinkDto { WorkItemKey = l.WorkItemKey, WaitsForKey = l.WaitsForKey })
+                .ToList(),
+        };
+
+        var errors = ProjectTemplateRules.Validate(content, labelIds.Values.ToHashSet());
+        if (errors.Count > 0)
+        {
+            throw new InvalidOperationException($"Sample project {seed.Code}: "
+                + string.Join("; ", errors.Select(e => $"{e.Key} {e.Value[0]}")));
+        }
+
+        var built = ProjectTemplateRules.Build(content, project.Id, labelIds.Values.ToHashSet());
+        var creatorId = project.CreatedById;
+        var start = project.CreatedAt;
+
+        for (var i = 0; i < built.Milestones.Count; i++)
+        {
+            built.Milestones[i].TargetDate = milestoneSeeds[i].TargetDate;
+            Stamp(built.Milestones[i], start, creatorId);
+        }
+
+        for (var i = 0; i < built.WorkItems.Count; i++)
+        {
+            var item = built.WorkItems[i];
+            var itemSeed = itemSeeds[i];
+            Stamp(item, start, creatorId);
+            item.Status = itemSeed.Status;
+            item.DueDate = itemSeed.DueDate;
+            foreach (var label in item.Labels)
+            {
+                Stamp(label, start, creatorId);
+            }
+            foreach (var email in itemSeed.Assignees ?? [])
+            {
+                var assignee = new WorkItemAssignee { ProjectId = project.Id, UserId = FindUser(users, email, seed.Code)!.Id };
+                Stamp(assignee, start, creatorId);
+                item.Assignees.Add(assignee);
+            }
+
+            // One day per item from the project's start, never in the future: the history reads in order.
+            if (item.Status != WorkItemRules.InitialStatus)
+            {
+                var changedAt = Min(start.AddDays(i + 1), now);
+                var times = WorkItemRules.TimestampsAfter(item.Status, new WorkItemTimestamps(null, null), changedAt);
+                (item.CompletedAt, item.CanceledAt) = (times.CompletedAt, times.CanceledAt);
+                item.UpdatedAt = changedAt;
+                item.UpdatedById = item.Assignees.FirstOrDefault()?.UserId ?? creatorId;
+            }
+        }
+
+        foreach (var link in built.Links)
+        {
+            if (WorkItemRules.NeedsAwaitedItemsFinished(link.WorkItem.Status) && !WorkItemRules.IsFinished(link.WaitsFor.Status))
+            {
+                throw new InvalidOperationException(
+                    $"Sample project {seed.Code}: '{link.WorkItem.Title}' has started but waits for '{link.WaitsFor.Title}'.");
+            }
+            Stamp(link, start, creatorId);
+        }
+
+        db.Milestones.AddRange(built.Milestones);
+        db.WorkItems.AddRange(built.WorkItems);
+        db.WorkItemDependencies.AddRange(built.Links);
+        return built.WorkItems.Count;
+    }
+
+    /// <summary>Seed rows have no signed-in user, so who and when are set here.</summary>
+    private static void Stamp(AuditableEntity entity, DateTime at, int userId)
+    {
+        entity.CreatedAt = at;
+        entity.CreatedById = userId;
     }
 
     private static User? FindUser(List<User> users, string? email, string projectCode) =>
