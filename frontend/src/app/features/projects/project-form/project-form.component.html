@@ -25,7 +25,7 @@
   <p class="notice">Yükleniyor…</p>
 } @else {
 @if (locked()) {
-  <p class="notice warn">Bu proje aktif değil; bilgileri artık değiştirilemez.</p>
+  <p class="notice warn">Bu proje bu durumda kayıt almıyor; bilgileri değiştirilemez.</p>
 }
 
 @if (!isEdit()) {
@@ -33,7 +33,7 @@
 }
 
 <form [formGroup]="form" (ngSubmit)="save()" novalidate>
-  <!-- Which flow the request follows: a new project, or an add-on of an existing project (docs/projects-api.md, D3). -->
+  <!-- What the request is: a new project, or an add-on of an existing project (docs/projects-api.md, D3). -->
   @if (!isEdit()) {
     <section class="card">
       <h3>Talep Konusu</h3>
@@ -284,25 +284,8 @@
   <!-- Not on the company form, so not on a new request; edited here once the request exists. -->
   @if (isEdit()) {
   <section class="card">
-    <h3>Süreç Bilgileri</h3>
-    <p class="hint wide">Bu alanlar Talep Kayıt Formu'nda yok; süreç akışı ve diğer ekranlar kullanır.</p>
-
-    <fieldset class="field choice">
-      <legend>Teklif hazırlanacak mı? *</legend>
-      <div class="options">
-        <label class="check">
-          <input type="radio" formControlName="requiresOffer" [value]="true" />
-          <span>Evet</span>
-        </label>
-        <label class="check">
-          <input type="radio" formControlName="requiresOffer" [value]="false" />
-          <span>Hayır (doğrudan proje)</span>
-        </label>
-      </div>
-      @if (errorFor('requiresOffer')) {
-        <small class="error">{{ errorFor('requiresOffer') }}</small>
-      }
-    </fieldset>
+    <h3>Proje Bilgileri</h3>
+    <p class="hint wide">Bu alanlar Talep Kayıt Formu'nda yok; diğer ekranlar kullanır.</p>
 
     <label class="field">
       <span>Talep türü *</span>
@@ -317,16 +300,6 @@
       }
     </label>
 
-    @if (conditionsLockedAt(); as stepCode) {
-      <p class="hint wide">
-        Talep kaynağı ve teklif bilgisi {{ stepCode }}. adıma gelindikten sonra değiştirilemez: hangi adımların atlandığı bu
-        iki bilgiyle belirlendi.
-      </p>
-    } @else {
-      <p class="hint wide">
-        Teklif hazırlanmayacaksa teklif adımları atlanır. Müşteri uygunluğu yalnızca teklif hazırlanacak dış taleplerde yapılır.
-      </p>
-    }
 
     <label class="field">
       <span>İş analisti</span>

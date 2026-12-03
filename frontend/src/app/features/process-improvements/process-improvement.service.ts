@@ -26,7 +26,9 @@ export class ProcessImprovementService {
     list(filter: ImprovementFilter): Observable<PagedResult<ImprovementListItem>> {
         let params = new HttpParams();
         for (const [key, value] of Object.entries(filter)) {
-            if (value !== undefined && value !== null && value !== '') {
+            if (Array.isArray(value)) {
+                value.forEach(item => (params = params.append(key, String(item))));
+            } else if (value !== undefined && value !== null && value !== '') {
                 params = params.set(key, String(value));
             }
         }

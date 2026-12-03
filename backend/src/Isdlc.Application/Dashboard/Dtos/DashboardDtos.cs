@@ -2,8 +2,9 @@ using Isdlc.Application.Common.Models;
 using Isdlc.Application.OpenIssues.Dtos;
 using Isdlc.Domain.Assessment;
 using Isdlc.Domain.OpenIssues;
-using Isdlc.Domain.Process;
+using Isdlc.Domain.Projects;
 using Isdlc.Domain.Risks;
+using Isdlc.Domain.WorkItems;
 
 namespace Isdlc.Application.Dashboard.Dtos;
 
@@ -14,12 +15,13 @@ public enum DashboardScope
     Mine,
 }
 
-/// <summary>GET /api/v1/dashboard. Contract: docs/dashboard-api.md</summary>
+/// <summary>GET /api/v1/dashboard. Contract: docs/dashboard-api.md; Faz 8 changes: docs/work-items.md → 9.</summary>
 public record DashboardDto(
     DashboardScope Scope,
     DashboardSummaryDto Summary,
-    IReadOnlyList<StageCountDto> Stages,
-    DashboardListDto<WaitingStepDto> MyWaitingSteps,
+    IReadOnlyList<ProjectStatusCountDto> Statuses, // every status, empty ones too, in the list's order
+    WorkItemCategoryCountsDto WorkItems,           // work items of the open projects, by category
+    DashboardListDto<DashboardWorkItemDto> MyWorkItems,
     DashboardListDto<DashboardOpenIssueDto> MyOpenIssues,
     DashboardListDto<DashboardOpenIssueDto> MyOpenIssuesDueThisWeek, // F2: mine, not closed, due from today to Sunday
     DashboardListDto<DashboardOpenIssueDto> OverdueOpenIssues,
@@ -30,9 +32,9 @@ public record DashboardDto(
     IReadOnlyList<TeamMemberWorkloadDto> TeamWorkload); // F2: every active user, the busiest first
 
 public record DashboardSummaryDto(
-    int WaitingRequests,
-    int ActiveProjects,
-    int MyWaitingSteps,
+    int WaitingRequests, // Değerlendirmede
+    int ActiveProjects,  // Planlandı and Devam Ediyor
+    int MyOpenWorkItems, // work items the user is assigned to that are not finished
     int OverdueOpenIssues,
     int OverdueProjects,
     FinishedThisYearDto FinishedThisYear,
@@ -41,24 +43,28 @@ public record DashboardSummaryDto(
 /// <summary>Records that finished this year, by their final status.</summary>
 public record FinishedThisYearDto(int Closed, int Lost, int Rejected, int Redirected);
 
-/// <summary>Active records waiting in a stage; all 13 stages are returned, empty ones too.</summary>
-public record StageCountDto(int StageOrder, string ShortTitle, int Count);
+/// <summary>How many of the counted projects are in a status.</summary>
+public record ProjectStatusCountDto(ProjectStatus Status, int Count);
+
+/// <summary>Work items by status category (WorkItemRules.CategoryOf).</summary>
+public record WorkItemCategoryCountsDto(int Waiting, int NotStarted, int Started, int Completed, int Canceled);
 
 /// <summary>The first rows of a list (at most 10) and how many there are in total.</summary>
 public record DashboardListDto<T>(int TotalCount, IReadOnlyList<T> Items);
 
 public record DashboardProjectDto(int Id, string Code, string Name);
 
-public record WaitingStepRefDto(int Id, string Code, int StageOrder, string StageShortTitle);
-
-/// <summary>A step the signed-in user can act on now.</summary>
-public record WaitingStepDto(
+/// <summary>A work item the signed-in user is assigned to and that is not finished (Faz 8, replaces the waiting steps).</summary>
+public record DashboardWorkItemDto(
     DashboardProjectDto Project,
-    WaitingStepRefDto Step,
-    bool IsApproval,
-    bool IsDecision,
-    DateTime WaitingSince,
-    int WaitingDays);
+    int Id,
+    string Code,
+    string Title,
+    WorkItemStatus Status,
+    WorkItemPriority Priority,
+    DateOnly? DueDate,
+    bool IsOverdue,
+    bool IsBlocked); // waits for items that are not finished yet
 
 public record DashboardOpenIssueDto(
     DashboardProjectDto Project,
@@ -83,25 +89,27 @@ public record HighRiskDto(
     RiskStatus Status,
     UserSummaryDto Owner);
 
-/// <summary>Active records by applied level (Project.Level); NotSet: no level applied yet (step 2.4).</summary>
+/// <summary>Open records by applied level (Project.Level); NotSet: no level applied yet.</summary>
 public record LevelCountsDto(int Level1, int Level2, int Level3, int NotSet);
 
 /// <summary>
-/// An active external request at the customer fit step and its survey (docs/assessment-api.md → Gösterge paneli):
-/// points so far (0–100), and the rating once every question is answered (CustomerFitRules).
+/// An external request under review and its customer fit survey (docs/assessment-api.md → Gösterge paneli): points so
+/// far (0–100), and the rating once every question is answered (CustomerFitRules).
 /// </summary>
 public record AcceptanceQueueItemDto(
     DashboardProjectDto Project,
-    string StepCode,
     int Score,
     CustomerFitRating? Rating,
     int AnsweredCount,
     int QuestionCount,
     DateTime WaitingSince);
 
+/// <summary>A work item that moved to another status, from the audit log (Faz 8, replaces the process records).</summary>
 public record RecentActivityDto(
     DashboardProjectDto Project,
-    string StepCode,
-    StepAction Action,
+    int WorkItemId,
+    string Code,
+    string Title,
+    WorkItemStatus Status, // the new status
     UserSummaryDto PerformedBy,
     DateTime PerformedAt);

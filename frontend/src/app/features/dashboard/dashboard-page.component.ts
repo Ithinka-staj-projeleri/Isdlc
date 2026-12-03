@@ -9,14 +9,12 @@ import { DateOnlyPipe } from '../../shared/pipes/date-only.pipe';
 import { LocalDatePipe } from '../../shared/pipes/local-date-pipe';
 import { CUSTOMER_FIT_LABELS, CUSTOMER_FIT_TONES } from '../assessment/models/assessment';
 import { OPEN_ISSUE_TYPE_LABELS } from '../open-issues/models/open-issue';
-import { STEP_ACTION_LABELS } from '../process/models/project-process';
+import { PROJECT_STATUS_LABELS } from '../../shared/models/project-status';
+import { WORK_ITEM_PRIORITY_LABELS, WORK_ITEM_STATUS_LABELS } from '../work-items/models/work-item';
 import { RISK_SEVERITY_LABELS, RISK_SEVERITY_TONES, RISK_STATUS_LABELS, severityOf } from '../risks/models/risk';
 import { DashboardService } from './dashboard.service';
 import { DashboardScope } from './models/dashboard';
 import { TeamWorkloadComponent } from './team-workload/team-workload.component';
-
-/** In the new software project flow stages 1–2 are requests ("Talepler"), 3–4 projects; the bars use a different color for each. */
-const LAST_REQUEST_STAGE = 2;
 
 /**
  * The dashboard: what waits for the signed-in user and how the projects stand. Contract: docs/dashboard-api.md
@@ -34,9 +32,10 @@ export class DashboardPageComponent {
   private readonly _dashboardService = inject(DashboardService);
   private readonly _auth = inject(AuthService);
 
-  protected readonly actionLabels = STEP_ACTION_LABELS;
   protected readonly issueTypeLabels = OPEN_ISSUE_TYPE_LABELS;
-  protected readonly lastRequestStage = LAST_REQUEST_STAGE;
+  protected readonly statusLabels = PROJECT_STATUS_LABELS;
+  protected readonly workItemStatusLabels = WORK_ITEM_STATUS_LABELS;
+  protected readonly priorityLabels = WORK_ITEM_PRIORITY_LABELS;
   // Labels and colors of the Risks and Seviye & Uygunluk tabs, so the dashboard reads the same.
   protected readonly riskStatusLabels = RISK_STATUS_LABELS;
   protected readonly severityLabels = RISK_SEVERITY_LABELS;
@@ -60,8 +59,8 @@ export class DashboardPageComponent {
   protected readonly firstName = computed(() => this._auth.user()?.fullName.split(' ')[0] ?? '');
 
   /** The longest bar is full width; the others are scaled to it. */
-  protected readonly maxStageCount = computed(() =>
-    this.dashboard.hasValue() ? Math.max(1, ...this.dashboard.value().stages.map((s) => s.count)) : 1);
+  protected readonly maxStatusCount = computed(() =>
+    this.dashboard.hasValue() ? Math.max(1, ...this.dashboard.value().statuses.map((s) => s.count)) : 1);
 
   protected readonly finishedTotal = computed(() => {
     if (!this.dashboard.hasValue()) {
@@ -77,9 +76,5 @@ export class DashboardPageComponent {
       queryParams: { scope: scope === 'Mine' ? 'mine' : null },
       queryParamsHandling: 'merge',
     });
-  }
-
-  protected waitingText(days: number): string {
-    return days === 0 ? 'Bugün' : `${days} gündür bekliyor`;
   }
 }

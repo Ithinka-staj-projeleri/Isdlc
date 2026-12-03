@@ -1,4 +1,4 @@
-import { ProjectStatus } from '../../shared/models/project-status';
+import { ProjectStatus, ProjectStatusCategory } from '../../shared/models/project-status';
 import { UserSummary } from '../../shared/models/user-summary';
 import { CustomValue } from './custom-fields/custom-field';
 
@@ -6,25 +6,19 @@ import { CustomValue } from './custom-fields/custom-field';
 // Enum values are the backend's text values; Turkish labels are in project-labels.ts.
 
 /** Shared with other modules (shared/models/project-status). */
-export type { ProjectStatus } from '../../shared/models/project-status';
+export type { ProjectStatus, ProjectStatusCategory } from '../../shared/models/project-status';
 export type RequestSource = 'Internal' | 'External' | 'Affiliated';
 export type RequestChannel = 'Email' | 'Phone' | 'Meeting' | 'Other';
 export type RequestType = 'NewProject' | 'AdditionalModule' | 'CompanyProduct' | 'Support';
 export type ProjectPriority = 'Low' | 'Medium' | 'High';
 
-/**
- * Every record is in exactly one phase.
- * Request = waiting request: active, before its flow's project stage ("Talepler").
- * Project = everything else: active projects from the project stage on and all closed records ("Projeler").
- */
-export type ProjectPhase = 'Request' | 'Project';
+/** Talep / proje or süreç iyileştirme önerisi (Faz 8, karar 16). An add-on is a Request with a parent project. */
+export type ProjectKind = 'Request' | 'Improvement';
 
-/** The step an active project waits on. */
-export interface CurrentStepSummary {
-  id: number;
-  code: string;
-  stageOrder: number;
-  stageShortTitle: string;
+/** How far the project's work items are: completed among those not canceled. */
+export interface WorkItemProgress {
+  total: number;
+  completed: number;
 }
 
 /** One row of the project list (GET /api/v1/projects). */
@@ -36,7 +30,8 @@ export interface ProjectListItem {
   customerName: string;
   requestType: RequestType;
   status: ProjectStatus;
-  currentStep: CurrentStepSummary | null;
+  statusCategory: ProjectStatusCategory;
+  workItems: WorkItemProgress;
   businessAnalyst: UserSummary | null;
   level: number | null;
   priority: ProjectPriority | null;
@@ -53,7 +48,8 @@ export interface ParentProject {
 }
 
 /** Project detail (GET /api/v1/projects/{id}). */
-export interface Project extends ProjectListItem {
+export interface Project extends Omit<ProjectListItem, 'workItems'> {
+  kind: ProjectKind;
   description: string;
   /** Set only for an add-on (ek geliştirme); its code is then "14 / EG-01". */
   parentProject: ParentProject | null;
@@ -65,8 +61,6 @@ export interface Project extends ProjectListItem {
   requesterName: string;
   requesterContact: string | null;
   notes: string | null;
-  /** Whether an offer will be prepared; the offer steps of the flow are skipped when false. */
-  requiresOffer: boolean;
   projectManager: UserSummary | null;
   /** Talebi kayda alan. */
   createdBy: UserSummary;
@@ -79,7 +73,7 @@ export interface Project extends ProjectListItem {
 
 /**
  * What the request form sends (POST /api/v1/projects, later also PUT).
- * Status, current step, priority and level are not here: Process and Assessment own them.
+ * Status, priority and level are not here: the status endpoints and Assessment own them.
  */
 export interface ProjectInput {
   name: string;
@@ -96,7 +90,6 @@ export interface ProjectInput {
   requesterName: string;
   requesterContact: string | null;
   notes: string | null;
-  requiresOffer: boolean;
   businessAnalystId: number | null;
   projectManagerId: number | null;
   /** Date only, e.g. "2026-11-05". */
@@ -106,10 +99,9 @@ export interface ProjectInput {
   customValues: Record<string, CustomValue>;
 }
 
-/** List filters; all optional. */
+/** List filters; all optional. status may be several: the Talepler tab is UnderReview, Aktif is Planned + Active. */
 export interface ProjectFilter {
-  status?: ProjectStatus;
-  phase?: ProjectPhase;
+  status?: ProjectStatus[];
   search?: string;
   businessAnalystId?: number;
   /** Only the add-ons of this project. */

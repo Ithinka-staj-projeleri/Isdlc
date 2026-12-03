@@ -42,10 +42,6 @@ public class AiUsageCrossTests(DatabaseFixture database)
             tenantId = tenant.Id;
         }
 
-        await using (var scope = database.CreateScope(tenantId))
-        {
-            await scope.ServiceProvider.GetRequiredService<ITenantTemplates>().ApplyAsync();
-        }
 
         var admin = await TestUsers.CreateAsync(
             database, null, permission: Permission.Analysis, tenantId: tenantId, isTenantAdmin: true);
@@ -90,7 +86,7 @@ public class AiUsageCrossTests(DatabaseFixture database)
     public async Task Limit_LastMonthsUsage_DoesNotCount()
     {
         var company = await CreateCompanyAsync(limit: 1000);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         var thisMonth = AiUsageRules.MonthOf(DateTime.UtcNow);
         await AddUsageAsync(company, 50_000, thisMonth.Start.AddSeconds(-1));
 
@@ -106,7 +102,7 @@ public class AiUsageCrossTests(DatabaseFixture database)
         var mine = await CreateCompanyAsync(limit: 1000);
         var other = await CreateCompanyAsync();
         await AddUsageAsync(other, 50_000, DateTime.UtcNow);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: mine.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: mine.TenantId);
 
         var agent = new FakeAgentClient();
         await AgentsAsync(mine, agent, s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
@@ -118,7 +114,7 @@ public class AiUsageCrossTests(DatabaseFixture database)
     public async Task Limit_Reached_StopsEveryAssistantThatSendsText()
     {
         var company = await CreateCompanyAsync(limit: 1000);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         await AddUsageAsync(company, 1000, DateTime.UtcNow);
         var agent = new FakeAgentClient();
 
@@ -139,7 +135,7 @@ public class AiUsageCrossTests(DatabaseFixture database)
     {
         // A recording sends no text and costs no tokens, so the token limit does not apply to it.
         var company = await CreateCompanyAsync(limit: 1000);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         await AddUsageAsync(company, 5000, DateTime.UtcNow);
         var bytes = Encoding.UTF8.GetBytes("ses");
 
@@ -156,8 +152,8 @@ public class AiUsageCrossTests(DatabaseFixture database)
     {
         var pro = await CreateCompanyAsync(model: "gemini-test-pro");
         var plain = await CreateCompanyAsync();
-        var proProject = await TestProjects.CreateAsync(database, "6", tenantId: pro.TenantId);
-        var plainProject = await TestProjects.CreateAsync(database, "6", tenantId: plain.TenantId);
+        var proProject = await TestProjects.CreateAsync(database, tenantId: pro.TenantId);
+        var plainProject = await TestProjects.CreateAsync(database, tenantId: plain.TenantId);
         var proAgent = new FakeAgentClient();
         var plainAgent = new FakeAgentClient();
 
@@ -172,7 +168,7 @@ public class AiUsageCrossTests(DatabaseFixture database)
     public async Task Usage_IsWrittenToTheCallersCompany_AndHiddenFromOthers()
     {
         var company = await CreateCompanyAsync();
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
 
         await AgentsAsync(company, Answering(30, 20), s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
 

@@ -2,12 +2,10 @@ using Isdlc.Application.Agents;
 using Isdlc.Application.Assessment;
 using Isdlc.Application.Dashboard;
 using Isdlc.Application.Audit;
-using Isdlc.Application.Documents;
 using Isdlc.Application.Identity;
 using Isdlc.Application.Meetings;
 using Isdlc.Application.Notifications;
 using Isdlc.Application.OpenIssues;
-using Isdlc.Application.Process;
 using Isdlc.Application.Projects;
 using Isdlc.Application.QuestionBank;
 using Isdlc.Application.ProcessImprovements;
@@ -27,8 +25,6 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddScoped<IProcessService, ProcessService>();
-        services.AddScoped<IProcessFlowEditService, ProcessFlowEditService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccountStatusService, AccountStatusService>();
         services.AddScoped<IUserAdminService, UserAdminService>();
@@ -39,10 +35,10 @@ public static class DependencyInjection
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<ITimelineService, TimelineService>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IProjectStatusService, ProjectStatusService>();
         services.AddScoped<IProjectSummaryService, ProjectSummaryService>();
         services.AddScoped<ITeamWorkloadService, TeamWorkloadService>();
         services.AddScoped<IRequirementService, RequirementService>();
-        services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IUserProfileService, UserProfileService>();

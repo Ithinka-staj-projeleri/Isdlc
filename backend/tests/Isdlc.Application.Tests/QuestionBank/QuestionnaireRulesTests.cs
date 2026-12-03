@@ -1,7 +1,6 @@
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.QuestionBank;
 using Isdlc.Application.QuestionBank.Dtos;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.QuestionBank;
 
@@ -50,14 +49,10 @@ public class QuestionnaireRulesTests
         Assert.False(rule(Seeded(workType: "add-on")));
     }
 
-    [Theory]
-    [InlineData(ProcessFlowCodes.NewRequest, ProcessFlowCodes.NewRequest)]
-    [InlineData(ProcessFlowCodes.AddOn, ProcessFlowCodes.NewRequest)]   // no add-on questions yet (decision 4)
-    [InlineData(ProcessFlowCodes.ProcessImprovement, ProcessFlowCodes.ProcessImprovement)]
-    public void WorkTypeFor_ProjectsFlow_IsTheFlowExceptAddOn(string flowCode, string workType)
-    {
-        Assert.Equal(workType, QuestionnaireRules.WorkTypeFor(flowCode));
-    }
+    [Fact]
+    public void DefaultWorkType_IsTheOneTheSeedQuestionsHave() =>
+        // Every project's forms use it now that the flow is gone (Faz 8); B6 removes the work type.
+        Assert.Equal("new-software-project", QuestionnaireRules.DefaultWorkType);
 
     // ---- Validation ----
 

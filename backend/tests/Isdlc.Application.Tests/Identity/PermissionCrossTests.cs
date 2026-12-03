@@ -1,12 +1,10 @@
+using Isdlc.Application.Common;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Identity;
 using Isdlc.Application.Identity.Dtos;
-using Isdlc.Application.Process;
-using Isdlc.Application.Process.Dtos;
 using Isdlc.Application.Projects;
 using Isdlc.Application.Projects.Dtos;
-using Isdlc.Application.QuestionBank;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Application.Tests.Projects;
 using Isdlc.Domain.Identity;
@@ -20,7 +18,7 @@ namespace Isdlc.Application.Tests.Identity;
 
 /// <summary>
 /// Cross tests (PLANNING.md): Erva → Baran's A2, titles replaced with permissions. What A2's own tests leave between them:
-/// a person with several permissions, a permission taken away, a new company's administrator who starts without any,
+/// a permission taken away, a new company's administrator who starts without any,
 /// the permission rows across companies and an inactive user.
 /// Rules: docs/configurability.md → Yetkiler.
 /// </summary>
@@ -34,16 +32,15 @@ public class PermissionCrossTests(DatabaseFixture database)
         public void Forget(int userId, int? tenantId) { }
     }
 
-    private async Task<T> ProcessAsync<T>(int userId, Func<IProcessService, Task<T>> action, int tenantId = Tenant.IthinkaId)
+    /// <summary>Faz 8: closing a project needs Project Management (karar 17b); it stands in for the flow's steps here.</summary>
+    private async Task<ProjectDto> CloseAsync(int userId, int projectId)
     {
-        await using var scope = database.CreateScope(tenantId);
-        var service = new ProcessService(
-            scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
-            new TestUser(userId, tenantId),
-            new RecordingNotificationService(),
-            TimeProvider.System,
-            scope.ServiceProvider.GetRequiredService<IQuestionnaireService>());
-        return await action(service);
+        await using var scope = database.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        var user = new TestUser(userId);
+        var service = new ProjectStatusService(
+            db, user, new RecordingNotificationService(), new ProjectService(db, user, new RecordingNotificationService()));
+        return await service.ChangeStatusAsync(projectId, new ChangeProjectStatusDto { Status = ProjectStatus.Closed }, default);
     }
 
     private async Task<T> AdminAsync<T>(int adminId, Func<IUserAdminService, Task<T>> action, int tenantId = Tenant.IthinkaId)
@@ -58,45 +55,10 @@ public class PermissionCrossTests(DatabaseFixture database)
         return await action(service);
     }
 
-    private Task<int> Step(string code, int? tenantId = null) => TestProjects.StepIdAsync(database, code, tenantId: tenantId);
-
     private static UpdateUserDto Keep(User user, List<Permission> permissions) => new()
     {
         FullName = user.FullName, Permissions = permissions, IsActive = user.IsActive, IsTenantAdmin = user.IsTenantAdmin,
     };
-
-    // ---- Several permissions ----
-
-    [Fact]
-    public async Task SeveralPermissions_OnePerson_DoesTheAnalysisStepAndApprovesTheOffer()
-    {
-        // One person can hold what used to be two titles: analyst and department manager.
-        var user = await TestUsers.CreateAsync(database, null, permission: null, permissions: [Permission.Analysis, Permission.Approval]);
-        var analysisProject = await TestProjects.CreateAsync(database, "2");
-        var offerProject = await TestProjects.CreateAsync(database, "10");
-
-        var afterAnalysis = await ProcessAsync(user.Id, async s =>
-            await s.CompleteStepAsync(analysisProject, new CompleteStepDto { ExpectedStepId = await Step("2") }, default));
-        var afterApproval = await ProcessAsync(user.Id, async s =>
-            await s.AnswerStepAsync(offerProject, new AnswerStepDto { ExpectedStepId = await Step("10"), Answer = StepAnswer.Yes }, default));
-
-        Assert.Equal("3", afterAnalysis.CurrentStep!.Code);
-        Assert.Equal("11", afterApproval.CurrentStep!.Code);
-    }
-
-    [Fact]
-    public async Task SeveralPermissions_WithoutTheApprovers_TheOfferStepNamesApproval()
-    {
-        // Step 10's responsible is Sales but Approval closes it: holding Sales and Analysis is not enough.
-        var user = await TestUsers.CreateAsync(database, null, permission: null, permissions: [Permission.Analysis, Permission.Sales]);
-        var project = await TestProjects.CreateAsync(database, "10");
-
-        var process = await ProcessAsync(user.Id, s => s.GetProjectProcessAsync(project, default));
-
-        Assert.False(process.AvailableActions.CanAnswer);
-        Assert.Equal(Permission.Approval, process.AvailableActions.MissingPermission);
-        Assert.StartsWith("Bu adımı onaylamak için «Onay ve karar» yetkisi gerekir.", process.AvailableActions.BlockedReason);
-    }
 
     // ---- A permission taken away ----
 
@@ -104,25 +66,23 @@ public class PermissionCrossTests(DatabaseFixture database)
     public async Task PermissionTakenAway_TheNextRequestIsRefused()
     {
         var admin = await TestUsers.CreateAsync(database, Temporary, permission: null, isTenantAdmin: true);
-        var user = await TestUsers.CreateAsync(database, null, permission: Permission.Analysis);
-        var project = await TestProjects.CreateAsync(database, "2");
+        var user = await TestUsers.CreateAsync(database, null, permission: Permission.ProjectManagement);
+        var project = await TestProjects.CreateAsync(database);
 
         await AdminAsync(admin.Id, s => s.UpdateAsync(user.Id, Keep(user, []), default));
 
-        var error = await Assert.ThrowsAsync<ForbiddenException>(() => ProcessAsync(user.Id, async s =>
-            await s.CompleteStepAsync(project, new CompleteStepDto { ExpectedStepId = await Step("2") }, default)));
-        Assert.StartsWith("Bu adım için «Analiz adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: ", error.Message);
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => CloseAsync(user.Id, project));
+        Assert.Contains($"«{Permission.ProjectManagement.ToDisplayName()}» yetkisi gerekir. Şirket yöneticinizden isteyin: ", error.Message);
         Assert.Contains(admin.FullName, error.Message);
     }
 
     [Fact]
     public async Task InactiveUser_KeepsThePermissionRows_ButCannotAct()
     {
-        var user = await TestUsers.CreateAsync(database, null, isActive: false, permission: Permission.Analysis);
-        var project = await TestProjects.CreateAsync(database, "2");
+        var user = await TestUsers.CreateAsync(database, null, isActive: false, permission: Permission.ProjectManagement);
+        var project = await TestProjects.CreateAsync(database);
 
-        var error = await Assert.ThrowsAsync<ForbiddenException>(() => ProcessAsync(user.Id, async s =>
-            await s.CompleteStepAsync(project, new CompleteStepDto { ExpectedStepId = await Step("2") }, default)));
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => CloseAsync(user.Id, project));
 
         Assert.Equal("İşlem yapmak için giriş yapılmalıdır.", error.Message);
     }
@@ -142,10 +102,6 @@ public class PermissionCrossTests(DatabaseFixture database)
             tenantId = tenant.Id;
         }
 
-        await using (var scope = database.CreateScope(tenantId))
-        {
-            await scope.ServiceProvider.GetRequiredService<ITenantTemplates>().ApplyAsync();
-        }
 
         var admin = await TestUsers.CreateAsync(database, Temporary, permission: null, tenantId: tenantId, isTenantAdmin: true,
             fullName: "Deniz Yönetici");

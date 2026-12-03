@@ -1,6 +1,6 @@
 using Isdlc.Application.Projects;
 using Isdlc.Application.Projects.Dtos;
-using Isdlc.Domain.Documents;
+using Isdlc.Domain.WorkItems;
 using Isdlc.Domain.OpenIssues;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
@@ -116,17 +116,21 @@ public class ProjectSummaryRulesTests
     }
 
     [Fact]
-    public void Documents_TrackedIsEveryTypeButNotRequired_TypesWithoutADocumentCount()
+    public void WorkItems_ByCategory_AndOverdueOnlyWhenNotFinished()
     {
-        var summary = ProjectSummaryRules.Documents(13,
+        var today = new DateOnly(2026, 12, 2);
+        var summary = ProjectSummaryRules.WorkItems(
         [
-            new SummaryDocumentRow(DocumentStatus.Approved),
-            new SummaryDocumentRow(DocumentStatus.Approved),
-            new SummaryDocumentRow(DocumentStatus.InProgress),
-            new SummaryDocumentRow(DocumentStatus.NotRequired),
-        ]);
+            new SummaryWorkItemRow(WorkItemStatus.Backlog, null),
+            new SummaryWorkItemRow(WorkItemStatus.Todo, today.AddDays(-1)),       // overdue
+            new SummaryWorkItemRow(WorkItemStatus.InProgress, today),             // due today: not overdue
+            new SummaryWorkItemRow(WorkItemStatus.InReview, today.AddDays(-5)),  // overdue
+            new SummaryWorkItemRow(WorkItemStatus.Done, today.AddDays(-5)),      // finished: not overdue
+            new SummaryWorkItemRow(WorkItemStatus.Canceled, today.AddDays(-5)),
+            new SummaryWorkItemRow(WorkItemStatus.Duplicate, null),
+        ], today);
 
-        Assert.Equal(new DocumentSummaryDto(Approved: 2, Tracked: 12), summary);
+        Assert.Equal(new WorkItemSummaryDto(Waiting: 1, NotStarted: 1, Started: 2, Completed: 1, Canceled: 2, Overdue: 2), summary);
     }
 
     // ---- Workload ----

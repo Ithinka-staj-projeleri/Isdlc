@@ -15,7 +15,6 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
     private const string OpenIssueEntity = "OpenIssue";
     private const string MeetingEntity = "Meeting";
     private const string RequirementEntity = "Requirement";
-    private const string ProjectDocumentEntity = "ProjectDocument";
     private const string RiskEntity = "Risk";
     private const string WorkItemEntity = "WorkItem";
     private const string MilestoneEntity = "Milestone";
@@ -140,9 +139,7 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
             .ToList();
 
         var userIds = IdsOf(AuditChangeReader.UserFields.Contains);
-        var stepIds = IdsOf(name => name == AuditChangeReader.StepField);
         var meetingIds = IdsOf(name => name == AuditChangeReader.MeetingField);
-        var documentTypeIds = IdsOf(name => name == AuditChangeReader.DocumentTypeField);
         var labelIds = IdsOf(name => name == AuditChangeReader.LabelField);
         var milestoneIds = IdsOf(name => name == AuditChangeReader.MilestoneField);
         var workItemIds = IdsOf(AuditChangeReader.WorkItemFields.Contains);
@@ -150,12 +147,8 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
         return new ReferenceNames(
             Users: userIds.Count == 0 ? [] : await dbContext.Users.AsNoTracking()
                 .Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken),
-            Steps: stepIds.Count == 0 ? [] : await dbContext.ProcessSteps.AsNoTracking()
-                .Where(s => stepIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Code, cancellationToken),
             Meetings: meetingIds.Count == 0 ? [] : await dbContext.Meetings.AsNoTracking()
                 .Where(m => meetingIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Code, cancellationToken),
-            DocumentTypes: documentTypeIds.Count == 0 ? [] : await dbContext.DocumentTypes.AsNoTracking()
-                .Where(d => documentTypeIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken),
             Labels: labelIds.Count == 0 ? [] : await dbContext.Labels.AsNoTracking()
                 .Where(l => labelIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.Name, cancellationToken),
             Milestones: milestoneIds.Count == 0 ? [] : await dbContext.Milestones.AsNoTracking()
@@ -228,23 +221,12 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
                 .Where(x => attachmentIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.FileName, cancellationToken));
         }
 
-        if (IdsOf(ProjectDocumentEntity) is { Count: > 0 } documentIds)
-        {
-            // Projected first: ToDictionaryAsync's selectors run in memory, where DocumentType is not loaded.
-            Add(ProjectDocumentEntity, await dbContext.ProjectDocuments.AsNoTracking()
-                .Where(d => documentIds.Contains(d.Id))
-                .Select(d => new { d.Id, d.DocumentType.Name })
-                .ToDictionaryAsync(d => d.Id, d => d.Name, cancellationToken));
-        }
-
         return codes;
     }
 
     private sealed record ReferenceNames(
         Dictionary<int, string> Users,
-        Dictionary<int, string> Steps,
         Dictionary<int, string> Meetings,
-        Dictionary<int, string> DocumentTypes,
         Dictionary<int, string> Labels,
         Dictionary<int, string> Milestones,
         Dictionary<int, string> WorkItems)
@@ -267,9 +249,7 @@ public class AuditService(IApplicationDbContext dbContext) : IAuditService
             var names = field switch
             {
                 _ when AuditChangeReader.UserFields.Contains(field) => Users,
-                AuditChangeReader.StepField => Steps,
                 AuditChangeReader.MeetingField => Meetings,
-                AuditChangeReader.DocumentTypeField => DocumentTypes,
                 AuditChangeReader.LabelField => Labels,
                 AuditChangeReader.MilestoneField => Milestones,
                 _ when AuditChangeReader.WorkItemFields.Contains(field) => WorkItems,

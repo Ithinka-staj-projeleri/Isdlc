@@ -5,7 +5,6 @@ using Isdlc.Application.Search.Dtos;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Domain.Meetings;
 using Isdlc.Domain.OpenIssues;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
@@ -102,7 +101,7 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_ProjectNamePart_FindsProjectIgnoringCase()
     {
         var word = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         await SetProjectAsync(projectId, name: $"Bayi portalı {word}");
 
         var result = await SearchAsync($"  {word.ToUpperInvariant()} ");
@@ -117,14 +116,14 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_ProjectCode_MatchesExactlyAndFindsTheAddOns()
     {
         var code = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         await SetProjectAsync(projectId, code: code);
 
-        var addOnId = await TestProjects.CreateAsync(database, null, flowCode: ProcessFlowCodes.AddOn);
+        var addOnId = await TestProjects.CreateAsync(database);
         await SetProjectAsync(addOnId, code: $"{code} / EG-01", parentProjectId: projectId);
 
         // "14" does not find "114": a longer Proje No that only contains the text.
-        var otherId = await TestProjects.CreateAsync(database, "1");
+        var otherId = await TestProjects.CreateAsync(database);
         await SetProjectAsync(otherId, code: $"{code}1");
 
         var result = await SearchAsync(code);
@@ -136,7 +135,7 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_ImprovementProposal_IsInItsOwnGroupOnly()
     {
         var word = NewWord();
-        var proposalId = await TestProjects.CreateAsync(database, null, flowCode: ProcessFlowCodes.ProcessImprovement);
+        var proposalId = await TestProjects.CreateAsync(database, kind: ProjectKind.Improvement);
         await SetProjectAsync(proposalId, name: $"Toplantı notları {word}");
 
         var result = await SearchAsync(word);
@@ -151,7 +150,7 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_RecordTitles_FindEachKindWithItsProject()
     {
         var word = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         var project = await TestProjects.GetAsync(database, projectId);
         var analystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
 
@@ -195,7 +194,7 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_RecordCode_FindsTheRecord()
     {
         var code = NewWord()[..8];
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         var issueId = await AddOpenIssueAsync(projectId, "Kodla aranan açık konu", code: code);
 
         var result = await SearchAsync(code);
@@ -207,7 +206,7 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_LongMeetingAgenda_TitleIsCutTo200Characters()
     {
         var word = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         var analystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
         await using (var scope = database.CreateScope())
         {
@@ -231,7 +230,7 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_MoreThanFiveMatches_ReturnsFiveOpenOnesFirstAndTheTotal()
     {
         var word = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var openIds = new List<int>();
         for (var i = 1; i <= 5; i++)
@@ -253,11 +252,11 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_ClosedProject_IsFoundAfterTheActiveOnes()
     {
         var word = NewWord();
-        var closedId = await TestProjects.CreateAsync(database, null, ProjectStatus.Closed);
+        var closedId = await TestProjects.CreateAsync(database, ProjectStatus.Closed);
         await SetProjectAsync(closedId, name: $"Eski proje {word}");
-        var activeId = await TestProjects.CreateAsync(database, "1");
+        var activeId = await TestProjects.CreateAsync(database);
         await SetProjectAsync(activeId, name: $"Yeni proje {word}");
-        var postponedId = await TestProjects.CreateAsync(database, null, ProjectStatus.Postponed);
+        var postponedId = await TestProjects.CreateAsync(database, ProjectStatus.Postponed);
         await SetProjectAsync(postponedId, name: $"Ertelenen proje {word}");
 
         var result = await SearchAsync(word);
@@ -290,7 +289,7 @@ public class SearchServiceTests(DatabaseFixture database)
     {
         // S1: descriptions and notes are not searched; only codes, titles, the customer and the agenda.
         var word = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         await using (var scope = database.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
@@ -313,7 +312,7 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_CustomerName_FindsTheProject()
     {
         var word = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         await using (var scope = database.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
@@ -340,7 +339,7 @@ public class SearchServiceTests(DatabaseFixture database)
         // A unique code that is still a number: "SI-<letters>" would count as the highest proposal code ("longer first")
         // and leave every later proposal of the shared database without a number (409).
         var code = $"SI-{Random.Shared.Next(900_000_000, 999_999_999)}";
-        var proposalId = await TestProjects.CreateAsync(database, null, flowCode: ProcessFlowCodes.ProcessImprovement);
+        var proposalId = await TestProjects.CreateAsync(database, kind: ProjectKind.Improvement);
         await SetProjectAsync(proposalId, code: code);
 
         var result = await SearchAsync(code);
@@ -353,7 +352,7 @@ public class SearchServiceTests(DatabaseFixture database)
     {
         // S5: a newer closed risk and a newer cancelled requirement come after the older open ones.
         var word = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         var analystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
         int openRiskId, closedRiskId, openRequirementId, cancelledRequirementId;
         await using (var scope = database.CreateScope())
@@ -395,7 +394,7 @@ public class SearchServiceTests(DatabaseFixture database)
     public async Task Search_Meetings_LatestMeetingDateFirstNotTheLatestRecord()
     {
         var word = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         var analystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
         int laterMeetingId, earlierMeetingId;
         await using (var scope = database.CreateScope())
@@ -429,7 +428,7 @@ public class SearchServiceTests(DatabaseFixture database)
     {
         // Faz 6: Deneme's project and open issue are found only by Deneme.
         var word = NewWord();
-        var projectId = await TestProjects.CreateAsync(database, "5", tenantId: database.DenemeId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
         await using (var scope = database.CreateScope(database.DenemeId))
         {
             var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();

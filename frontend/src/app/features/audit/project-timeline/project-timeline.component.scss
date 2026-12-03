@@ -65,7 +65,8 @@
     background: var(--muted);
 }
 
-.kind-Step .dot { background: var(--accent); }
+.kind-Status .dot { background: var(--accent); }
+.kind-WorkItemCompleted .dot { background: var(--ok); }
 .kind-Meeting .dot { background: var(--info); }
 .kind-Decision .dot { background: var(--warn); }
 .kind-RequirementApproved .dot { background: var(--ok); }

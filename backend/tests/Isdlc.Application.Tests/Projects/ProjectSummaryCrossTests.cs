@@ -2,7 +2,6 @@ using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Projects;
 using Isdlc.Application.Projects.Dtos;
 using Isdlc.Application.Tests.Common;
-using Isdlc.Domain.Documents;
 using Isdlc.Domain.OpenIssues;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.Requirements;
@@ -71,7 +70,7 @@ public class ProjectSummaryCrossTests(DatabaseFixture database)
     [Fact]
     public async Task OpenIssues_DueToday_IsNotOverdue_InProgressPastDue_Is()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
         await AddAsync(db => db.OpenIssues.AddRange(
             Issue(projectId, "AK-001", due: Today),                                                   // due today: not late yet
             Issue(projectId, "AK-002", OpenIssueStatus.InProgress, due: Today.AddDays(-1)),           // late
@@ -86,7 +85,7 @@ public class ProjectSummaryCrossTests(DatabaseFixture database)
     [Fact]
     public async Task OpenIssues_ClosedLast30Days_From30DaysAgoOnly()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
         await AddAsync(db => db.OpenIssues.AddRange(
             Issue(projectId, "AK-001", OpenIssueStatus.Closed, closedAt: Noon.AddDays(-30)),          // the first counted day
             Issue(projectId, "AK-002", OpenIssueStatus.Closed, closedAt: Noon.AddDays(-31)),          // a day too early
@@ -100,7 +99,7 @@ public class ProjectSummaryCrossTests(DatabaseFixture database)
     [Fact]
     public async Task OpenIssues_ByType_EveryTypeInEnumOrder_ZerosIncluded_ClosedLeftOut()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
         await AddAsync(db => db.OpenIssues.AddRange(
             Issue(projectId, "AK-001", type: OpenIssueType.Decision),
             Issue(projectId, "AK-002", type: OpenIssueType.Decision),
@@ -120,7 +119,7 @@ public class ProjectSummaryCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Risks_SeverityBoundaries_MonitoringIsFollowed_ClosedApart()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
         var ownerId = await TestProjects.UserIdAsync(database, TestProjects.Developer);
         await AddAsync(db => db.Risks.AddRange(
             Risk(projectId, "RSK-001", 2, 3, ownerId),                                  // 6: low (7 needs an impact over 5)
@@ -137,7 +136,7 @@ public class ProjectSummaryCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Requirements_EveryStatusCounted_CancelledToo()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
         RequirementStatus[] statuses =
             [RequirementStatus.Draft, RequirementStatus.InReview, RequirementStatus.InReview, RequirementStatus.Approved, RequirementStatus.Cancelled];
         await AddAsync(db => db.Requirements.AddRange(statuses.Select((status, i) => new Requirement
@@ -150,32 +149,12 @@ public class ProjectSummaryCrossTests(DatabaseFixture database)
             (await SummaryAsync(projectId)).Requirements);
     }
 
-    [Fact]
-    public async Task Documents_NotRequiredLeavesTracking_OnlyApprovedCountsAsApproved()
-    {
-        var projectId = await TestProjects.CreateAsync(database, "12");
-        List<int> typeIds;
-        await using (var scope = database.CreateScope())
-        {
-            typeIds = await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>().DocumentTypes
-                .OrderBy(t => t.Id).Select(t => t.Id).ToListAsync();
-        }
-
-        await AddAsync(db => db.ProjectDocuments.AddRange(
-            new ProjectDocument { ProjectId = projectId, DocumentTypeId = typeIds[0], Status = DocumentStatus.Approved },
-            new ProjectDocument { ProjectId = projectId, DocumentTypeId = typeIds[1], Status = DocumentStatus.InReview },
-            new ProjectDocument { ProjectId = projectId, DocumentTypeId = typeIds[2], Status = DocumentStatus.NotRequired },
-            new ProjectDocument { ProjectId = projectId, DocumentTypeId = typeIds[3], Status = DocumentStatus.NotRequired }));
-
-        Assert.Equal(new DocumentSummaryDto(Approved: 1, Tracked: typeIds.Count - 2), (await SummaryAsync(projectId)).Documents);
-    }
-
     // ---- Workload (F1-4) ----
 
     [Fact]
     public async Task Workload_UserAndOutsidePersonWithTheSameName_AreTwoRows()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
         var analystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
         await AddAsync(db => db.OpenIssues.AddRange(
             Issue(projectId, "AK-001", ownerUserId: analystId),
@@ -192,7 +171,7 @@ public class ProjectSummaryCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Workload_OrderBusiestThenMostOverdueThenNameInTurkish()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
         await AddAsync(db => db.OpenIssues.AddRange(
             Issue(projectId, "AK-001", ownerName: "Tolga"),
             Issue(projectId, "AK-002", ownerName: "Şule"),                                  // Ş comes before T in Turkish
@@ -215,7 +194,7 @@ public class ProjectSummaryCrossTests(DatabaseFixture database)
     [InlineData(ProjectStatus.Postponed)]
     public async Task Get_ProjectNotActive_IsStillSummarized(ProjectStatus status)
     {
-        var projectId = await TestProjects.CreateAsync(database, null, status);
+        var projectId = await TestProjects.CreateAsync(database, status);
         await AddAsync(db => db.OpenIssues.Add(Issue(projectId, "AK-001", due: Today.AddDays(-2))));
 
         var issues = (await SummaryAsync(projectId)).OpenIssues;

@@ -1,18 +1,16 @@
-using Isdlc.Application.Identity;
 using Isdlc.Application.Assessment;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Dashboard;
 using Isdlc.Application.Dashboard.Dtos;
-using Isdlc.Application.Process;
 using Isdlc.Application.Risks;
-using Isdlc.Domain.Assessment;
-using Isdlc.Domain.Risks;
 using Isdlc.Application.Tests.Common;
+using Isdlc.Domain.Assessment;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.OpenIssues;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
+using Isdlc.Domain.Risks;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,7 +19,8 @@ namespace Isdlc.Application.Tests.Dashboard;
 /// <summary>
 /// The dashboard on a real database. All tests share one database, so "all projects" numbers change as other
 /// tests add projects. Each test therefore creates its own users and projects and checks the user's own lists
-/// and the "mine" scope, which only they can affect. Expectations: docs/dashboard-api.md
+/// and the "mine" scope, which only they can affect. Expectations: docs/dashboard-api.md; Faz 8 (statuses and work
+/// items in place of steps and stages): docs/work-items.md → 9.
 /// </summary>
 [Collection("Database")]
 public class DashboardServiceTests(DatabaseFixture database)
@@ -56,10 +55,10 @@ public class DashboardServiceTests(DatabaseFixture database)
 
     /// <summary>A new project with the given analyst / project manager (null: nobody assigned).</summary>
     private async Task<int> NewProjectAsync(
-        string? stepCode, int? analystId, int? managerId = null,
-        ProjectStatus status = ProjectStatus.Active, DateOnly? dueDate = null)
+        int? analystId, int? managerId = null, ProjectStatus status = ProjectStatus.Active, DateOnly? dueDate = null,
+        RequestSource source = RequestSource.Internal)
     {
-        var projectId = await TestProjects.CreateAsync(database, stepCode, status);
+        var projectId = await TestProjects.CreateAsync(database, status, source);
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         var project = await db.Projects.SingleAsync(p => p.Id == projectId);
@@ -68,21 +67,6 @@ public class DashboardServiceTests(DatabaseFixture database)
         project.DueDate = dueDate;
         await db.SaveChangesAsync();
         return projectId;
-    }
-
-    private async Task AddStepRecordAsync(int projectId, string stepCode, DateTime performedAt, int performedById)
-    {
-        await using var scope = database.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        db.StepRecords.Add(new StepRecord
-        {
-            ProjectId = projectId,
-            ProcessStepId = await TestProjects.StepIdAsync(database, stepCode),
-            Action = StepAction.Completed,
-            PerformedById = performedById,
-            PerformedAt = performedAt,
-        });
-        await db.SaveChangesAsync();
     }
 
     private async Task<int> AddOpenIssueAsync(
@@ -106,6 +90,21 @@ public class DashboardServiceTests(DatabaseFixture database)
         return issue.Id;
     }
 
+    /// <summary>A work item, then its status changed as a user would: the change is in the audit log.</summary>
+    private async Task<int> ItemMovedToAsync(int projectId, string title, params WorkItemStatus[] statuses)
+    {
+        var id = await TestWorkItems.CreateAsync(database, projectId, title);
+        foreach (var status in statuses)
+        {
+            await using var scope = database.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+            (await db.WorkItems.SingleAsync(w => w.Id == id)).Status = status;
+            await db.SaveChangesAsync();
+        }
+
+        return id;
+    }
+
     // ---- Who is signed in ----
 
     [Fact]
@@ -114,162 +113,125 @@ public class DashboardServiceTests(DatabaseFixture database)
         await Assert.ThrowsAsync<ForbiddenException>(() => AsAsync(null));
     }
 
-    // ---- My waiting steps (decisions 2 and 3) ----
+    // ---- My work items (Faz 8, in place of my waiting steps) ----
 
     [Fact]
-    public async Task MyWaitingSteps_AnalystStep_OnlyTheAssignedAnalystSeesIt()
+    public async Task MyWorkItems_AssignedNotFinishedOnOpenProjects_OverdueFirst()
     {
-        var mine = await NewUserAsync(Permission.Analysis);
+        var me = await NewUserAsync(Permission.Analysis);
         var other = await NewUserAsync(Permission.Analysis);
-        var projectId = await NewProjectAsync("6", analystId: mine);
+        var projectId = await NewProjectAsync(analystId: null);
+        var postponedId = await NewProjectAsync(analystId: null, status: ProjectStatus.Postponed);
 
-        await WaitingSinceLongAgoAsync(projectId, "4");
+        var noDue = await TestWorkItems.CreateAsync(database, projectId, "Tarihsiz", assigneeIds: [me, other]);
+        var late = await TestWorkItems.CreateAsync(database, projectId, "Geciken", status: WorkItemStatus.InProgress, assigneeIds: [me]);
+        await SetDueAsync(late, Today.AddDays(-2));
+        await TestWorkItems.CreateAsync(database, projectId, "Bitti", status: WorkItemStatus.Done, assigneeIds: [me]);
+        await TestWorkItems.CreateAsync(database, projectId, "Başkasının", assigneeIds: [other]);
+        await TestWorkItems.CreateAsync(database, postponedId, "Ertelenen projede", assigneeIds: [me]);
 
-        var forMine = await AsAsync(mine);
-        var forOther = await AsAsync(other);
+        var dashboard = await AsAsync(me);
 
-        // Unassigned projects of other tests are shown to every analyst too (decision 3), so look for this one.
-        var item = Assert.Single(forMine.MyWaitingSteps.Items, x => x.Project.Id == projectId);
-        Assert.Equal("6", item.Step.Code);
-        Assert.Equal(1, item.Step.StageOrder);
-        Assert.False(item.IsApproval);
-        Assert.DoesNotContain(forOther.MyWaitingSteps.Items, x => x.Project.Id == projectId);
+        Assert.Equal(2, dashboard.Summary.MyOpenWorkItems);
+        Assert.Equal([late, noDue], dashboard.MyWorkItems.Items.Select(x => x.Id));
+        Assert.True(dashboard.MyWorkItems.Items[0].IsOverdue);
+        Assert.Equal(WorkItemStatus.InProgress, dashboard.MyWorkItems.Items[0].Status);
     }
 
     [Fact]
-    public async Task MyWaitingSteps_NoAnalystAssigned_EveryAnalystSeesIt()
+    public async Task MyWorkItems_WaitingForAnUnfinishedItem_IsBlocked()
     {
-        var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await NewProjectAsync("14", analystId: null);
-        await WaitingSinceLongAgoAsync(projectId, "14");
+        var me = await NewUserAsync(Permission.Analysis);
+        var projectId = await NewProjectAsync(analystId: null);
+        var first = await TestWorkItems.CreateAsync(database, projectId, "Önce");
+        var second = await TestWorkItems.CreateAsync(database, projectId, "Sonra", assigneeIds: [me]);
+        await TestWorkItems.LinkAsync(database, second, waitsForId: first);
 
-        Assert.True(await IsWaitingForAsync(analyst, projectId));
+        var item = Assert.Single((await AsAsync(me)).MyWorkItems.Items);
+
+        Assert.Equal(second, item.Id);
+        Assert.True(item.IsBlocked);
     }
 
-    [Fact]
-    public async Task MyWaitingSteps_ProjectManagerStep_OnlyTheAssignedManagerSeesIt()
-    {
-        var mine = await NewUserAsync(Permission.ProjectManagement);
-        var other = await NewUserAsync(Permission.ProjectManagement);
-        var projectId = await NewProjectAsync("12", analystId: null, managerId: mine);
-        await WaitingSinceLongAgoAsync(projectId, "12");
-
-        Assert.True(await IsWaitingForAsync(mine, projectId));
-        Assert.False(await IsWaitingForAsync(other, projectId));
-    }
-
-    [Fact]
-    public async Task MyWaitingSteps_ApprovalStep_ShownToTheApproverPermissionNotTheResponsiblePermission()
-    {
-        var analyst = await NewUserAsync(Permission.Analysis);
-        var manager = await NewUserAsync(Permission.Approval);
-        var projectId = await NewProjectAsync("10", analystId: analyst);
-        await WaitingSinceLongAgoAsync(projectId, "9");
-
-        // 10 is the sales representative's step, but its approver is the department manager: only the manager can act on it.
-        Assert.False(await IsWaitingForAsync(analyst, projectId));
-        var item = await WaitingItemAsync(manager, projectId);
-        Assert.True(item.IsApproval);
-        Assert.True(item.IsDecision);
-    }
-
-    [Fact]
-    public async Task MyWaitingSteps_ProjectNotActive_IsNotShown()
-    {
-        var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await NewProjectAsync(null, analystId: analyst, status: ProjectStatus.Lost);
-
-        var dashboard = await AsAsync(analyst);
-
-        Assert.DoesNotContain(dashboard.MyWaitingSteps.Items, x => x.Project.Id == projectId);
-        Assert.Equal(dashboard.MyWaitingSteps.TotalCount, dashboard.Summary.MyWaitingSteps);
-    }
-
-    [Fact]
-    public async Task MyWaitingSteps_LongestWaitingFirst_FromTheLastProcessRecord()
-    {
-        var analyst = await NewUserAsync(Permission.Analysis);
-        var newer = await NewProjectAsync("6", analystId: analyst);
-        var older = await NewProjectAsync("14", analystId: analyst);
-        await AddStepRecordAsync(newer, "6", new DateTime(2000, 1, 3, 9, 0, 0, DateTimeKind.Utc), analyst);
-        await AddStepRecordAsync(older, "14", new DateTime(2000, 1, 1, 9, 0, 0, DateTimeKind.Utc), analyst);
-
-        var dashboard = await AsAsync(analyst);
-
-        // Only this test's projects; unassigned projects of other tests may be listed too (decision 3).
-        var mine = dashboard.MyWaitingSteps.Items.Where(x => x.Project.Id == newer || x.Project.Id == older).ToList();
-        Assert.Equal([older, newer], mine.Select(x => x.Project.Id));
-        Assert.Equal(2, mine[0].WaitingDays - mine[1].WaitingDays);
-        Assert.Equal(new DateTime(2000, 1, 1, 9, 0, 0, DateTimeKind.Utc), mine[0].WaitingSince);
-    }
-
-    [Fact]
-    public async Task MyWaitingSteps_EveryItem_IsAllowedByTheProcessRule()
-    {
-        var manager = await NewUserAsync(Permission.Approval);
-        await NewProjectAsync("10", analystId: null);
-        await NewProjectAsync("10", analystId: null);
-
-        var dashboard = await AsAsync(manager, DashboardScope.All);
-
-        // The dashboard query and ProcessProgress.CanActOnStep must agree on every row.
-        await using var scope = database.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        var stepIds = dashboard.MyWaitingSteps.Items.Select(x => x.Step.Id).ToList();
-        var steps = await db.ProcessSteps.Where(s => stepIds.Contains(s.Id)).ToListAsync();
-        Assert.NotEmpty(steps);
-        Assert.All(steps, s => Assert.True(ProcessProgress.CanActOnStep(
-            new StepPermissionInfo(s.IsDecision, s.ResponsiblePermission, s.ApproverPermission),
-            new UserAccess(0, new HashSet<Permission> { Permission.Approval }, []))));
-    }
-
-    // ---- Summary and stages ("mine" scope) ----
+    // ---- Summary and statuses ("mine" scope) ----
 
     [Fact]
     public async Task Summary_Mine_CountsOnlyTheUsersProjects()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
         var manager = await NewUserAsync(Permission.ProjectManagement);
-        await NewProjectAsync("1", analystId: analyst);                                   // request, stage 1
-        await NewProjectAsync("10", analystId: analyst);                                    // request, stage 2
-        await NewProjectAsync("12", analystId: null, managerId: analyst);                   // project, stage 3 (the user as its manager)
-        await NewProjectAsync("14", analystId: analyst, dueDate: Today.AddDays(-1));        // project, stage 3, late
-        await NewProjectAsync(null, analystId: analyst, status: ProjectStatus.Closed);
-        await NewProjectAsync(null, analystId: analyst, status: ProjectStatus.Lost);
-        await NewProjectAsync("12", analystId: null, managerId: manager);                   // not the analyst's
+        await NewProjectAsync(analystId: analyst, status: ProjectStatus.UnderReview);
+        await NewProjectAsync(analystId: analyst, status: ProjectStatus.UnderReview);
+        await NewProjectAsync(analystId: analyst, status: ProjectStatus.Planned);
+        await NewProjectAsync(analystId: null, managerId: analyst);                         // the user as its manager
+        await NewProjectAsync(analystId: analyst, dueDate: Today.AddDays(-1));              // late
+        await NewProjectAsync(analystId: analyst, status: ProjectStatus.Closed, dueDate: Today.AddDays(-9)); // finished: never late
+        await NewProjectAsync(analystId: analyst, status: ProjectStatus.Lost);
+        await NewProjectAsync(analystId: null, managerId: manager);                         // not the analyst's
 
         var dashboard = await AsAsync(analyst);
 
         Assert.Equal(DashboardScope.Mine, dashboard.Scope);
         Assert.Equal(2, dashboard.Summary.WaitingRequests);
-        Assert.Equal(2, dashboard.Summary.ActiveProjects);
+        Assert.Equal(3, dashboard.Summary.ActiveProjects);
         Assert.Equal(1, dashboard.Summary.OverdueProjects);
         Assert.Equal(new FinishedThisYearDto(1, 1, 0, 0), dashboard.Summary.FinishedThisYear);
-        Assert.Equal(4, dashboard.Stages.Count);
-        Assert.Equal([1, 2, 3, 4], dashboard.Stages.Select(s => s.StageOrder));
-        Assert.Equal([1, 1, 2, 0], dashboard.Stages.Select(s => s.Count));
+
+        // Every status, empty ones too, by category: Değerlendirmede first.
+        Assert.Equal(Enum.GetValues<ProjectStatus>().Length, dashboard.Statuses.Count);
+        Assert.Equal(ProjectStatus.UnderReview, dashboard.Statuses[0].Status);
+        int CountOf(ProjectStatus s) => dashboard.Statuses.Single(x => x.Status == s).Count;
+        Assert.Equal((2, 1, 2, 1, 1, 0), (CountOf(ProjectStatus.UnderReview), CountOf(ProjectStatus.Planned),
+            CountOf(ProjectStatus.Active), CountOf(ProjectStatus.Closed), CountOf(ProjectStatus.Lost), CountOf(ProjectStatus.Rejected)));
     }
 
     [Fact]
     public async Task Summary_FinishedLastYear_IsNotCounted()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await NewProjectAsync(null, analystId: analyst, status: ProjectStatus.Rejected);
-        await AddStepRecordAsync(projectId, "4", new DateTime(DateTime.UtcNow.Year - 1, 6, 1, 9, 0, 0, DateTimeKind.Utc), analyst);
+        var projectId = await NewProjectAsync(analystId: analyst, status: ProjectStatus.Rejected);
+        var lastYear = new DateTime(DateTime.UtcNow.Year - 1, 6, 1, 9, 0, 0, DateTimeKind.Utc);
+        await using (var scope = database.CreateScope())
+        {
+            // Straight to the database: saving through EF would set UpdatedAt to now.
+            await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>().Projects
+                .Where(p => p.Id == projectId)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, lastYear).SetProperty(p => p.UpdatedAt, lastYear));
+        }
 
         var dashboard = await AsAsync(analyst);
 
         Assert.Equal(new FinishedThisYearDto(0, 0, 0, 0), dashboard.Summary.FinishedThisYear);
     }
 
+    [Fact]
+    public async Task WorkItems_Mine_OpenProjectsByCategory()
+    {
+        var analyst = await NewUserAsync(Permission.Analysis);
+        var projectId = await NewProjectAsync(analystId: analyst);
+        var closedId = await NewProjectAsync(analystId: analyst, status: ProjectStatus.Closed);
+        await TestWorkItems.CreateAsync(database, projectId);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.Todo);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.InProgress);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.InReview);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.Done);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.Duplicate);
+        await TestWorkItems.CreateAsync(database, closedId, status: WorkItemStatus.Todo);   // closed project: not counted
+
+        var dashboard = await AsAsync(analyst);
+
+        Assert.Equal(new WorkItemCategoryCountsDto(Waiting: 1, NotStarted: 1, Started: 2, Completed: 1, Canceled: 1),
+            dashboard.WorkItems);
+    }
+
     // ---- Open issues ----
 
     [Fact]
-    public async Task MyOpenIssues_NotClosedOnActiveProjects_OverdueFirst()
+    public async Task MyOpenIssues_NotClosedOnOpenProjects_OverdueFirst()
     {
-        var owner = await NewUserAsync(Permission.Development);
-        var projectId = await NewProjectAsync("14", analystId: null);
-        var closedProjectId = await NewProjectAsync(null, analystId: null, status: ProjectStatus.Closed);
+        var owner = await NewUserAsync(Permission.Analysis);
+        var projectId = await NewProjectAsync(analystId: null, status: ProjectStatus.UnderReview);
+        var closedProjectId = await NewProjectAsync(analystId: null, status: ProjectStatus.Closed);
         var noDue = await AddOpenIssueAsync(projectId, "AK-001", owner, null);
         var later = await AddOpenIssueAsync(projectId, "AK-002", owner, Today.AddDays(5));
         var late = await AddOpenIssueAsync(projectId, "AK-003", owner, Today.AddDays(-1));
@@ -281,16 +243,16 @@ public class DashboardServiceTests(DatabaseFixture database)
         Assert.Equal(3, dashboard.MyOpenIssues.TotalCount);
         Assert.Equal([late, later, noDue], dashboard.MyOpenIssues.Items.Select(x => x.Id));
         Assert.True(dashboard.MyOpenIssues.Items[0].IsOverdue);
-        Assert.Equal("Test Development", dashboard.MyOpenIssues.Items[0].Owner.Name);
+        Assert.Equal("Test Analysis", dashboard.MyOpenIssues.Items[0].Owner.Name);
     }
 
     [Fact]
-    public async Task OverdueOpenIssues_Mine_OnlyActiveProjectsAndNotClosed()
+    public async Task OverdueOpenIssues_Mine_OnlyOpenProjectsAndNotClosed()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var owner = await NewUserAsync(Permission.Development);
-        var projectId = await NewProjectAsync("14", analystId: analyst);
-        var closedProjectId = await NewProjectAsync(null, analystId: analyst, status: ProjectStatus.Closed);
+        var owner = await NewUserAsync(Permission.Analysis);
+        var projectId = await NewProjectAsync(analystId: analyst);
+        var closedProjectId = await NewProjectAsync(analystId: analyst, status: ProjectStatus.Closed);
         var oldest = await AddOpenIssueAsync(projectId, "AK-001", owner, Today.AddDays(-10));
         var late = await AddOpenIssueAsync(projectId, "AK-002", owner, Today.AddDays(-1));
         await AddOpenIssueAsync(projectId, "AK-003", owner, Today);                                 // due today: not late
@@ -308,9 +270,9 @@ public class DashboardServiceTests(DatabaseFixture database)
     [Fact]
     public async Task MyOpenIssuesDueThisWeek_MineNotClosed_FromTodayToSunday()
     {
-        var me = await NewUserAsync(Permission.Development);
-        var someoneElse = await NewUserAsync(Permission.Development);
-        var projectId = await NewProjectAsync("15", analystId: null);
+        var me = await NewUserAsync(Permission.Analysis);
+        var someoneElse = await NewUserAsync(Permission.Analysis);
+        var projectId = await NewProjectAsync(analystId: null);
         var endOfWeek = TeamWorkloadRules.EndOfWeek(Today);
 
         var dueToday = await AddOpenIssueAsync(projectId, "AK-001", me, Today);
@@ -330,37 +292,36 @@ public class DashboardServiceTests(DatabaseFixture database)
     [Fact]
     public async Task MyOpenIssuesDueThisWeek_ClosedProject_IsLeftOut()
     {
-        var me = await NewUserAsync(Permission.Development);
-        var projectId = await NewProjectAsync(null, analystId: null, status: ProjectStatus.Closed);
+        var me = await NewUserAsync(Permission.Analysis);
+        var projectId = await NewProjectAsync(analystId: null, status: ProjectStatus.Closed);
         await AddOpenIssueAsync(projectId, "AK-001", me, Today);
 
         Assert.Equal(0, (await AsAsync(me)).MyOpenIssuesDueThisWeek.TotalCount);
     }
 
     [Fact]
-    public async Task TeamWorkload_ListsTheUserWithTheirOpenIssuesAndWaitingSteps()
+    public async Task TeamWorkload_ListsTheUserWithTheirOpenIssuesAndWorkItems()
     {
-        var developer = await NewUserAsync(Permission.Development);
-        var activeProject = await NewProjectAsync("15", analystId: null);     // step 15: a developer step
-        var closedProject = await NewProjectAsync(null, analystId: null, status: ProjectStatus.Closed);
-        await AddOpenIssueAsync(activeProject, "AK-001", developer, Today.AddDays(-2));
-        await AddOpenIssueAsync(activeProject, "AK-002", developer, null, OpenIssueStatus.InProgress);
-        await AddOpenIssueAsync(activeProject, "AK-003", developer, null, OpenIssueStatus.Closed);
-        await AddOpenIssueAsync(closedProject, "AK-001", developer, Today.AddDays(-2));    // closed project: not counted
+        var member = await NewUserAsync(Permission.Analysis);
+        var openProject = await NewProjectAsync(analystId: null);
+        var closedProject = await NewProjectAsync(analystId: null, status: ProjectStatus.Closed);
+        await AddOpenIssueAsync(openProject, "AK-001", member, Today.AddDays(-2));
+        await AddOpenIssueAsync(openProject, "AK-002", member, null, OpenIssueStatus.InProgress);
+        await AddOpenIssueAsync(openProject, "AK-003", member, null, OpenIssueStatus.Closed);
+        await AddOpenIssueAsync(closedProject, "AK-001", member, Today.AddDays(-2));    // closed project: not counted
+        await TestWorkItems.CreateAsync(database, openProject, assigneeIds: [member]);
 
-        var member = Assert.Single((await AsAsync(developer)).TeamWorkload, w => w.User.Id == developer);
+        var row = Assert.Single((await AsAsync(member)).TeamWorkload, w => w.User.Id == member);
 
-        Assert.Equal([Permission.Development], member.Permissions);
-        Assert.Equal((2, 1), (member.OpenIssues, member.OverdueOpenIssues));
-        // Other tests' projects at developer steps wait for every developer too; this one is among them.
-        Assert.True(member.WaitingSteps >= 1);
+        Assert.Equal([Permission.Analysis], row.Permissions);
+        Assert.Equal((2, 1, 1, 0), (row.OpenIssues, row.OverdueOpenIssues, row.OpenWorkItems, row.OverdueWorkItems));
     }
 
     [Fact]
     public async Task TeamWorkload_SameForEveryScope_InactiveUsersLeftOut()
     {
         var me = await NewUserAsync(Permission.Analysis);
-        var inactive = await NewUserAsync(Permission.Development);
+        var inactive = await NewUserAsync(Permission.Analysis);
         await using (var scope = database.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
@@ -376,39 +337,41 @@ public class DashboardServiceTests(DatabaseFixture database)
         Assert.Contains(all.TeamWorkload, w => w.User.Id == me);
     }
 
-    // ---- Recent activity ----
+    // ---- Recent activity (work item status changes) ----
 
     [Fact]
-    public async Task RecentActivity_Mine_NewestFirstFromTheUsersProjects()
+    public async Task RecentActivity_Mine_NewestStatusChangesFromTheUsersProjects()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await NewProjectAsync("5", analystId: analyst);
-        var otherProjectId = await NewProjectAsync("5", analystId: null);
-        await AddStepRecordAsync(projectId, "1", DateTime.UtcNow.AddHours(-3), analyst);
-        await AddStepRecordAsync(projectId, "2", DateTime.UtcNow.AddHours(-1), analyst);
-        await AddStepRecordAsync(otherProjectId, "1", DateTime.UtcNow, analyst);
+        var projectId = await NewProjectAsync(analystId: analyst);
+        var otherProjectId = await NewProjectAsync(analystId: null);
+        var first = await ItemMovedToAsync(projectId, "Kapsam", WorkItemStatus.Todo);
+        var second = await ItemMovedToAsync(projectId, "Teklif", WorkItemStatus.InProgress, WorkItemStatus.Done);
+        await ItemMovedToAsync(otherProjectId, "Başka", WorkItemStatus.Done);
 
         var dashboard = await AsAsync(analyst);
 
-        Assert.Equal(["2", "1"], dashboard.RecentActivity.Select(x => x.StepCode));
+        Assert.Equal(
+            [(second, WorkItemStatus.Done), (second, WorkItemStatus.InProgress), (first, WorkItemStatus.Todo)],
+            dashboard.RecentActivity.Select(x => (x.WorkItemId, x.Status)));
         Assert.All(dashboard.RecentActivity, x => Assert.Equal(projectId, x.Project.Id));
-        Assert.Equal("Test Analysis", dashboard.RecentActivity[0].PerformedBy.FullName);
+        Assert.Equal("Teklif", dashboard.RecentActivity[0].Title);
     }
 
     // ---- High risks (decisions 10 and 11) ----
 
     [Fact]
-    public async Task HighRisks_Mine_OnlyOpenHighRisksOnActiveProjects_HighestScoreFirst()
+    public async Task HighRisks_Mine_OnlyOpenHighRisksOnOpenProjects_HighestScoreFirst()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var owner = await NewUserAsync(Permission.Development);
-        var projectId = await NewProjectAsync("8", analystId: analyst);
-        var closedProjectId = await NewProjectAsync(null, analystId: analyst, status: ProjectStatus.Closed);
+        var owner = await NewUserAsync(Permission.Analysis);
+        var projectId = await NewProjectAsync(analystId: analyst);
+        var closedProjectId = await NewProjectAsync(analystId: analyst, status: ProjectStatus.Closed);
         await AddRiskAsync(projectId, "RSK-001", 3, 5, owner, RiskStatus.Monitoring);  // 15: high (lowest high score)
         await AddRiskAsync(projectId, "RSK-002", 4, 4, owner);                         // 16: high
         await AddRiskAsync(projectId, "RSK-003", 3, 4, owner);                         // 12: medium
         await AddRiskAsync(projectId, "RSK-004", 5, 5, owner, RiskStatus.Closed);      // closed
-        await AddRiskAsync(closedProjectId, "RSK-001", 5, 5, owner);                   // project not active
+        await AddRiskAsync(closedProjectId, "RSK-001", 5, 5, owner);                   // project not open
 
         var dashboard = await AsAsync(analyst);
 
@@ -419,21 +382,21 @@ public class DashboardServiceTests(DatabaseFixture database)
         Assert.Equal(16, first.Score);
         Assert.Equal(RiskSeverity.High, RiskRules.SeverityOf(first.Score));
         Assert.Equal(projectId, first.Project.Id);
-        Assert.Equal("Test Development", first.Owner.FullName);
+        Assert.Equal("Test Analysis", first.Owner.FullName);
         Assert.Equal(RiskStatus.Monitoring, dashboard.HighRisks.Items[1].Status);
     }
 
     // ---- Levels (decision 12) ----
 
     [Fact]
-    public async Task Levels_Mine_CountsActiveRecordsByAppliedLevel()
+    public async Task Levels_Mine_CountsOpenRecordsByAppliedLevel()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        await SetLevelAsync(await NewProjectAsync("6", analystId: analyst), 1);
-        await SetLevelAsync(await NewProjectAsync("6", analystId: analyst), 2);
-        await SetLevelAsync(await NewProjectAsync("14", analystId: analyst), 2);
-        await NewProjectAsync("1", analystId: analyst);                                                  // not set yet
-        await SetLevelAsync(await NewProjectAsync(null, analystId: analyst, status: ProjectStatus.Closed), 3); // not active
+        await SetLevelAsync(await NewProjectAsync(analystId: analyst, status: ProjectStatus.UnderReview), 1);
+        await SetLevelAsync(await NewProjectAsync(analystId: analyst, status: ProjectStatus.Planned), 2);
+        await SetLevelAsync(await NewProjectAsync(analystId: analyst), 2);
+        await NewProjectAsync(analystId: analyst, status: ProjectStatus.UnderReview);                       // not set yet
+        await SetLevelAsync(await NewProjectAsync(analystId: analyst, status: ProjectStatus.Closed), 3);    // not open
 
         var dashboard = await AsAsync(analyst);
 
@@ -447,33 +410,31 @@ public class DashboardServiceTests(DatabaseFixture database)
     // ---- Customer fit queue (decision 13, docs/assessment-api.md → Gösterge paneli) ----
 
     [Fact]
-    public async Task AcceptanceQueue_Mine_OnlyTheCustomerFitStep_WithRatingOnceFullyAnswered()
+    public async Task AcceptanceQueue_Mine_ExternalRequestsUnderReview_WithRatingOnceFullyAnswered()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var notAnswered = await NewProjectAsync("4", analystId: analyst);
-        var fit = await NewProjectAsync("4", analystId: analyst);
-        var conditional = await NewProjectAsync("4", analystId: analyst);
-        var partly = await NewProjectAsync("4", analystId: analyst);
-        var notInQueue = await NewProjectAsync("5", analystId: analyst);
+        var notAnswered = await ExternalRequestAsync(analyst);
+        var fit = await ExternalRequestAsync(analyst);
+        var conditional = await ExternalRequestAsync(analyst);
+        var partly = await ExternalRequestAsync(analyst);
+        var accepted = await NewProjectAsync(analyst, status: ProjectStatus.Active, source: RequestSource.External);
+        var internalRequest = await NewProjectAsync(analyst, status: ProjectStatus.UnderReview);
         await AnswerFitAsync(fit, q => TestQuestionnaires.Points(q, 9));
         await AnswerFitAsync(conditional, q => TestQuestionnaires.Points(q, 7));
         var answeredFive = 0;
         await AnswerFitAsync(partly, q => answeredFive++ < 5 ? TestQuestionnaires.Points(q, 10) : null);
-        await AnswerFitAsync(notInQueue, q => TestQuestionnaires.Points(q, 10));
-        // Longest waiting first: give each a different last process record.
-        await AddStepRecordAsync(notAnswered, "4", new DateTime(2000, 1, 1, 9, 0, 0, DateTimeKind.Utc), analyst);
-        await AddStepRecordAsync(fit, "4", new DateTime(2000, 1, 2, 9, 0, 0, DateTimeKind.Utc), analyst);
-        await AddStepRecordAsync(conditional, "4", new DateTime(2000, 1, 3, 9, 0, 0, DateTimeKind.Utc), analyst);
-        await AddStepRecordAsync(partly, "5", new DateTime(2000, 1, 4, 9, 0, 0, DateTimeKind.Utc), analyst);
+        await AnswerFitAsync(accepted, q => TestQuestionnaires.Points(q, 10));
 
         var dashboard = await AsAsync(analyst);
 
+        // Oldest request first: the order they were opened in.
         Assert.Equal(4, dashboard.AcceptanceQueue.TotalCount);
         Assert.Equal([notAnswered, fit, conditional, partly], dashboard.AcceptanceQueue.Items.Select(x => x.Project.Id));
+        Assert.DoesNotContain(dashboard.AcceptanceQueue.Items, x => x.Project.Id == internalRequest);
         var items = dashboard.AcceptanceQueue.Items;
 
-        Assert.Equal(("4", 0, 10, 0, (CustomerFitRating?)null),
-            (items[0].StepCode, items[0].AnsweredCount, items[0].QuestionCount, items[0].Score, items[0].Rating));
+        Assert.Equal((0, 10, 0, (CustomerFitRating?)null),
+            (items[0].AnsweredCount, items[0].QuestionCount, items[0].Score, items[0].Rating));
         Assert.Equal((10, 90, (CustomerFitRating?)CustomerFitRating.Fit),
             (items[1].AnsweredCount, items[1].Score, items[1].Rating));
         Assert.Equal((70, (CustomerFitRating?)CustomerFitRating.ConditionallyFit), (items[2].Score, items[2].Rating));
@@ -484,7 +445,7 @@ public class DashboardServiceTests(DatabaseFixture database)
     public async Task AcceptanceQueue_MatchesTheSurveyResult()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await NewProjectAsync("4", analystId: analyst);
+        var projectId = await ExternalRequestAsync(analyst);
         var points = new Queue<int>([10, 2, 8, 0, 5, 6, 9, 3, 7, 4]); // 54
         await AnswerFitAsync(projectId, q => TestQuestionnaires.Points(q, points.Dequeue()));
 
@@ -497,12 +458,23 @@ public class DashboardServiceTests(DatabaseFixture database)
 
     // ---- Helpers ----
 
+    private Task<int> ExternalRequestAsync(int analystId) =>
+        NewProjectAsync(analystId, status: ProjectStatus.UnderReview, source: RequestSource.External);
+
     private async Task SetLevelAsync(int projectId, int level)
     {
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         var project = await db.Projects.SingleAsync(p => p.Id == projectId);
         project.Level = level;
+        await db.SaveChangesAsync();
+    }
+
+    private async Task SetDueAsync(int workItemId, DateOnly due)
+    {
+        await using var scope = database.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        (await db.WorkItems.SingleAsync(w => w.Id == workItemId)).DueDate = due;
         await db.SaveChangesAsync();
     }
 
@@ -527,26 +499,4 @@ public class DashboardServiceTests(DatabaseFixture database)
 
     private Task AnswerFitAsync(int projectId, Func<Domain.QuestionBank.Question, Domain.QuestionBank.QuestionOption?> choose) =>
         TestQuestionnaires.AnswerAsync(database, projectId, CustomerFitRules.SetCode, RequestSource.External, choose);
-
-    /// <summary>
-    /// The list shows the 10 longest waiting rows, and other tests leave projects at the same steps.
-    /// A very old process record puts this project first, so the check never depends on them.
-    /// </summary>
-    private async Task WaitingSinceLongAgoAsync(int projectId, string stepCode)
-    {
-        var someone = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
-        await AddStepRecordAsync(projectId, stepCode, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc), someone);
-    }
-
-    private async Task<bool> IsWaitingForAsync(int userId, int projectId)
-    {
-        var dashboard = await AsAsync(userId, DashboardScope.All);
-        return dashboard.MyWaitingSteps.Items.Any(x => x.Project.Id == projectId);
-    }
-
-    private async Task<WaitingStepDto> WaitingItemAsync(int userId, int projectId)
-    {
-        var dashboard = await AsAsync(userId, DashboardScope.All);
-        return Assert.Single(dashboard.MyWaitingSteps.Items, x => x.Project.Id == projectId);
-    }
 }

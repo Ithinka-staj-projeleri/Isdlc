@@ -1,6 +1,6 @@
 using Isdlc.Application.Common.Models;
 using Isdlc.Domain.Meetings;
-using Isdlc.Domain.Process;
+using Isdlc.Domain.Projects;
 
 namespace Isdlc.Application.Audit.Dtos;
 
@@ -8,16 +8,21 @@ namespace Isdlc.Application.Audit.Dtos;
 public enum TimelineEventKind
 {
     Created,
-    Step,
+
+    /// <summary>The project moved to another status (Faz 8); Status is the new one.</summary>
+    Status,
     Meeting,
     Decision,
     RequirementApproved,
     RiskClosed,
+
+    /// <summary>A work item became Tamamlandı (Faz 8).</summary>
+    WorkItemCompleted,
 }
 
 /// <summary>
 /// One event on a project's timeline (GET /api/v1/projects/{projectId}/timeline). Contract: docs/audit-api.md → Zaman çizelgesi.
-/// RecordCode: the step code for a step, the project code for Created, otherwise the record's code.
+/// RecordCode: the project code for Created and Status, otherwise the record's code (GRV-003, TT-002...).
 /// DateOnly: only the day is known (a meeting); the screen does not show a time.
 /// </summary>
 public record TimelineEventDto(
@@ -28,7 +33,6 @@ public record TimelineEventDto(
     int? RecordId,
     string RecordCode,
     string Title,
-    StepAction? StepAction,
-    string? JumpedToStepCode,
+    ProjectStatus? Status, // only for Status: the new status
     MeetingType? MeetingType,
     string? Note);

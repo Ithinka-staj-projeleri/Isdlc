@@ -1,12 +1,11 @@
 using Isdlc.Domain.Common;
-using Isdlc.Domain.Process;
 
 namespace Isdlc.Domain.Projects;
 
 /// <summary>
 /// A filled-in Talep Ret / Erteleme Formu (ISDLC-Form-Analiz-007): why a request was rejected or postponed.
-/// Written together with the StepRecord of the decision and never edited. A request can collect several
-/// (postponed, taken back, then rejected). Contract: docs/process-api.md → "Ret / erteleme kararı".
+/// Written when the project is rejected or postponed (Onay) and never edited; who and when are its audit fields.
+/// A request can collect several (postponed, taken back, then rejected). Contract: docs/work-items.md → 4.7.
 /// </summary>
 public class RequestDecision : AuditableEntity, IAudited, IProjectRecord, ITenantOwned
 {
@@ -17,9 +16,6 @@ public class RequestDecision : AuditableEntity, IAudited, IProjectRecord, ITenan
     public int ProjectId { get; set; }
     public Project Project { get; set; } = null!;
 
-    /// <summary>The process record the decision belongs to (Rejected, Postponed, or the closing "No").</summary>
-    public int StepRecordId { get; set; }
-    public StepRecord StepRecord { get; set; } = null!;
 
     public RequestDecisionKind Decision { get; set; }
 

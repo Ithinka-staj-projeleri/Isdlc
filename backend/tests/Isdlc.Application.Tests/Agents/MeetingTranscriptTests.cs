@@ -34,7 +34,7 @@ public class MeetingTranscriptTests(DatabaseFixture database)
     [Fact]
     public async Task Transcribe_ActiveProject_SendsTheRecordingAndReturnsTheText()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var agent = new FakeAgentClient();
 
         var transcript = await TranscribeAsync(agent, projectId);
@@ -48,7 +48,7 @@ public class MeetingTranscriptTests(DatabaseFixture database)
     [Fact]
     public async Task Transcribe_EmptyFile_IsABusinessRuleAndTheServiceIsNotCalled()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var agent = new FakeAgentClient();
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => TranscribeAsync(agent, projectId, []));
@@ -60,7 +60,7 @@ public class MeetingTranscriptTests(DatabaseFixture database)
     [Fact]
     public async Task Transcribe_ClosedProject_IsAConflict()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, ProjectStatus.Closed);
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Closed);
 
         await Assert.ThrowsAsync<ConflictException>(() => TranscribeAsync(new FakeAgentClient(), projectId));
     }
@@ -68,7 +68,7 @@ public class MeetingTranscriptTests(DatabaseFixture database)
     [Fact]
     public async Task Transcribe_ServiceNotConfigured_Is503()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
 
         await Assert.ThrowsAsync<ServiceUnavailableException>(
             () => TranscribeAsync(new FakeAgentClient { IsConfigured = false }, projectId));
@@ -97,7 +97,7 @@ public class MeetingTranscriptTests(DatabaseFixture database)
     [Fact]
     public async Task Transcribe_NotSignedIn_ThrowsForbiddenAndDoesNotCallTheService()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var agent = new FakeAgentClient();
 
         await Assert.ThrowsAsync<ForbiddenException>(() => TranscribeAsync(agent, projectId, email: null));
@@ -118,7 +118,7 @@ public class MeetingTranscriptTests(DatabaseFixture database)
     [Fact]
     public async Task Transcribe_NoFile_IsABusinessRule()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var userId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
         var agent = new FakeAgentClient();
         await using var scope = database.CreateScope();
@@ -137,7 +137,7 @@ public class MeetingTranscriptTests(DatabaseFixture database)
     [InlineData(ProjectStatus.Postponed)]
     public async Task Transcribe_ProjectNotActive_IsAConflictAndDoesNotCallTheService(ProjectStatus status)
     {
-        var projectId = await TestProjects.CreateAsync(database, null, status);
+        var projectId = await TestProjects.CreateAsync(database, status);
         var agent = new FakeAgentClient();
 
         await Assert.ThrowsAsync<ConflictException>(() => TranscribeAsync(agent, projectId));
@@ -148,7 +148,7 @@ public class MeetingTranscriptTests(DatabaseFixture database)
     [Fact]
     public async Task Transcribe_CutTranscript_PassesOnTruncatedAndTheLanguage()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var agent = new FakeAgentClient { Transcript = new("Hello.", 3600, "en", true, "test-whisper") };
 
         var transcript = await TranscribeAsync(agent, projectId);
@@ -159,7 +159,7 @@ public class MeetingTranscriptTests(DatabaseFixture database)
     [Fact]
     public async Task Transcribe_UnreadableFile_TheServicesMessageReachesThePerson()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var agent = new FakeAgentClient
         {
             Failure = new BusinessRuleException("Kayıt okunamadı; ses ya da video dosyası seçin."),

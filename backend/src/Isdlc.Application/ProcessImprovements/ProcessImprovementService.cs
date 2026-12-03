@@ -4,11 +4,12 @@ using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Common.Models;
 using Isdlc.Application.Notifications;
 using Isdlc.Application.OpenIssues;
-using Isdlc.Application.Process;
 using Isdlc.Application.ProcessImprovements.Dtos;
-using Isdlc.Domain.Process;
+using Isdlc.Application.Projects;
+using Isdlc.Application.Projects.Dtos;
 using Isdlc.Domain.ProcessImprovements;
 using Isdlc.Domain.Projects;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 
 namespace Isdlc.Application.ProcessImprovements;
@@ -22,17 +23,15 @@ public class ProcessImprovementService(
     private const int MaxCodeAttempts = 3;
     private const string NotFoundMessage = "Süreç iyileştirme önerisi bulunamadı.";
 
+    private static readonly WorkItemStatus[] CanceledItems = [WorkItemStatus.Canceled, WorkItemStatus.Duplicate];
+
     public async Task<PagedResult<ImprovementListItemDto>> ListAsync(
         ImprovementFilter filter, PageRequest pageRequest, CancellationToken cancellationToken)
     {
         var query = Proposals().AsNoTracking();
-        if (filter.Status is { } status)
+        if (filter.Status is { Length: > 0 } statuses)
         {
-            query = query.Where(x => x.Project.Status == status);
-        }
-        if (filter.StageOrder is { } stageOrder)
-        {
-            query = query.Where(x => x.Project.CurrentStep != null && x.Project.CurrentStep.ProcessStage.Order == stageOrder);
+            query = query.Where(x => statuses.Contains(x.Project.Status));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
@@ -51,11 +50,9 @@ public class ProcessImprovementService(
                 x.Frequency,
                 x.Ease,
                 x.Project.Status,
-                Step = x.Project.CurrentStep == null
-                    ? null
-                    : new ImprovementStepDto(
-                        x.Project.CurrentStep.Id, x.Project.CurrentStep.Code,
-                        x.Project.CurrentStep.ProcessStage.Order, x.Project.CurrentStep.ProcessStage.ShortTitle),
+                WorkItems = new WorkItemProgressDto(
+                    dbContext.WorkItems.Count(w => w.ProjectId == x.ProjectId && !CanceledItems.Contains(w.Status)),
+                    dbContext.WorkItems.Count(w => w.ProjectId == x.ProjectId && w.Status == WorkItemStatus.Done)),
                 Owner = x.Project.BusinessAnalyst == null
                     ? null
                     : new UserSummaryDto(x.Project.BusinessAnalyst.Id, x.Project.BusinessAnalyst.FullName),
@@ -69,7 +66,7 @@ public class ProcessImprovementService(
                 var score = ImprovementRules.ScoreOf(x.Impact, x.Frequency, x.Ease);
                 return new ImprovementListItemDto(
                     x.ProjectId, x.Code, x.Name, x.Source, x.AffectedProcess, ImprovementRules.PriorityOf(score), score,
-                    x.Status, x.Step, x.Owner, x.CreatedAt);
+                    x.Status, x.WorkItems, x.Owner, x.CreatedAt);
             })
             .ToList();
 
@@ -88,11 +85,9 @@ public class ProcessImprovementService(
                 x.Project.Name,
                 x.Project.Description,
                 x.Project.Status,
-                Step = x.Project.CurrentStep == null
-                    ? null
-                    : new ImprovementStepDto(
-                        x.Project.CurrentStep.Id, x.Project.CurrentStep.Code,
-                        x.Project.CurrentStep.ProcessStage.Order, x.Project.CurrentStep.ProcessStage.ShortTitle),
+                WorkItems = new WorkItemProgressDto(
+                    dbContext.WorkItems.Count(w => w.ProjectId == x.ProjectId && !CanceledItems.Contains(w.Status)),
+                    dbContext.WorkItems.Count(w => w.ProjectId == x.ProjectId && w.Status == WorkItemStatus.Done)),
                 Owner = x.Project.BusinessAnalyst == null
                     ? null
                     : new UserSummaryDto(x.Project.BusinessAnalyst.Id, x.Project.BusinessAnalyst.FullName),
@@ -113,7 +108,7 @@ public class ProcessImprovementService(
             r.ProjectId,
             x.Code,
             x.Status,
-            x.Step,
+            x.WorkItems,
             x.Name,
             x.Description,
             r.Source,
@@ -134,27 +129,22 @@ public class ProcessImprovementService(
         RequireSignedIn();
         await CheckOwnerAsync(request.OwnerUserId!.Value, cancellationToken);
 
-        // Like a new request: the proposal starts Active at the first step of its flow.
-        var flowId = await dbContext.ProcessFlows.FlowIdForAsync(ProcessFlowUse.Improvement, cancellationToken);
-        var flowSteps = await dbContext.ProcessSteps.ConditionalStepsAsync(flowId, cancellationToken);
-
-        // The request fields of Project mean nothing here; an internal source keeps every step of the flow.
+        // Like a new request, the proposal starts under review (Faz 8, karar 15f); its work is milestones and work items.
+        // The request fields of Project mean nothing here.
         var project = new Project
         {
-            Status = ProjectStatus.Active,
-            ProcessFlowId = flowId,
+            Kind = ProjectKind.Improvement,
+            Status = ProjectStatusRules.InitialStatus,
             Source = RequestSource.Internal,
             RequestDate = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime),
         };
-        project.CurrentStepId = StepConditions.FirstStepId(flowSteps, new ConditionContext(project.Source, project.RequestType, false, null))
-            ?? throw new BusinessRuleException("Süreç iyileştirme akışında aktif adım yok.");
 
         var proposal = new ProcessImprovement { Project = project };
         ApplyProposal(proposal, request);
         dbContext.Projects.Add(project);
         dbContext.ProcessImprovements.Add(proposal);
 
-        await SaveWithNewCodeAsync(project, flowId, cancellationToken);
+        await SaveWithNewCodeAsync(project, cancellationToken);
         await NotifyOwnerAsync(project, previousOwnerId: null, cancellationToken);
 
         return await GetAsync(project.Id, cancellationToken);
@@ -209,14 +199,14 @@ public class ProcessImprovementService(
 
     // ---- Helpers ----
 
-    /// <summary>Proposals only: an id of a record on another flow is not found.</summary>
+    /// <summary>Proposals only: the id of a request or project is not found.</summary>
     private IQueryable<ProcessImprovement> Proposals() =>
-        dbContext.ProcessImprovements.Where(x => x.Project.ProcessFlow.Kind == ProcessFlowKind.Improvement);
+        dbContext.ProcessImprovements.Where(x => x.Project.Kind == ProjectKind.Improvement);
 
     private int RequireSignedIn() =>
         currentUser.UserId ?? throw new ForbiddenException("İşlem yapmak için giriş yapılmalıdır.");
 
-    /// <summary>404 when there is no such proposal, 409 when it is closed or rejected.</summary>
+    /// <summary>404 when there is no such proposal, 409 when its status takes no records (closed, rejected...).</summary>
     private async Task<ProcessImprovement> LoadWritableAsync(int id, CancellationToken cancellationToken)
     {
         var proposal = await Proposals()
@@ -224,9 +214,9 @@ public class ProcessImprovementService(
             .SingleOrDefaultAsync(x => x.ProjectId == id, cancellationToken)
             ?? throw new NotFoundException(NotFoundMessage);
 
-        if (proposal.Project.Status != ProjectStatus.Active)
+        if (!ProjectStatusRules.TakesRecords(proposal.Project.Status))
         {
-            throw new ConflictException("Öneri aktif değil; değiştirilemez.");
+            throw new ConflictException("Öneri bu durumda değiştirilemez.");
         }
 
         return proposal;
@@ -267,12 +257,12 @@ public class ProcessImprovementService(
     /// "SI-001", "SI-002"… across all proposals. A proposal saved at the same moment can take the same number;
     /// the unique index stops one of them, which tries again with the next number.
     /// </summary>
-    private async Task SaveWithNewCodeAsync(Project project, int flowId, CancellationToken cancellationToken)
+    private async Task SaveWithNewCodeAsync(Project project, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
             var next = await dbContext.Projects
-                .Where(p => p.ProcessFlowId == flowId && p.Code.StartsWith(ImprovementRules.CodePrefix + "-"))
+                .Where(p => p.Kind == ProjectKind.Improvement && p.Code.StartsWith(ImprovementRules.CodePrefix + "-"))
                 .Select(p => p.Code)
                 .NextNumberAsync(cancellationToken);
             project.Code = OpenIssueRules.FormatCode(ImprovementRules.CodePrefix, next);

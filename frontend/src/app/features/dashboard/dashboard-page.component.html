@@ -20,25 +20,25 @@
   <div class="content" [class.loading]="dashboard.isLoading()">
     <!-- ---- Summary cards ---- -->
     <section class="cards" aria-label="Özet">
-      <a class="card stat" routerLink="/requests">
-        <span class="label">Onay bekleyen talepler</span>
+      <a class="card stat" routerLink="/projects" [queryParams]="{ view: 'requests' }">
+        <span class="label">Değerlendirmedeki talepler</span>
         <b>{{ d.summary.waitingRequests }}</b>
-        <span class="hint">Bölüm 1–2: talep ve teklif</span>
+        <span class="hint">Henüz karar verilmemiş</span>
       </a>
       <a class="card stat" routerLink="/projects">
         <span class="label">Aktif projeler</span>
         <b>{{ d.summary.activeProjects }}</b>
-        <span class="hint">Bölüm 3–4: geliştirme ve kapanış</span>
+        <span class="hint">Planlandı ve Devam Ediyor</span>
       </a>
-      <div class="card stat" [class.accent]="d.summary.myWaitingSteps > 0">
-        <span class="label">Bana bekleyen adımlar</span>
-        <b>{{ d.summary.myWaitingSteps }}</b>
-        <span class="hint">Şu an sizin yapabileceğiniz</span>
+      <div class="card stat" [class.accent]="d.summary.myOpenWorkItems > 0">
+        <span class="label">Bana atanan görevler</span>
+        <b>{{ d.summary.myOpenWorkItems }}</b>
+        <span class="hint">Tamamlanmamış</span>
       </div>
       <a class="card stat" routerLink="/open-issues" [class.alert]="d.summary.overdueOpenIssues > 0">
         <span class="label">Geciken açık konular</span>
         <b>{{ d.summary.overdueOpenIssues }}</b>
-        <span class="hint">Aktif projelerde</span>
+        <span class="hint">Açık projelerde</span>
       </a>
       <div class="card stat" [class.alert]="d.summary.overdueProjects > 0">
         <span class="label">Takvimi geçen projeler</span>
@@ -54,7 +54,7 @@
         <span class="label">Bu yıl sonuçlanan</span>
         <b>{{ finishedTotal() }}</b>
         <span class="hint">
-          Kapandı {{ d.summary.finishedThisYear.closed }} · Kaybedildi {{ d.summary.finishedThisYear.lost }} ·
+          Tamamlandı {{ d.summary.finishedThisYear.closed }} · Kaybedildi {{ d.summary.finishedThisYear.lost }} ·
           Reddedildi {{ d.summary.finishedThisYear.rejected }} · Yönlendirildi {{ d.summary.finishedThisYear.redirected }}
         </span>
       </a>
@@ -63,34 +63,38 @@
     <!-- ---- Personal lists ---- -->
     <div class="columns">
       <section class="card panel">
-        <h3>Bana bekleyen adımlar <span class="count">{{ d.myWaitingSteps.totalCount }}</span></h3>
-        @if (d.myWaitingSteps.items.length === 0) {
-          <p class="empty">Bekleyen adımınız yok.</p>
+        <h3>Bana atanan görevler <span class="count">{{ d.myWorkItems.totalCount }}</span></h3>
+        @if (d.myWorkItems.items.length === 0) {
+          <p class="empty">Size atanmış açık görev yok.</p>
         } @else {
           <ul class="rows">
-            @for (item of d.myWaitingSteps.items; track item.project.id) {
+            @for (item of d.myWorkItems.items; track item.id) {
               <li>
-                <a [routerLink]="['/projects', item.project.id]" [queryParams]="{ tab: 'process' }">
+                <a [routerLink]="['/projects', item.project.id]" [queryParams]="{ tab: 'work-items', id: item.id }">
                   <span class="main">
-                    <span class="code">{{ item.project.code }}</span>
-                    <b>{{ item.project.name }}</b>
+                    <span class="code">{{ item.project.code }} · {{ item.code }}</span>
+                    <b>{{ item.title }}</b>
                     <span class="muted small">
-                      Adım {{ item.step.code }} · {{ item.step.stageShortTitle }}
+                      {{ workItemStatusLabels[item.status] }}@if (item.priority !== 'None') { · {{ priorityLabels[item.priority] }} }
                     </span>
                   </span>
                   <span class="side">
-                    @if (item.isApproval) {
-                      <app-status-badge label="Onay" tone="warn" />
+                    @if (item.isBlocked) {
+                      <app-status-badge label="Bekliyor" tone="warn" />
                     }
-                    <span class="small" [class.late]="item.waitingDays >= 7">{{ waitingText(item.waitingDays) }}</span>
+                    @if (item.isOverdue) {
+                      <app-status-badge [label]="(item.dueDate | dateOnly) + ' · gecikti'" tone="bad" />
+                    } @else if (item.dueDate) {
+                      <span class="small">{{ item.dueDate | dateOnly }}</span>
+                    }
                   </span>
                 </a>
               </li>
             }
           </ul>
-          @if (d.myWaitingSteps.totalCount > d.myWaitingSteps.items.length) {
+          @if (d.myWorkItems.totalCount > d.myWorkItems.items.length) {
             <p class="more muted small">
-              İlk {{ d.myWaitingSteps.items.length }} adım gösteriliyor (toplam {{ d.myWaitingSteps.totalCount }}).
+              İlk {{ d.myWorkItems.items.length }} görev gösteriliyor (toplam {{ d.myWorkItems.totalCount }}).
             </p>
           }
         }
@@ -169,26 +173,28 @@
       </section>
     </div>
 
-    <!-- ---- Stages ---- -->
+    <!-- ---- Statuses and work items ---- -->
     <section class="card panel">
-      <h3>Aşamalara göre aktif kayıtlar</h3>
-      <p class="legend small muted">
-        <span class="dot request"></span> Talep (bölüm 1–2)
-        <span class="dot project"></span> Proje (bölüm 3–4)
-      </p>
-      <p class="levels small" aria-label="Seviyeye göre aktif kayıtlar">
+      <h3>Durumlara göre kayıtlar</h3>
+      <p class="levels small" aria-label="Seviyeye göre açık kayıtlar">
         <b>Seviye 1:</b> {{ d.levels.level1 }} · <b>Seviye 2:</b> {{ d.levels.level2 }} ·
         <b>Seviye 3:</b> {{ d.levels.level3 }} · <b>Belirlenmedi:</b> {{ d.levels.notSet }}
       </p>
       <ol class="stages">
-        @for (stage of d.stages; track stage.stageOrder) {
-          <li [class.request]="stage.stageOrder <= lastRequestStage" [class.zero]="stage.count === 0">
-            <span class="stage-name"><span class="stage-no">{{ stage.stageOrder }}</span> {{ stage.shortTitle }}</span>
-            <span class="bar"><span [style.width.%]="(stage.count / maxStageCount()) * 100"></span></span>
-            <b class="stage-count">{{ stage.count }}</b>
+        @for (row of d.statuses; track row.status) {
+          <li [class.request]="row.status === 'UnderReview'" [class.zero]="row.count === 0">
+            <span class="stage-name">
+              <a routerLink="/projects" [queryParams]="{ view: row.status }">{{ statusLabels[row.status] }}</a>
+            </span>
+            <span class="bar"><span [style.width.%]="(row.count / maxStatusCount()) * 100"></span></span>
+            <b class="stage-count">{{ row.count }}</b>
           </li>
         }
       </ol>
+      <p class="levels small" aria-label="Açık projelerdeki görevler">
+        <b>Görevler:</b> Bekleyen {{ d.workItems.waiting }} · Başlanmadı {{ d.workItems.notStarted }} ·
+        Devam eden {{ d.workItems.started }} · Tamamlanan {{ d.workItems.completed }} · İptal {{ d.workItems.canceled }}
+      </p>
     </section>
 
     <!-- ---- High risks and acceptance queue ---- -->
@@ -230,7 +236,7 @@
       <section class="card panel">
         <h3>Uygunluk kararı bekleyen talepler <span class="count">{{ d.acceptanceQueue.totalCount }}</span></h3>
         @if (d.acceptanceQueue.items.length === 0) {
-          <p class="empty">Kabul aşamasında bekleyen talep yok.</p>
+          <p class="empty">Uygunluk kararı bekleyen talep yok.</p>
         } @else {
           <ul class="rows">
             @for (item of d.acceptanceQueue.items; track item.project.id) {
@@ -239,9 +245,7 @@
                   <span class="main">
                     <span class="code">{{ item.project.code }}</span>
                     <b>{{ item.project.name }}</b>
-                    <span class="muted small">
-                      Adım {{ item.stepCode }} · Müşteri uygunluğu
-                    </span>
+                    <span class="muted small">Müşteri uygunluğu</span>
                   </span>
                   <span class="side">
                     @if (item.rating; as rating) {
@@ -295,17 +299,17 @@
       <section class="card panel">
         <h3>Son hareketler</h3>
         @if (d.recentActivity.length === 0) {
-          <p class="empty">Henüz süreç kaydı yok.</p>
+          <p class="empty">Henüz görev hareketi yok.</p>
         } @else {
           <ul class="rows">
             @for (activity of d.recentActivity; track $index) {
               <li>
-                <a [routerLink]="['/projects', activity.project.id]" [queryParams]="{ tab: 'process' }">
+                <a [routerLink]="['/projects', activity.project.id]" [queryParams]="{ tab: 'work-items', id: activity.workItemId }">
                   <span class="main">
-                    <span class="code">{{ activity.project.code }}</span>
-                    <b>{{ activity.project.name }}</b>
+                    <span class="code">{{ activity.project.code }} · {{ activity.code }}</span>
+                    <b>{{ activity.title }}</b>
                     <span class="muted small">
-                      Adım {{ activity.stepCode }} · {{ actionLabels[activity.action] }} · {{ activity.performedBy.fullName }}
+                      {{ workItemStatusLabels[activity.status] }} · {{ activity.performedBy.fullName }}
                     </span>
                   </span>
                   <span class="side small muted">{{ activity.performedAt | localDate }}</span>

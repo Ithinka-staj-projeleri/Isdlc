@@ -26,4 +26,5 @@ public record SearchResultDto(
     SearchGroupDto<SearchRecordDto> OpenIssues,
     SearchGroupDto<SearchMeetingDto> Meetings,
     SearchGroupDto<SearchRecordDto> Risks,
-    SearchGroupDto<SearchRecordDto> Requirements);
+    SearchGroupDto<SearchRecordDto> Requirements,
+    SearchGroupDto<SearchRecordDto> WorkItems); // Faz 8

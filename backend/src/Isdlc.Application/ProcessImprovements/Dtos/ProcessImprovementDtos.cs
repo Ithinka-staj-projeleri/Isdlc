@@ -1,14 +1,12 @@
 using System.ComponentModel.DataAnnotations;
 using Isdlc.Application.Common.Models;
+using Isdlc.Application.Projects.Dtos;
 using Isdlc.Domain.ProcessImprovements;
 using Isdlc.Domain.Projects;
 
 namespace Isdlc.Application.ProcessImprovements.Dtos;
 
 // Contract: docs/process-improvement-api.md → DTO'lar
-
-/// <summary>Where the proposal stands in its flow; null when the proposal is closed or rejected.</summary>
-public record ImprovementStepDto(int Id, string Code, int StageOrder, string StageShortTitle);
 
 /// <summary>A row of GET /process-improvements (newest first). Priority and score are null until scored.</summary>
 public record ImprovementListItemDto(
@@ -20,7 +18,7 @@ public record ImprovementListItemDto(
     ImprovementPriority? Priority,
     int? PriorityScore,
     ProjectStatus Status,
-    ImprovementStepDto? CurrentStep,
+    WorkItemProgressDto WorkItems, // Faz 8: the proposal's work in place of its flow step
     UserSummaryDto? Owner,
     DateTime CreatedAt);
 
@@ -36,7 +34,7 @@ public record ImprovementDto(
     int Id,
     string Code,
     ProjectStatus Status,
-    ImprovementStepDto? CurrentStep,
+    WorkItemProgressDto WorkItems,
     string Title,
     string Problem,
     ImprovementSource Source,
@@ -51,13 +49,10 @@ public record ImprovementDto(
     DateTime CreatedAt,
     DateTime? UpdatedAt);
 
-/// <summary>?status=Active&amp;stageOrder=1</summary>
+/// <summary>?status=UnderReview&amp;status=Active</summary>
 public record ImprovementFilter
 {
-    public ProjectStatus? Status { get; init; }
-
-    /// <summary>The stage (1 Planla, 2 Uygula, 3 Kontrol Et, 4 Önlem Al) the proposal is at.</summary>
-    public int? StageOrder { get; init; }
+    public ProjectStatus[]? Status { get; init; }
 }
 
 /// <summary>PUT /process-improvements/{id} — section 1, the proposal itself.</summary>

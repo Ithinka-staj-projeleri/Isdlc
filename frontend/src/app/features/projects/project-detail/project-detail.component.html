@@ -13,7 +13,7 @@
       <app-status-badge [label]="statusLabels[p.status]" [tone]="statusTones[p.status]" />
       <span class="actions">
         <app-copy-link-button [link]="link()" />
-        @if (p.status === 'Active') {
+        @if (!readOnly()) {
           <!-- A closed project keeps its information, so there is nothing to edit. -->
           <a [routerLink]="['/projects', p.id, 'edit']" class="edit-button">Düzenle</a>
         }
@@ -25,9 +25,6 @@
         <span>
           Ek geliştirme · Proje: <a [routerLink]="['/projects', parent.id]"><b>{{ parent.code }} · {{ parent.name }}</b></a>
         </span>
-      }
-      @if (p.currentStep; as step) {
-        <span>Mevcut adım: <b class="step">{{ step.code }}</b> {{ step.stageShortTitle }}</span>
       }
       <span>İş analisti: <b>{{ p.businessAnalyst?.fullName ?? 'Atanmadı' }}</b></span>
       <span>Proje yöneticisi: <b>{{ p.projectManager?.fullName ?? 'Atanmadı' }}</b></span>
@@ -55,10 +52,6 @@
       @case ('work-items') {
         <app-work-item-list [projectId]="p.id" [readOnly]="readOnly()" [openId]="recordId()" (recordClosed)="clearRecordId()" />
       }
-      @case ('process') {
-        <!-- After a step is completed, answered or rejected, reload so the summary shows the new step and status. -->
-        <app-project-process [projectId]="p.id" (processChanged)="project.reload()" />
-      }
       @case ('timeline') {
         <app-project-timeline [projectId]="p.id" />
       }
@@ -75,9 +68,6 @@
       @case ('requirements') {
         <app-requirement-list [projectId]="p.id" [readOnly]="readOnly()" [openId]="recordId()" (recordClosed)="clearRecordId()" />
       }
-      @case ('documents') {
-        <app-document-list [projectId]="p.id" [readOnly]="readOnly()" />
-      }
       @case ('risks') {
         <app-risk-list [projectId]="p.id" [readOnly]="readOnly()" [openId]="recordId()" (recordClosed)="clearRecordId()" />
       }
@@ -92,6 +82,8 @@
       }
       @default {
         <!-- Proje özeti (Faz 5 · F1): each box opens its tab. -->
+        <app-project-status-panel [project]="p" (changed)="project.set($event)" />
+
         <app-project-summary [projectId]="p.id" (openTab)="selectTab($event)" />
 
         <!-- The fields of the company's Talep Kayıt Formu, in its order and words. -->
@@ -140,12 +132,10 @@
           </div>
         }
 
-        <!-- Not on the company form: the flow and the other screens need them. -->
+        <!-- Not on the company form: the other screens need them. -->
         <div class="card">
-          <h3>Süreç Bilgileri</h3>
+          <h3>Proje Bilgileri</h3>
           <dl>
-            <dt>Teklif</dt>
-            <dd>{{ p.requiresOffer ? 'Hazırlanacak' : 'Hazırlanmayacak (doğrudan proje)' }}</dd>
             <dt>Talep türü</dt>
             <dd>{{ typeLabels[p.requestType] }}</dd>
             <dt>Seviye</dt>

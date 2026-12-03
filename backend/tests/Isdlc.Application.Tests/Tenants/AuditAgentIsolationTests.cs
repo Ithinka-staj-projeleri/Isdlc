@@ -44,7 +44,7 @@ public class AuditAgentIsolationTests(DatabaseFixture database)
     [Fact]
     public async Task History_OtherCompanysProject_IsNotFound()
     {
-        var projectId = await TestProjects.CreateAsync(database, "4");
+        var projectId = await TestProjects.CreateAsync(database);
 
         await Assert.ThrowsAsync<NotFoundException>(() => InScopeAsync(database.DenemeId,
             db => new AuditService(db).ListProjectLogAsync(projectId, new AuditLogFilter(), FirstPage, CancellationToken.None)));
@@ -60,7 +60,7 @@ public class AuditAgentIsolationTests(DatabaseFixture database)
         {
             denemeUserIds.Add(await TestProjects.UserIdAsync(database, email, database.DenemeId));
         }
-        var projectId = await TestProjects.CreateAsync(database, "4", tenantId: database.DenemeId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         var log = await InScopeAsync(database.DenemeId,
             db => new AuditService(db).ListProjectLogAsync(projectId, new AuditLogFilter(), FirstPage, CancellationToken.None));
@@ -77,7 +77,7 @@ public class AuditAgentIsolationTests(DatabaseFixture database)
     [Fact]
     public async Task Assistants_OtherCompanysProject_IsNotFoundAndTheServiceIsNotCalled()
     {
-        var projectId = await TestProjects.CreateAsync(database, "8");
+        var projectId = await TestProjects.CreateAsync(database);
         var agent = new FakeAgentClient();
 
         await Assert.ThrowsAsync<NotFoundException>(() => AgentsAsync(agent, s => s.SuggestMeetingItemsAsync(projectId,

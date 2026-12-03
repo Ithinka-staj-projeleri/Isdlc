@@ -2,59 +2,48 @@ using System.Globalization;
 using Isdlc.Application.Common.Models;
 using Isdlc.Application.Dashboard.Dtos;
 using Isdlc.Application.OpenIssues;
-using Isdlc.Domain.Identity;
 using Isdlc.Domain.OpenIssues;
+using Isdlc.Domain.WorkItems;
 
 namespace Isdlc.Application.Dashboard;
 
 /// <summary>
-/// Ekip iş yükü and the dates of the dashboard's "this week" list (Faz 5 · F2). Pure rules with no database access.
-/// Contract: docs/dashboard-api.md → "Ekip iş yükü".
+/// Ekip iş yükü and the dates of the dashboard's "this week" list (Faz 5 · F2; Faz 8: work items instead of steps).
+/// Pure rules with no database access. Contract: docs/dashboard-api.md → "Ekip iş yükü".
 /// </summary>
 public static class TeamWorkloadRules
 {
     private static readonly StringComparer TurkishNames = StringComparer.Create(new CultureInfo("tr-TR"), ignoreCase: true);
 
-    /// <summary>
-    /// Who a waiting step belongs to — the same rule as "Bana bekleyen adımlar": the user has the step's approver
-    /// permission, or its responsible permission when there is no approver; an analysis or project management step only
-    /// on records the user is assigned to, or nobody is.
-    /// </summary>
-    public static bool IsWaitingFor(WorkloadStepRow step, int userId, IReadOnlyCollection<Permission> permissions)
-    {
-        var needed = step.ApproverPermission ?? step.ResponsiblePermission;
-        if (!permissions.Contains(needed))
-        {
-            return false;
-        }
+    /// <summary>Not done, canceled or duplicate: the item still asks for work.</summary>
+    public static bool IsOpen(WorkItemStatus status) =>
+        status is not (WorkItemStatus.Done or WorkItemStatus.Canceled or WorkItemStatus.Duplicate);
 
-        return needed switch
-        {
-            Permission.Analysis => step.BusinessAnalystId is null || step.BusinessAnalystId == userId,
-            Permission.ProjectManagement => step.ProjectManagerId is null || step.ProjectManagerId == userId,
-            _ => true,
-        };
-    }
+    /// <summary>An open item past its due date.</summary>
+    public static bool IsOverdue(WorkItemStatus status, DateOnly? dueDate, DateOnly today) =>
+        IsOpen(status) && dueDate is { } due && due < today;
 
-    /// <summary>Every user with their load, the busiest first (open issues + waiting steps), then by name.</summary>
+    /// <summary>Every user with their load, the busiest first (open issues + open work items), then by name.</summary>
     public static IReadOnlyList<TeamMemberWorkloadDto> Compute(
         IReadOnlyCollection<WorkloadUserRow> users,
         IReadOnlyCollection<WorkloadOpenIssueRow> openIssues,
-        IReadOnlyCollection<WorkloadStepRow> steps,
+        IReadOnlyCollection<WorkloadWorkItemRow> workItems,
         DateOnly today) =>
         users
             .Select(user =>
             {
                 var owned = openIssues.Where(i => i.OwnerUserId == user.Id && i.Status != OpenIssueStatus.Closed).ToList();
+                var assigned = workItems.Where(w => w.AssigneeId == user.Id && IsOpen(w.Status)).ToList();
                 return new TeamMemberWorkloadDto(
                     new UserSummaryDto(user.Id, user.FullName),
                     user.Permissions,
                     owned.Count,
                     owned.Count(i => OpenIssueRules.IsOverdue(i.Status, i.DueDate, today)),
-                    steps.Count(s => IsWaitingFor(s, user.Id, user.Permissions)));
+                    assigned.Count,
+                    assigned.Count(w => IsOverdue(w.Status, w.DueDate, today)));
             })
-            .OrderByDescending(w => w.OpenIssues + w.WaitingSteps)
-            .ThenByDescending(w => w.OverdueOpenIssues)
+            .OrderByDescending(w => w.OpenIssues + w.OpenWorkItems)
+            .ThenByDescending(w => w.OverdueOpenIssues + w.OverdueWorkItems)
             .ThenBy(w => w.User.FullName, TurkishNames)
             .ToList();
 

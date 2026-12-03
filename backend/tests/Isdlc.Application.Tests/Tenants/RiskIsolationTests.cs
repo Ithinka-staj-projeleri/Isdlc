@@ -38,7 +38,7 @@ public class RiskIsolationTests(DatabaseFixture database)
     {
         var ithinkaAnalystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
         var denemeAnalystId = await TestProjects.UserIdAsync(database, TestTenants.DenemeAnalyst, database.DenemeId);
-        var projectId = await TestProjects.CreateAsync(database, "8");
+        var projectId = await TestProjects.CreateAsync(database);
         var risk = await AsAsync(Domain.Tenants.Tenant.IthinkaId, ithinkaAnalystId,
             s => s.CreateAsync(projectId, NewRisk(ithinkaAnalystId), CancellationToken.None));
         return (projectId, risk.Id, ithinkaAnalystId, denemeAnalystId);
@@ -80,7 +80,7 @@ public class RiskIsolationTests(DatabaseFixture database)
     {
         // Deneme's own project id with Ithinka's risk id: the risk is not Deneme's, whatever the project.
         var (_, riskId, _, denemeAnalystId) = await ArrangeAsync();
-        var denemeProjectId = await TestProjects.CreateAsync(database, "8", tenantId: database.DenemeId);
+        var denemeProjectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         await Assert.ThrowsAsync<NotFoundException>(() => AsAsync(database.DenemeId, denemeAnalystId,
             s => s.GetAsync(denemeProjectId, riskId, CancellationToken.None)));
@@ -90,7 +90,7 @@ public class RiskIsolationTests(DatabaseFixture database)
     public async Task OtherCompany_CannotMakeAnotherCompanysUserTheOwner()
     {
         var (_, _, ithinkaAnalystId, denemeAnalystId) = await ArrangeAsync();
-        var denemeProjectId = await TestProjects.CreateAsync(database, "8", tenantId: database.DenemeId);
+        var denemeProjectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => AsAsync(database.DenemeId, denemeAnalystId,
             s => s.CreateAsync(denemeProjectId, NewRisk(ithinkaAnalystId), CancellationToken.None)));
@@ -102,7 +102,7 @@ public class RiskIsolationTests(DatabaseFixture database)
     public async Task EachCompany_NumbersItsProjectsRisksOnItsOwn()
     {
         var denemeAnalystId = await TestProjects.UserIdAsync(database, TestTenants.DenemeAnalyst, database.DenemeId);
-        var denemeProjectId = await TestProjects.CreateAsync(database, "8", tenantId: database.DenemeId);
+        var denemeProjectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         var risk = await AsAsync(database.DenemeId, denemeAnalystId,
             s => s.CreateAsync(denemeProjectId, NewRisk(denemeAnalystId), CancellationToken.None));

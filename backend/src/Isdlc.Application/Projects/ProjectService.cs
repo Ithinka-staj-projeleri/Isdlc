@@ -1,16 +1,16 @@
 using System.Linq.Expressions;
+using Isdlc.Application.Common;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Identity;
 using Isdlc.Application.Common.Models;
 using Isdlc.Application.Notifications;
-using Isdlc.Application.Process;
 using Isdlc.Application.Projects.Dtos;
 using Isdlc.Application.WorkItems;
 using Isdlc.Application.WorkItems.Dtos;
 using Isdlc.Domain.Identity;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 
 namespace Isdlc.Application.Projects;
@@ -23,49 +23,26 @@ public class ProjectService(
     /// <summary>The first try plus 3 retries when another request took the same Proje No at the same moment.</summary>
     private const int MaxCodeAttempts = 4;
 
+    /// <summary>Work items that count towards progress: all but the canceled ones (İptal Edildi, Mükerrer).</summary>
+    private static readonly WorkItemStatus[] CanceledItems = [WorkItemStatus.Canceled, WorkItemStatus.Duplicate];
+
     /// <summary>
-    /// Projects an add-on can be opened on: new software projects that have been accepted (active in a project stage)
-    /// or are closed. A waiting request, a rejected, lost or redirected one, and an add-on itself cannot have add-ons.
+    /// Projects an add-on can be opened on: requests that have been accepted (Planned, Active) or are closed.
+    /// A request under review, a postponed, rejected, lost or redirected one, and an add-on itself cannot have add-ons.
     /// </summary>
     private static readonly Expression<Func<Project, bool>> AcceptsAddOns = p =>
-        // A request flow's own record, not an add-on: add-ons cannot have add-ons (Faz 7 · A7: by kind, not by flow code).
-        p.ParentProjectId == null && p.ProcessFlow.Kind == ProcessFlowKind.Request
-        && (p.Status == ProjectStatus.Closed
-            || (p.Status == ProjectStatus.Active
-                && p.CurrentStep != null
-                && p.ProcessFlow.ProjectStageOrder != null
-                && p.CurrentStep.ProcessStage.Order >= p.ProcessFlow.ProjectStageOrder));
+        p.ParentProjectId == null && p.Kind == ProjectKind.Request
+        && (p.Status == ProjectStatus.Planned || p.Status == ProjectStatus.Active || p.Status == ProjectStatus.Closed);
 
     public async Task<PagedResult<ProjectListItemDto>> ListAsync(
         ProjectFilter filter, PageRequest pageRequest, CancellationToken cancellationToken)
     {
-        // Talepler and Projeler list only request flows; improvement, planning and billing records have their own menus.
-        var query = dbContext.Projects.AsNoTracking().Where(p => p.ProcessFlow.Kind == ProcessFlowKind.Request);
+        // One list for requests and projects (karar 17); improvement proposals have their own menu.
+        var query = dbContext.Projects.AsNoTracking().Where(p => p.Kind == ProjectKind.Request);
 
-        if (filter.Status is { } status)
+        if (filter.Status is { Length: > 0 } statuses)
         {
-            query = query.Where(p => p.Status == status);
-        }
-
-        // The two phases split every record in two: a waiting request (active, before the flow's project stage) or not.
-        // A closed record is never a waiting request, even if it was closed early (e.g. rejected at step 4).
-        // A flow without a project stage never turns its records into projects (docs/process-api.md → "Talep mi, proje mi").
-        if (filter.Phase == ProjectPhase.Request)
-        {
-            // A postponed request waits on its step, so it stays among the requests ("Ertelendi").
-            query = query.Where(p =>
-                (p.Status == ProjectStatus.Active || p.Status == ProjectStatus.Postponed)
-                && p.CurrentStep != null
-                && (p.ProcessFlow.ProjectStageOrder == null
-                    || p.CurrentStep.ProcessStage.Order < p.ProcessFlow.ProjectStageOrder));
-        }
-        else if (filter.Phase == ProjectPhase.Project)
-        {
-            query = query.Where(p =>
-                (p.Status != ProjectStatus.Active && p.Status != ProjectStatus.Postponed)
-                || (p.CurrentStep != null
-                    && p.ProcessFlow.ProjectStageOrder != null
-                    && p.CurrentStep.ProcessStage.Order >= p.ProcessFlow.ProjectStageOrder));
+            query = query.Where(p => statuses.Contains(p.Status));
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
@@ -112,11 +89,9 @@ public class ProjectService(
                 p.CustomerName,
                 p.RequestType,
                 p.Status,
-                p.CurrentStep != null
-                    ? new CurrentStepSummaryDto(
-                        p.CurrentStep.Id, p.CurrentStep.Code,
-                        p.CurrentStep.ProcessStage.Order, p.CurrentStep.ProcessStage.ShortTitle)
-                    : null,
+                new WorkItemProgressDto(
+                    dbContext.WorkItems.Count(w => w.ProjectId == p.Id && !CanceledItems.Contains(w.Status)),
+                    dbContext.WorkItems.Count(w => w.ProjectId == p.Id && w.Status == WorkItemStatus.Done)),
                 p.BusinessAnalyst != null ? new UserSummaryDto(p.BusinessAnalyst.Id, p.BusinessAnalyst.FullName) : null,
                 p.Level,
                 p.Priority,
@@ -141,7 +116,7 @@ public class ProjectService(
     {
         var userId = RequireSignedIn();
 
-        // Opening a request is the flow's first step, so it needs the analysis permission (docs/configurability.md).
+        // Opening a request needs the analysis permission (karar 19).
         if (!await dbContext.IsActiveUserWithAsync(userId, Permission.Analysis, cancellationToken))
         {
             throw new ForbiddenException(
@@ -150,25 +125,18 @@ public class ProjectService(
 
         await ValidatePeopleAsync(request.BusinessAnalystId, request.ProjectManagerId, cancellationToken);
 
-        // An add-on (ek geliştirme) belongs to a project and follows the add-on flow; every other request is a new project.
+        // An add-on (ek geliştirme) belongs to a project; every other request is a new project.
         var parent = request.ParentProjectId is { } parentId ? await FindAddOnParentAsync(parentId, cancellationToken) : null;
-        var use = parent is null ? ProcessFlowUse.NewRequest : ProcessFlowUse.AdditionalModule;
-
-        // Agreed with Process: a new request starts Active at the first step of its flow whose conditions hold.
-        // The flow is the one the company starts these records with (Faz 7 · A7).
-        var flowId = await dbContext.ProcessFlows.FlowIdForAsync(use, cancellationToken);
-        var flowSteps = await dbContext.ProcessSteps.ConditionalStepsAsync(flowId, cancellationToken);
 
         var template = request.TemplateId is { } templateId ? await LoadTemplateAsync(templateId, cancellationToken) : null;
 
-        var project = new Project { Status = ProjectStatus.Active, ProcessFlowId = flowId, ParentProjectId = parent?.Id };
+        // A new request is under review (karar 17a); its work is the milestones and work items added to it.
+        var project = new Project
+        {
+            Kind = ProjectKind.Request, Status = ProjectStatusRules.InitialStatus, ParentProjectId = parent?.Id,
+        };
         ApplyContent(project, request);
         await ApplyCustomValuesAsync(project, request, cancellationToken);
-        project.CurrentStepId = StepConditions.FirstStepId(
-                flowSteps, new ConditionContext(project.Source, project.RequestType, project.RequiresOffer, project.Level,
-                    CustomValueRules.ToText(project.CustomValues),
-                    await dbContext.CustomFields.ActiveKeysAsync(cancellationToken)))
-            ?? throw new BusinessRuleException("Akışta bu talep için yapılacak bir adım yok.");
         dbContext.Projects.Add(project);
 
         // The template's records need the project's id, so they are a second save in the same transaction.
@@ -177,7 +145,7 @@ public class ProjectService(
             : await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
         await SaveWithNewCodeAsync(project, parent is null
-            ? async () => ProjectCodes.Format(ProjectCodes.NextNumber(await HighestCodeAsync(flowId, cancellationToken)))
+            ? async () => ProjectCodes.Format(ProjectCodes.NextNumber(await HighestCodeAsync(cancellationToken)))
             : async () => ProjectCodes.FormatAddOn(
                 parent.Code, ProjectCodes.NextAddOnNumber(await HighestAddOnCodeAsync(parent.Id, cancellationToken))),
             cancellationToken);
@@ -238,10 +206,10 @@ public class ProjectService(
         var project = await dbContext.Projects.SingleOrDefaultAsync(p => p.Id == projectId, cancellationToken)
             ?? throw new NotFoundException("Proje bulunamadı.");
 
-        // Team decision: a closed, rejected, lost or redirected project keeps its information as it was.
-        if (project.Status != ProjectStatus.Active)
+        // A postponed, closed, rejected, lost or redirected project keeps its information as it was (docs/work-items.md → 3.5).
+        if (!ProjectStatusRules.TakesRecords(project.Status))
         {
-            throw new ConflictException("Proje aktif değil; bilgileri değiştirilemez.");
+            throw new ConflictException(ProjectAccess.NotWritableMessage);
         }
 
         // The record stays what it was opened as: a new project or an add-on of the same project.
@@ -253,11 +221,6 @@ public class ProjectService(
         }
 
         await ValidatePeopleAsync(request.BusinessAnalystId, request.ProjectManagerId, cancellationToken);
-
-        if (project.Source != request.Source || project.RequiresOffer != request.RequiresOffer)
-        {
-            await EnsureStepConditionsCanChangeAsync(project, cancellationToken);
-        }
 
         var previousAnalystId = project.BusinessAnalystId;
         var previousManagerId = project.ProjectManagerId;
@@ -291,7 +254,6 @@ public class ProjectService(
         project.RequesterName = request.RequesterName!.Trim();
         project.RequesterContact = TrimToNull(request.RequesterContact);
         project.Notes = TrimToNull(request.Notes);
-        project.RequiresOffer = request.RequiresOffer!.Value;
         project.BusinessAnalystId = request.BusinessAnalystId;
         project.ProjectManagerId = request.ProjectManagerId;
         project.RequestDate = request.RequestDate!.Value;
@@ -317,39 +279,6 @@ public class ProjectService(
 
     private static string? TrimToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>
-    /// Source and RequiresOffer decide which steps are skipped. Once the record has reached the first step that
-    /// depends on them, changing them would make the history inconsistent (409). Decision D1-3, docs/projects-api.md.
-    /// </summary>
-    private async Task EnsureStepConditionsCanChangeAsync(Project project, CancellationToken cancellationToken)
-    {
-        // The rules are a JSON column: the flow's steps (a few dozen) are read and checked here.
-        var flowSteps = await dbContext.ProcessSteps
-            .AsNoTracking()
-            .Where(s => s.ProcessFlowId == project.ProcessFlowId && s.IsActive)
-            .OrderBy(s => s.Order)
-            .Select(s => new { s.Order, s.Code, s.Conditions })
-            .ToListAsync(cancellationToken);
-        var firstDependentStep = flowSteps.FirstOrDefault(s =>
-            StepConditions.DependsOn(s.Conditions, StepConditionRule.Source)
-            || StepConditions.DependsOn(s.Conditions, StepConditionRule.RequiresOffer));
-        if (firstDependentStep is null)
-        {
-            return;
-        }
-
-        var currentOrder = await dbContext.ProcessSteps
-            .AsNoTracking()
-            .Where(s => s.Id == project.CurrentStepId)
-            .Select(s => (int?)s.Order)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (currentOrder >= firstDependentStep.Order)
-        {
-            throw new ConflictException(
-                $"Talep kaynağı ve teklif bilgisi {firstDependentStep.Code}. adıma gelindikten sonra değiştirilemez.");
-        }
-    }
-
     private sealed record AddOnParent(int Id, string Code);
 
     /// <summary>The project an add-on is opened on; 400 when it does not exist or cannot have add-ons.</summary>
@@ -358,11 +287,11 @@ public class ProjectService(
         var parent = await dbContext.Projects
             .AsNoTracking()
             .Where(p => p.Id == parentId)
-            .Select(p => new { p.Id, p.Code, p.ParentProjectId, FlowKind = p.ProcessFlow.Kind })
+            .Select(p => new { p.Id, p.Code, p.ParentProjectId, p.Kind })
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new BusinessRuleException("Ek geliştirmenin ait olduğu proje bulunamadı.");
 
-        if (parent.ParentProjectId is not null || parent.FlowKind != ProcessFlowKind.Request)
+        if (parent.ParentProjectId is not null || parent.Kind != ProjectKind.Request)
         {
             throw new BusinessRuleException("Ek geliştirme yalnızca bir yeni yazılım projesine açılabilir.");
         }
@@ -370,7 +299,7 @@ public class ProjectService(
         if (!await dbContext.Projects.Where(p => p.Id == parentId).AnyAsync(AcceptsAddOns, cancellationToken))
         {
             throw new BusinessRuleException(
-                "Ek geliştirme yalnızca kabul edilmiş (Projeler'deki) ya da tamamlanmış bir projeye açılabilir.");
+                "Ek geliştirme yalnızca kabul edilmiş (Planlandı, Devam Ediyor) ya da tamamlanmış bir projeye açılabilir.");
         }
 
         return new AddOnParent(parent.Id, parent.Code);
@@ -429,15 +358,16 @@ public class ProjectService(
     }
 
     /// <summary>
-    /// Highest Proje No among the records of the flow; other flows number their records their own way.
-    /// Longer numbers first, so "1000" comes before "999".
+    /// Highest Proje No among the requests that are not add-ons; add-ons and improvement proposals number their records
+    /// their own way. Longer numbers first, so "1000" comes before "999".
     /// </summary>
-    private Task<string?> HighestCodeAsync(int flowId, CancellationToken cancellationToken)
+    private Task<string?> HighestCodeAsync(CancellationToken cancellationToken)
     {
         return dbContext.Projects
             .AsNoTracking()
             // Only plain numbers count; a record with any other code (e.g. written by hand) is ignored.
-            .Where(p => p.ProcessFlowId == flowId && !EF.Functions.Like(p.Code, "%[^0-9]%"))
+            .Where(p => p.Kind == ProjectKind.Request && p.ParentProjectId == null
+                && !EF.Functions.Like(p.Code, "%[^0-9]%"))
             .OrderByDescending(p => p.Code.Length)
             .ThenByDescending(p => p.Code)
             .Select(p => p.Code)
@@ -492,13 +422,8 @@ public class ProjectService(
             p.RequesterName,
             p.RequesterContact,
             p.Notes,
-            p.RequiresOffer,
+            p.Kind,
             p.Status,
-            p.CurrentStep != null
-                ? new CurrentStepSummaryDto(
-                    p.CurrentStep.Id, p.CurrentStep.Code,
-                    p.CurrentStep.ProcessStage.Order, p.CurrentStep.ProcessStage.ShortTitle)
-                : null,
             p.BusinessAnalyst != null ? new UserSummaryDto(p.BusinessAnalyst.Id, p.BusinessAnalyst.FullName) : null,
             p.ProjectManager != null ? new UserSummaryDto(p.ProjectManager.Id, p.ProjectManager.FullName) : null,
             p.Level,

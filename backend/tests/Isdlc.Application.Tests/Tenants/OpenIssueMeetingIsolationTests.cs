@@ -65,7 +65,7 @@ public class OpenIssueMeetingIsolationTests(DatabaseFixture database)
     public async Task OpenIssue_OtherCompany_CannotListReadOrChangeIt()
     {
         var (ithinkaId, denemeId) = await UsersAsync();
-        var projectId = await TestProjects.CreateAsync(database, "8");
+        var projectId = await TestProjects.CreateAsync(database);
         var issue = await OpenIssuesAsync(Tenant.IthinkaId, ithinkaId,
             s => s.CreateAsync(projectId, NewIssue(ithinkaId), CancellationToken.None));
 
@@ -87,10 +87,10 @@ public class OpenIssueMeetingIsolationTests(DatabaseFixture database)
     {
         // Deneme's project id with Ithinka's record id: the record is not Deneme's, whatever the project.
         var (ithinkaId, denemeId) = await UsersAsync();
-        var projectId = await TestProjects.CreateAsync(database, "8");
+        var projectId = await TestProjects.CreateAsync(database);
         var issue = await OpenIssuesAsync(Tenant.IthinkaId, ithinkaId,
             s => s.CreateAsync(projectId, NewIssue(ithinkaId), CancellationToken.None));
-        var denemeProjectId = await TestProjects.CreateAsync(database, "8", tenantId: database.DenemeId);
+        var denemeProjectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         await Assert.ThrowsAsync<NotFoundException>(() => OpenIssuesAsync(database.DenemeId, denemeId,
             s => s.GetAsync(denemeProjectId, issue.Id, CancellationToken.None)));
@@ -100,7 +100,7 @@ public class OpenIssueMeetingIsolationTests(DatabaseFixture database)
     public async Task OpenIssue_OtherCompanysUser_CannotBeTheOwner()
     {
         var (ithinkaId, denemeId) = await UsersAsync();
-        var denemeProjectId = await TestProjects.CreateAsync(database, "8", tenantId: database.DenemeId);
+        var denemeProjectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => OpenIssuesAsync(database.DenemeId, denemeId,
             s => s.CreateAsync(denemeProjectId, NewIssue(ithinkaId), CancellationToken.None)));
@@ -112,7 +112,7 @@ public class OpenIssueMeetingIsolationTests(DatabaseFixture database)
     public async Task OpenIssue_OwnCompanysUser_IsTheOwnerAndTheFirstCode()
     {
         var (_, denemeId) = await UsersAsync();
-        var denemeProjectId = await TestProjects.CreateAsync(database, "8", tenantId: database.DenemeId);
+        var denemeProjectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         var issue = await OpenIssuesAsync(database.DenemeId, denemeId,
             s => s.CreateAsync(denemeProjectId, NewIssue(denemeId), CancellationToken.None));
@@ -127,7 +127,7 @@ public class OpenIssueMeetingIsolationTests(DatabaseFixture database)
     public async Task Meeting_OtherCompany_CannotListReadOrChangeIt()
     {
         var (ithinkaId, denemeId) = await UsersAsync();
-        var projectId = await TestProjects.CreateAsync(database, "8");
+        var projectId = await TestProjects.CreateAsync(database);
         var meeting = await MeetingsAsync(Tenant.IthinkaId, ithinkaId,
             s => s.CreateAsync(projectId, NewMeeting(ithinkaId), CancellationToken.None));
 
@@ -143,7 +143,7 @@ public class OpenIssueMeetingIsolationTests(DatabaseFixture database)
     public async Task Meeting_OtherCompanysUser_CannotHaveWrittenTheMinutes()
     {
         var (ithinkaId, denemeId) = await UsersAsync();
-        var denemeProjectId = await TestProjects.CreateAsync(database, "8", tenantId: database.DenemeId);
+        var denemeProjectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => MeetingsAsync(database.DenemeId, denemeId,
             s => s.CreateAsync(denemeProjectId, NewMeeting(ithinkaId), CancellationToken.None)));
@@ -155,7 +155,7 @@ public class OpenIssueMeetingIsolationTests(DatabaseFixture database)
     public async Task Meeting_OtherCompanysUser_CannotOwnAnAction()
     {
         var (ithinkaId, denemeId) = await UsersAsync();
-        var denemeProjectId = await TestProjects.CreateAsync(database, "8", tenantId: database.DenemeId);
+        var denemeProjectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => MeetingsAsync(database.DenemeId, denemeId,
             s => s.CreateAsync(denemeProjectId, NewMeeting(denemeId, actionOwnerUserId: ithinkaId), CancellationToken.None)));
@@ -167,7 +167,7 @@ public class OpenIssueMeetingIsolationTests(DatabaseFixture database)
     public async Task Meeting_InOwnCompany_StartsItsOwnCodesAndItsRecordsStayInIt()
     {
         var (_, denemeId) = await UsersAsync();
-        var denemeProjectId = await TestProjects.CreateAsync(database, "8", tenantId: database.DenemeId);
+        var denemeProjectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         var meeting = await MeetingsAsync(database.DenemeId, denemeId,
             s => s.CreateAsync(denemeProjectId, NewMeeting(denemeId, actionOwnerUserId: denemeId), CancellationToken.None));

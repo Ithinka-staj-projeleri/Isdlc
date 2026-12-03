@@ -3,7 +3,7 @@ using Isdlc.Application.Projects;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Application.Tests.Identity;
 using Isdlc.Domain.Audit;
-using Isdlc.Domain.Process;
+using Isdlc.Domain.WorkItems;
 using Isdlc.Domain.Tenants;
 using Isdlc.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -30,16 +30,19 @@ public class TenantIsolationTests(DatabaseFixture database)
         return tenant.Id;
     }
 
-    private static ProcessFlow Flow(string code = ProcessFlowCodes.NewRequest) => new() { Code = code, Name = "Deneme akışı" };
+    // A label is the simplest record a company owns with a per-company unique name (Faz 8: the flow it used to be is gone).
+    private static Label NewLabel(string name) => new() { Name = name, Color = "#336699" };
 
-    private async Task<int> AddFlowAsync(int tenantId, string code = ProcessFlowCodes.NewRequest)
+    private static string UniqueName() => $"x-{Guid.NewGuid():N}"[..20];
+
+    private async Task<int> AddLabelAsync(int? tenantId, string name)
     {
-        await using var scope = database.CreateScope(tenantId);
+        await using var scope = tenantId is { } id ? database.CreateScope(id) : database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-        var flow = Flow(code);
-        db.ProcessFlows.Add(flow);
+        var label = NewLabel(name);
+        db.Labels.Add(label);
         await db.SaveChangesAsync();
-        return flow.Id;
+        return label.Id;
     }
 
     // ---- Reading ----
@@ -54,7 +57,7 @@ public class TenantIsolationTests(DatabaseFixture database)
 
         Assert.Equal(0, await db.Projects.CountAsync());
         Assert.Equal(0, await db.Users.CountAsync());
-        Assert.Equal(0, await db.ProcessFlows.CountAsync());
+        Assert.Equal(0, await db.Labels.CountAsync());
         Assert.Equal(0, await db.QuestionSets.CountAsync());
         Assert.Equal(0, await db.AuditLogs.CountAsync());
     }
@@ -66,7 +69,7 @@ public class TenantIsolationTests(DatabaseFixture database)
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
 
         Assert.True(await db.Projects.AnyAsync());
-        Assert.True(await db.ProcessFlows.AnyAsync(f => f.Code == ProcessFlowCodes.NewRequest));
+        Assert.True(await db.QuestionSets.AnyAsync());
         Assert.True(await db.Users.AnyAsync(u => u.Email == TestProjects.Analyst));
     }
 
@@ -102,33 +105,36 @@ public class TenantIsolationTests(DatabaseFixture database)
     {
         var tenantId = await CreateTenantAsync();
 
-        var flowId = await AddFlowAsync(tenantId);
+        var labelId = await AddLabelAsync(tenantId, UniqueName());
 
         await using var own = database.CreateScope(tenantId);
         await using var ithinka = database.CreateScope();
-        var saved = await own.ServiceProvider.GetRequiredService<IApplicationDbContext>().ProcessFlows.SingleAsync(f => f.Id == flowId);
+        var saved = await own.ServiceProvider.GetRequiredService<IApplicationDbContext>().Labels.SingleAsync(l => l.Id == labelId);
         Assert.Equal(tenantId, saved.TenantId);
-        Assert.False(await ithinka.ServiceProvider.GetRequiredService<IApplicationDbContext>().ProcessFlows.AnyAsync(f => f.Id == flowId));
+        Assert.False(await ithinka.ServiceProvider.GetRequiredService<IApplicationDbContext>().Labels.AnyAsync(l => l.Id == labelId));
     }
 
     [Fact]
     public async Task Save_SameCodeAsIthinka_IsAllowedInAnotherCompany()
     {
-        // Ithinka already has "new-software-project"; the code is unique per company (decision 9).
+        // The name is unique per company (decision 9): Ithinka has it, another company may have it too.
+        var name = UniqueName();
+        await AddLabelAsync(null, name);
         var tenantId = await CreateTenantAsync();
 
-        var flowId = await AddFlowAsync(tenantId, ProcessFlowCodes.NewRequest);
+        var labelId = await AddLabelAsync(tenantId, name);
 
-        Assert.True(flowId > 0);
+        Assert.True(labelId > 0);
     }
 
     [Fact]
     public async Task Save_SameCodeTwiceInOneCompany_IsRefused()
     {
         var tenantId = await CreateTenantAsync();
-        await AddFlowAsync(tenantId);
+        var name = UniqueName();
+        await AddLabelAsync(tenantId, name);
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => AddFlowAsync(tenantId));
+        await Assert.ThrowsAsync<DbUpdateException>(() => AddLabelAsync(tenantId, name));
     }
 
     [Fact]
@@ -137,26 +143,26 @@ public class TenantIsolationTests(DatabaseFixture database)
         var tenantId = await CreateTenantAsync();
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-        var flow = Flow($"x-{Guid.NewGuid():N}"[..20]);
-        flow.TenantId = tenantId;
-        db.ProcessFlows.Add(flow);
+        var label = NewLabel(UniqueName());
+        label.TenantId = tenantId;
+        db.Labels.Add(label);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
 
         await using var own = database.CreateScope(tenantId);
-        Assert.Equal(0, await own.ServiceProvider.GetRequiredService<IApplicationDbContext>().ProcessFlows.CountAsync());
+        Assert.Equal(0, await own.ServiceProvider.GetRequiredService<IApplicationDbContext>().Labels.CountAsync());
     }
 
     [Fact]
     public async Task Save_MovingARecordToAnotherCompany_IsRefused()
     {
         var tenantId = await CreateTenantAsync();
-        var flowId = await AddFlowAsync(tenantId);
+        var labelId = await AddLabelAsync(tenantId, UniqueName());
         await using var scope = database.CreateScope(tenantId);
         var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-        var flow = await db.ProcessFlows.SingleAsync(f => f.Id == flowId);
+        var label = await db.Labels.SingleAsync(l => l.Id == labelId);
 
-        flow.TenantId = Tenant.IthinkaId;
+        label.TenantId = Tenant.IthinkaId;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
     }
@@ -167,7 +173,7 @@ public class TenantIsolationTests(DatabaseFixture database)
         await using var scope = database.CreateScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Use(null);
         var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-        db.ProcessFlows.Add(Flow($"x-{Guid.NewGuid():N}"[..20]));
+        db.Labels.Add(NewLabel(UniqueName()));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
     }
@@ -200,7 +206,7 @@ public class TenantIsolationTests(DatabaseFixture database)
     [Fact]
     public async Task AuditLog_BelongsToTheRecordsCompanyAndDoesNotListTheCompanyAsAChange()
     {
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
 
         await using var scope = database.CreateScope();
         var log = await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>().AuditLogs

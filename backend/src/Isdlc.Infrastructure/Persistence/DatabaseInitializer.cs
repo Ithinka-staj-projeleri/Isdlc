@@ -1,6 +1,7 @@
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Domain.Tenants;
 using Isdlc.Infrastructure.Persistence.Seeding;
+using Isdlc.Infrastructure.QuestionBank;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,12 +10,13 @@ namespace Isdlc.Infrastructure.Persistence;
 public static class DatabaseInitializer
 {
     /// <summary>
-    /// Runs once at startup: applies migrations (development only), then seeds every active company in turn
-    /// (docs/multi-tenancy.md → Seed ve şablon, "Açılış sırası").
+    /// Runs once at startup: applies migrations (development only), then seeds Ithinka's own data
+    /// (docs/multi-tenancy.md → Seed ve şablon, "Açılış sırası"). Faz 8: there are no templates for other companies;
+    /// a new company starts empty (karar 15).
     /// </summary>
     public static async Task InitializeDatabaseAsync(this IServiceProvider services, bool isDevelopment)
     {
-        List<int> tenantIds;
+        bool ithinkaIsActive;
         await using (var scope = services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
@@ -24,12 +26,12 @@ public static class DatabaseInitializer
             }
 
             // Tenants has no query filter; nobody is signed in at startup.
-            tenantIds = await db.Tenants.Where(t => t.IsActive).OrderBy(t => t.Id).Select(t => t.Id).ToListAsync();
+            ithinkaIsActive = await db.Tenants.AnyAsync(t => t.Id == Tenant.IthinkaId && t.IsActive);
         }
 
-        foreach (var tenantId in tenantIds)
+        if (ithinkaIsActive)
         {
-            await SeedCompanyAsync(services, tenantId, isDevelopment);
+            await SeedIthinkaAsync(services, isDevelopment);
         }
 
         // Last, with no company set: the Platform Administrator belongs to none (Faz 6 · T4).
@@ -40,26 +42,21 @@ public static class DatabaseInitializer
     }
 
     /// <summary>
-    /// One company in its own scope and transaction: a fresh DbContext, so nothing tracked for one company is saved
-    /// to another, and a company whose seed fails leaves nothing half written.
+    /// Ithinka's own data in its own scope and transaction, so a seed that fails leaves nothing half written: its question
+    /// sets (kept in line with Seed/question-sets while Ithinka has not changed them), and Seed/users.json and the sample
+    /// projects (development only). Never another company's.
     /// </summary>
-    private static async Task SeedCompanyAsync(IServiceProvider services, int tenantId, bool isDevelopment)
+    private static async Task SeedIthinkaAsync(IServiceProvider services, bool isDevelopment)
     {
         await using var scope = services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<ITenantContext>().Use(tenantId);
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Use(Tenant.IthinkaId);
         var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
 
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        // Flows, document types and question sets: every company gets the templates it does not have yet.
-        await scope.ServiceProvider.GetRequiredService<ITenantTemplates>().ApplyAsync();
-
-        // Seed/users.json and the sample projects are Ithinka's development data, never another company's.
-        if (tenantId == Tenant.IthinkaId)
-        {
-            await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>()
-                .SeedDevelopmentCompanyAsync(includeSampleProjects: isDevelopment);
-        }
+        await scope.ServiceProvider.GetRequiredService<QuestionSetSeeder>().SeedAsync();
+        await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>()
+            .SeedDevelopmentCompanyAsync(includeSampleProjects: isDevelopment);
 
         await transaction.CommitAsync();
     }

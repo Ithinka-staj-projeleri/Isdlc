@@ -1,0 +1,80 @@
+@use '../../../shared/styles/ui' as ui;
+
+:host {
+  display: block;
+}
+
+.card {
+  @include ui.card;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  // The same heading as the detail page's other cards.
+  h3 {
+    margin: 0;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+}
+
+p {
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.field {
+  @include ui.field;
+  gap: 4px;
+
+  span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  select {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--fg);
+    font: inherit;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+button {
+  @include ui.button;
+
+  &.danger {
+    border-color: var(--bad);
+    color: var(--bad);
+  }
+}
+
+.muted,
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.error {
+  color: var(--bad);
+}

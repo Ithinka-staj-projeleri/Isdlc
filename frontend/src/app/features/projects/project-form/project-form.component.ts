@@ -11,15 +11,14 @@ import {
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { catchError, map, of } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { fieldErrorsOf } from '../../../core/http/problem-details';
 import { newRequestBlockedMessage } from '../../../shared/models/permission';
+import { takesRecords } from '../../../shared/models/project-status';
 import { UserLookup, UserSummary } from '../../../shared/models/user-summary';
 import { TenantService } from '../../tenants/tenant.service';
 import { RequestDraft } from '../../agents/models/request-draft';
-import { ProcessFlow, ProcessStep, dependsOn } from '../../process/models/process-stage';
-import { ProcessService } from '../../process/process.service';
 import {
   REQUEST_CHANNEL_LABELS,
   REQUEST_FORM_SOURCE_OPTIONS,
@@ -74,18 +73,6 @@ function textOrNull(value: string): string | null {
   return value.trim() === '' ? null : value.trim();
 }
 
-/**
- * The code of the first step that depends on the request source or the offer, when the record has already reached it;
- * null while both can still change (docs/projects-api.md, decision D1-3). The API checks the same rule.
- */
-function conditionsLockedAt(flow: ProcessFlow, currentStep: ProcessStep | null): string | null {
-  const first = flow.stages
-    .flatMap((stage) => stage.steps)
-    .filter((step) => dependsOn(step, 'source') || dependsOn(step, 'requiresOffer'))
-    .sort((a, b) => a.order - b.order)[0];
-  return first && currentStep && currentStep.order >= first.order ? first.code : null;
-}
-
 /** Turkish messages for the client-side checks; the same texts the API uses. */
 const MESSAGES: Record<string, Record<string, string>> = {
   name: { required: 'Proje adı zorunludur.', maxlength: 'Proje adı en fazla 200 karakter olabilir.' },
@@ -93,7 +80,6 @@ const MESSAGES: Record<string, Record<string, string>> = {
   source: { required: 'Talep kaynağı zorunludur.' },
   requestChannel: { required: 'Talep kanalı zorunludur.' },
   requestType: { required: 'Talep türü zorunludur.' },
-  requiresOffer: { required: 'Teklif hazırlanıp hazırlanmayacağı belirtilmelidir.' },
   customerName: { required: 'Talep sahibi zorunludur.', maxlength: 'Talep sahibi en fazla 200 karakter olabilir.' },
   requesterName: {
     required: 'Talebi ileten kişi zorunludur.',
@@ -121,7 +107,6 @@ export class ProjectFormComponent {
   private readonly _route = inject(ActivatedRoute);
   private readonly _router = inject(Router);
   private readonly _projectService = inject(ProjectService);
-  private readonly _processService = inject(ProcessService);
   private readonly _auth = inject(AuthService);
   private readonly _customFieldService = inject(CustomFieldService);
 
@@ -133,7 +118,7 @@ export class ProjectFormComponent {
 
   readonly channelOptions = Object.entries(REQUEST_CHANNEL_LABELS) as [RequestChannel, string][];
   /**
-   * Talep türü on the edit form. New project and add-on are different records on different flows, so a new project
+   * Talep türü on the edit form. New project and add-on are different records of different kinds, so a new project
    * cannot become an add-on (and the other way round); the type of an add-on is fixed.
    */
   readonly typeOptions = computed(() =>
@@ -205,24 +190,8 @@ export class ProjectFormComponent {
       : REQUEST_FORM_SOURCE_OPTIONS;
   });
 
-  /** A closed, rejected, lost or redirected project keeps its information (API: 409). */
-  readonly locked = computed(() => !!this.existing() && this.existing()!.status !== 'Active');
-
-  /** Edit of an active record only: where it stands in its flow, to know whether source and offer can change. */
-  private readonly _conditionLock = rxResource({
-    params: () => (this.existing()?.status === 'Active' ? this.projectId() ?? undefined : undefined),
-    stream: ({ params }) =>
-      this._processService.getProjectProcess(params).pipe(
-        switchMap((process) =>
-          this._processService
-            .getFlow(process.flow.code)
-            .pipe(map((flow) => conditionsLockedAt(flow, process.currentStep))),
-        ),
-      ),
-  });
-
-  /** The step code from which source and offer are locked ("4"), or null while they can change. */
-  readonly conditionsLockedAt = computed(() => (this._conditionLock.hasValue() ? this._conditionLock.value() : null));
+  /** A project that takes no records (closed, postponed, rejected…) keeps its information (API: 409). */
+  readonly locked = computed(() => !!this.existing() && !takesRecords(this.existing()!.status));
 
   private readonly _analysts = rxResource({ stream: () => this._projectService.users('Analysis') });
   private readonly _managers = rxResource({ stream: () => this._projectService.users('ProjectManagement') });
@@ -250,7 +219,6 @@ export class ProjectFormComponent {
       parentProjectId: this._fb.control<number | null>(null),
       templateId: this._fb.control<number | null>(null),
       // "Offer" skips nothing, so it is the safe start; "no offer" is set on the edit form before step 4.
-      requiresOffer: this._fb.control<boolean | null>(true, Validators.required),
       customerName: this._fb.nonNullable.control('', [Validators.required, notBlank, Validators.maxLength(200)]),
       requesterName: this._fb.nonNullable.control('', [Validators.required, notBlank, Validators.maxLength(200)]),
       requesterContact: this._fb.nonNullable.control('', Validators.maxLength(200)),
@@ -303,7 +271,6 @@ export class ProjectFormComponent {
         source: project.source,
         requestType: project.requestType,
         parentProjectId: project.parentProject?.id ?? null,
-        requiresOffer: project.requiresOffer,
         customerName: project.customerName,
         requesterName: project.requesterName,
         requesterContact: project.requesterContact ?? '',
@@ -358,14 +325,6 @@ export class ProjectFormComponent {
       const parent = this.parents().find((p) => p.id === Number(this._parentId()));
       if (this.isAddOn() && parent && !this.form.controls.customerName.value.trim()) {
         this.form.controls.customerName.setValue(parent.customerName);
-      }
-    });
-
-    // Past the first step that depends on them, source and offer keep their values (still sent, so the API sees no change).
-    effect(() => {
-      if (this.conditionsLockedAt()) {
-        this.form.controls.source.disable();
-        this.form.controls.requiresOffer.disable();
       }
     });
   }
@@ -521,7 +480,6 @@ export class ProjectFormComponent {
         value.requestType === 'AdditionalModule' && value.parentProjectId ? Number(value.parentProjectId) : null,
       // Only when opening the project; the API ignores it on an update.
       ...(this.isEdit() ? {} : { templateId: value.templateId ? Number(value.templateId) : null }),
-      requiresOffer: value.requiresOffer!,
       customerName: value.customerName.trim(),
       requesterName: value.requesterName.trim(),
       requesterContact: textOrNull(value.requesterContact),

@@ -33,11 +33,16 @@ public static class ProjectStatusRules
     };
 
     /// <summary>
-    /// Project records (work items, risks, open issues…) are added and changed only in these statuses; the others are
-    /// read only (docs/work-items.md → 3.5).
+    /// The open statuses: project records (work items, risks, open issues…) are added and changed only in these; the
+    /// others are read only (docs/work-items.md → 3.5). An array so queries can use it (Contains).
     /// </summary>
-    public static bool TakesRecords(ProjectStatus status) =>
-        status is ProjectStatus.UnderReview or ProjectStatus.Planned or ProjectStatus.Active;
+    public static readonly ProjectStatus[] OpenStatuses = [ProjectStatus.UnderReview, ProjectStatus.Planned, ProjectStatus.Active];
+
+    /// <summary>Statuses a project ends in; the dashboard counts the ones that ended this year.</summary>
+    public static readonly ProjectStatus[] FinishedStatuses =
+        [ProjectStatus.Closed, ProjectStatus.Lost, ProjectStatus.Rejected, ProjectStatus.Redirected];
+
+    public static bool TakesRecords(ProjectStatus status) => OpenStatuses.Contains(status);
 
     /// <summary>Set only through the Talep Ret / Erteleme Formu (reject / postpone), never on the status endpoint.</summary>
     public static bool IsDecision(ProjectStatus status) => status is ProjectStatus.Rejected or ProjectStatus.Postponed;

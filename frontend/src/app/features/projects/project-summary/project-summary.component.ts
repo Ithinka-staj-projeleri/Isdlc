@@ -4,10 +4,10 @@ import { OPEN_ISSUE_TYPE_LABELS } from '../../open-issues/models/open-issue';
 import { ProjectService } from '../project.service';
 
 /** The project detail tabs the overview links to. */
-export type SummaryTab = 'open-issues' | 'risks' | 'requirements' | 'documents';
+export type SummaryTab = 'open-issues' | 'risks' | 'requirements' | 'work-items';
 
 /**
- * Proje özeti (Faz 5 · F1): on top of "Genel Bilgiler", how the project's open issues, risks, requirements and documents
+ * Proje özeti (Faz 5 · F1): on top of "Genel Bilgiler", how the project's open issues, risks, requirements and work items
  * stand and who carries the open issues. Each box opens its tab. Contract: docs/projects-api.md → "Proje özeti".
  */
 @Component({
@@ -50,9 +50,15 @@ export class ProjectSummaryComponent {
     return r ? r.draft + r.inReview + r.approved : 0;
   });
 
-  protected readonly documentPercent = computed(() => {
-    const d = this.s()?.documents;
-    return d && d.tracked > 0 ? Math.round((d.approved / d.tracked) * 100) : 0;
+  /** Canceled work items are not part of the work. */
+  protected readonly activeWorkItems = computed(() => {
+    const w = this.s()?.workItems;
+    return w ? w.waiting + w.notStarted + w.started + w.completed : 0;
+  });
+
+  protected readonly workItemPercent = computed(() => {
+    const total = this.activeWorkItems();
+    return total > 0 ? Math.round((this.s()!.workItems.completed / total) * 100) : 0;
   });
 
   /** The busiest owner fills the bar; the others are relative to them. */

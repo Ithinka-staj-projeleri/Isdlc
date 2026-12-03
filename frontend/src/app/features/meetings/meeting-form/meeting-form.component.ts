@@ -6,8 +6,6 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { fieldErrorsOf } from '../../../core/http/problem-details';
 import { LookupService } from '../../../shared/services/lookup.service';
 import { MeetingSuggestions, SuggestedAction } from '../../agents/models/meeting-suggestions';
-import { ProcessService } from '../../process/process.service';
-import { ProjectProcess } from '../../process/models/project-process';
 import { MeetingAssistantComponent } from '../meeting-assistant/meeting-assistant.component';
 import { MeetingService } from '../meeting.service';
 import {
@@ -49,14 +47,6 @@ function clean(value: string): string | null {
     return value.trim() || null;
 }
 
-/** "Talep ve ön analiz, Teklif ve anlaşma" and "Proje başlatma (12. adım)" from where the project stands. */
-function stagesOf(process: ProjectProcess): { completed: string; ongoing: string } {
-    const completed = process.stages.filter(s => s.state === 'Completed').map(s => s.shortTitle).join(', ');
-    const current = process.stages.find(s => s.state === 'Current');
-    const step = process.currentStep ? ` (${process.currentStep.code}. adım)` : '';
-    return { completed, ongoing: current ? current.shortTitle + step : '' };
-}
-
 /**
  * New minutes (with decisions and actions, which become open issues) or editing the minutes' info.
  * Decisions and actions of saved minutes are managed on the Open Issues screen, so editing shows only the info.
@@ -70,7 +60,6 @@ function stagesOf(process: ProjectProcess): { completed: string; ongoing: string
 })
 export class MeetingFormComponent implements OnInit {
     private readonly meetingService = inject(MeetingService);
-    private readonly processService = inject(ProcessService);
     private readonly fb = inject(FormBuilder);
 
     readonly projectId = input.required<number>();
@@ -141,7 +130,6 @@ export class MeetingFormComponent implements OnInit {
         const id = this.meetingId();
         if (id === null) {
             this.addParticipant();
-            this.suggestStages();
             return;
         }
 
@@ -166,23 +154,6 @@ export class MeetingFormComponent implements OnInit {
                 this.loading.set(false);
             },
             error: () => this.cancelled.emit(),
-        });
-    }
-
-    /**
-     * New minutes: the stages are suggested from where the project stands now. They are kept as written,
-     * so later minutes show their own moment. Without the process (error) the fields stay empty.
-     */
-    private suggestStages(): void {
-        this.processService.getProjectProcess(this.projectId()).pipe(catchError(() => of(null))).subscribe(process => {
-            if (!process) {
-                return;
-            }
-
-            const { completed, ongoing } = stagesOf(process);
-            const { completedStages, ongoingStages } = this.form.controls;
-            if (!completedStages.value.trim()) completedStages.setValue(completed);
-            if (!ongoingStages.value.trim()) ongoingStages.setValue(ongoing);
         });
     }
 
@@ -255,7 +226,7 @@ export class MeetingFormComponent implements OnInit {
     /**
      * Type, participants, agenda, summary and next steps from the AI draft, only where the person has not written
      * anything: no names in the rows, a type left as it was, an empty field, or a value the assistant itself put
-     * there before. Stages are not drafted: they come from the process.
+     * there before. Stages are not drafted: the person writes them.
      */
     private applyMinutesDraft(suggestions: MeetingSuggestions): void {
         const draft = suggestions.minutes;

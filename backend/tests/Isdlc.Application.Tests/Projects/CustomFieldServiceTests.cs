@@ -3,12 +3,10 @@ using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Projects;
 using Isdlc.Application.Projects.Dtos;
-using Isdlc.Application.Process;
 using Isdlc.Application.QuestionBank;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Application.Tests.Identity;
 using Isdlc.Domain.Identity;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.Tenants;
 using Isdlc.Infrastructure.Persistence;
@@ -44,13 +42,6 @@ public class CustomFieldServiceTests(DatabaseFixture database)
             database, null, permission: Permission.Analysis, tenantId: tenantId, isTenantAdmin: true);
         var member = await TestUsers.CreateAsync(database, null, permission: Permission.Analysis, tenantId: tenantId);
 
-        await using (var scope = database.CreateScope(tenantId))
-        {
-            var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-            await using var transaction = await db.Database.BeginTransactionAsync();
-            await scope.ServiceProvider.GetRequiredService<ITenantTemplates>().ApplyAsync();
-            await transaction.CommitAsync();
-        }
 
         return new Company(tenantId, admin.Id, member.Id);
     }
@@ -163,32 +154,6 @@ public class CustomFieldServiceTests(DatabaseFixture database)
     }
 
     [Fact]
-    public async Task Update_RemovingAnOptionASkipRuleUses_Conflict_OtherOptionsCanGo()
-    {
-        var company = await OpenCompanyAsync();
-        var region = await AddAsync(company, Region() with { Options = ["Marmara", "Ege", "Akdeniz"] });
-        string stepCode;
-        await using (var scope = database.CreateScope(company.TenantId))
-        {
-            var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-            var step = await db.ProcessSteps.Where(s => s.ProcessFlow.Code == ProcessFlowCodes.NewRequest)
-                .OrderBy(s => s.Order).Skip(3).FirstAsync();
-            step.Conditions = [new StepConditionRule("custom:bolge", ConditionOperator.Equals, "Ege")];
-            await db.SaveChangesAsync();
-            stepCode = step.Code;
-        }
-
-        var error = await Assert.ThrowsAsync<ConflictException>(() => FieldsAsync(company, company.AdminId, s =>
-            s.UpdateAsync(region.Id, Edit(region) with { Options = ["Marmara", "Akdeniz"] }, CancellationToken.None)));
-        Assert.Contains("«Ege» seçeneği bir atlama kuralında kullanılıyor", error.Message);
-        Assert.Contains($"{stepCode}. adım", error.Message);
-
-        var updated = await FieldsAsync(company, company.AdminId, s =>
-            s.UpdateAsync(region.Id, Edit(region) with { Options = ["Ege", "Karadeniz"] }, CancellationToken.None));
-        Assert.Equal(["Ege", "Karadeniz"], updated.Options);
-    }
-
-    [Fact]
     public async Task List_AnotherCompanysFields_AreNotSeen()
     {
         var company = await OpenCompanyAsync();
@@ -242,7 +207,7 @@ public class CustomFieldServiceTests(DatabaseFixture database)
                 Name = project.Name, Description = project.Description, Source = project.Source,
                 RequestChannel = project.RequestChannel, RequestType = project.RequestType,
                 CustomerName = project.CustomerName, RequesterName = project.RequesterName,
-                RequiresOffer = project.RequiresOffer, RequestDate = project.RequestDate,
+                RequestDate = project.RequestDate,
                 CustomValues = new() { ["bolge"] = JsonSerializer.SerializeToElement("Ege") },
             },
             CancellationToken.None));
@@ -251,57 +216,6 @@ public class CustomFieldServiceTests(DatabaseFixture database)
     }
 
     // ---- The flow sees the values (A4 prerequisite, A5 skip rules) ----
-
-    [Fact]
-    public async Task CreateProject_SkipRuleOnACustomField_DecidesTheFirstStep()
-    {
-        var company = await OpenCompanyAsync();
-        await AddAsync(company, Region());
-        await using (var scope = database.CreateScope(company.TenantId))
-        {
-            var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-            var first = await db.ProcessSteps.Where(s => s.ProcessFlow.Code == ProcessFlowCodes.NewRequest)
-                .OrderBy(s => s.Order).FirstAsync();
-            first.Conditions = [new StepConditionRule("custom:bolge", ConditionOperator.Equals, "Ege")];
-            await db.SaveChangesAsync();
-        }
-
-        var ege = await ProjectsAsync(company, s => s.CreateAsync(Request("""{ "bolge": "Ege" }"""), CancellationToken.None));
-        var marmara = await ProjectsAsync(company, s => s.CreateAsync(Request("""{ "bolge": "Marmara" }"""), CancellationToken.None));
-
-        Assert.Equal("1", ege.CurrentStep!.Code);
-        Assert.NotEqual("1", marmara.CurrentStep!.Code);
-    }
-
-    [Fact]
-    public async Task Process_RequestFormComplete_AsksForTheRequiredCustomFields()
-    {
-        var company = await OpenCompanyAsync();
-        var project = await ProjectsAsync(company, s => s.CreateAsync(Request(), CancellationToken.None));
-        // The field becomes required after the request was opened: step 3 (Talep Kayıt Formu) now waits for it.
-        await AddAsync(company, Region(isRequired: true));
-        await using (var scope = database.CreateScope(company.TenantId))
-        {
-            var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-            var row = await db.Projects.SingleAsync(p => p.Id == project.Id);
-            row.CurrentStepId = await db.ProcessSteps
-                .Where(s => s.ProcessFlow.Code == ProcessFlowCodes.NewRequest && s.Code == "3")
-                .Select(s => s.Id).SingleAsync();
-            await db.SaveChangesAsync();
-        }
-
-        await using var processScope = database.CreateScope(company.TenantId);
-        var process = new ProcessService(
-            processScope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
-            new TestUser(company.AdminId, company.TenantId, isTenantAdmin: true),
-            new RecordingNotificationService(),
-            TimeProvider.System,
-            processScope.ServiceProvider.GetRequiredService<IQuestionnaireService>());
-        var state = await process.GetProjectProcessAsync(project.Id, CancellationToken.None);
-
-        var unmet = Assert.Single(state.AvailableActions.UnmetPrerequisites);
-        Assert.Equal(PrerequisiteKind.RequestFormComplete, unmet.Kind);
-    }
 
     [Fact]
     public async Task UpdateProject_ValueChange_IsOneAuditField()
@@ -317,7 +231,7 @@ public class CustomFieldServiceTests(DatabaseFixture database)
                 Name = project.Name, Description = project.Description, Source = project.Source,
                 RequestChannel = project.RequestChannel, RequestType = project.RequestType,
                 CustomerName = project.CustomerName, RequesterName = project.RequesterName,
-                RequiresOffer = project.RequiresOffer, RequestDate = project.RequestDate,
+                RequestDate = project.RequestDate,
                 CustomValues = new() { ["bolge"] = JsonSerializer.SerializeToElement("Ege") },
             },
             CancellationToken.None));

@@ -24,30 +24,20 @@ public class TenantServiceTests(DatabaseFixture database)
 {
     private const string Temporary = "Gecici-Parola-2026";
 
-    private sealed class FailingTemplates : ITenantTemplates
-    {
-        public Task ApplyAsync(CancellationToken cancellationToken = default) =>
-            throw new InvalidOperationException("Şablon kopyası başarısız (test).");
-    }
-
-    /// <summary>
-    /// The service as the Platform Administrator: no company in the scope or the user. templates replaces the real
-    /// template copy when given.
-    /// </summary>
-    private async Task<T> AsPlatformAsync<T>(Func<ITenantService, ITenantContext, Task<T>> action, ITenantTemplates? templates = null)
+    /// <summary>The service as the Platform Administrator: no company in the scope or the user.</summary>
+    private async Task<T> AsPlatformAsync<T>(Func<ITenantService, ITenantContext, Task<T>> action)
     {
         await using var scope = database.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ITenantContext>();
         context.Use(null);
-        var service = Service(scope, new TestUser(1, isPlatformAdmin: true), templates);
+        var service = Service(scope, new TestUser(1, isPlatformAdmin: true));
         return await action(service, context);
     }
 
-    private static TenantService Service(AsyncServiceScope scope, ICurrentUserService user, ITenantTemplates? templates = null) => new(
+    private static TenantService Service(AsyncServiceScope scope, ICurrentUserService user) => new(
         scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
         user,
         scope.ServiceProvider.GetRequiredService<ITenantContext>(),
-        templates ?? scope.ServiceProvider.GetRequiredService<ITenantTemplates>(),
         scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
         TimeProvider.System);
 
@@ -89,7 +79,7 @@ public class TenantServiceTests(DatabaseFixture database)
     // ---- Open a company ----
 
     [Fact]
-    public async Task Create_CopiesTheTemplatesAndOpensTheFirstAdministrator()
+    public async Task Create_OpensAnEmptyCompanyWithItsFirstAdministrator()
     {
         var request = NewTenant();
 
@@ -100,31 +90,16 @@ public class TenantServiceTests(DatabaseFixture database)
         // The request goes back to working as nobody's company.
         Assert.Null(contextAfter);
 
-        var (flows, sets, documentTypes, admin) = await InCompanyAsync(tenant.Id, async db => (
-            await db.ProcessFlows.CountAsync(),
+        // Faz 8, karar 15: nothing is copied; the company sets up its own work, question sets and labels.
+        var (sets, labels, templates, admin) = await InCompanyAsync(tenant.Id, async db => (
             await db.QuestionSets.CountAsync(),
-            await db.DocumentTypes.CountAsync(),
+            await db.Labels.CountAsync(),
+            await db.ProjectTemplates.CountAsync(),
             await db.Users.SingleAsync()));
-        var ithinkaFlows = await InCompanyAsync(Tenant.IthinkaId, db => db.ProcessFlows.CountAsync(f => f.TemplateCode != null));
-        Assert.Equal(ithinkaFlows, flows);
-        Assert.True(sets > 0 && documentTypes > 0);
+        Assert.Equal((0, 0, 0), (sets, labels, templates));
         Assert.Equal((request.Admin!.Email, true, true), (admin.Email, admin.IsTenantAdmin, admin.MustChangePassword));
         // The administrator account starts with no permission (karar 4); it gives itself some if it also works in the flow.
         Assert.Equal(0, await InCompanyAsync(tenant.Id, db => db.UserPermissions.CountAsync()));
-    }
-
-    [Fact]
-    public async Task Create_TemplateCopyFails_NothingIsSaved()
-    {
-        var request = NewTenant();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            AsPlatformAsync((s, _) => s.CreateAsync(request, default), new FailingTemplates()));
-
-        await using var scope = database.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-        Assert.False(await db.Tenants.AnyAsync(t => t.Code == request.Code));
-        Assert.False(await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Email == request.Admin!.Email));
     }
 
     [Theory]

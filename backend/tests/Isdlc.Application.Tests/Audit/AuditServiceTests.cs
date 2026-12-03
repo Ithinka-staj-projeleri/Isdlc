@@ -3,8 +3,6 @@ using Isdlc.Application.Audit.Dtos;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Common.Models;
-using Isdlc.Application.Documents;
-using Isdlc.Application.Documents.Dtos;
 using Isdlc.Application.Meetings;
 using Isdlc.Application.Meetings.Dtos;
 using Isdlc.Application.Requirements;
@@ -13,7 +11,6 @@ using Isdlc.Application.Tests.Common;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.QuestionBank;
 using Isdlc.Domain.Audit;
-using Isdlc.Domain.Documents;
 using Isdlc.Domain.Meetings;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
@@ -76,7 +73,7 @@ public class AuditServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_CreatedThenUpdated_NewestFirstWithFieldChanges()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var requirement = await InScopeAsync((db, userId) =>
             new RequirementService(db, new TestUser(userId)).CreateAsync(projectId, new CreateRequirementDto
             {
@@ -108,16 +105,15 @@ public class AuditServiceTests(DatabaseFixture database)
     // ---- References are shown readable ----
 
     [Fact]
-    public async Task List_ProjectChange_ShowsPeopleAndStepCodesInsteadOfIds()
+    public async Task List_ProjectChange_ShowsPeopleInsteadOfIds_AndTheStatusName()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
         var managerId = await TestProjects.UserIdAsync(database, TestProjects.Manager);
-        var stepId = await TestProjects.StepIdAsync(database, "14");
         await InScopeAsync(async db =>
         {
             var project = await db.Projects.SingleAsync(p => p.Id == projectId);
             project.ProjectManagerId = managerId;
-            project.CurrentStepId = stepId;
+            project.Status = ProjectStatus.Planned;
             await db.SaveChangesAsync();
         });
 
@@ -126,13 +122,13 @@ public class AuditServiceTests(DatabaseFixture database)
         Assert.Equal(AuditAction.Updated, update.Action);
         Assert.Equal((await TestProjects.GetAsync(database, projectId)).Code, update.RecordCode);
         Assert.Contains(new AuditFieldChangeDto("ProjectManagerId", "Ayşe Demir", "Mert Kaya"), update.Changes);
-        Assert.Contains(new AuditFieldChangeDto("CurrentStepId", "12", "14"), update.Changes);
+        Assert.Contains(new AuditFieldChangeDto("Status", "Active", "Planned"), update.Changes);
     }
 
     [Fact]
     public async Task List_MeetingAction_ShowsOwnerNameAndMeetingCode()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var developerId = await TestProjects.UserIdAsync(database, TestProjects.Developer);
         await InScopeAsync((db, userId) =>
             new MeetingService(db, new TestUser(userId), new RecordingNotificationService(), TimeProvider.System)
@@ -158,27 +154,9 @@ public class AuditServiceTests(DatabaseFixture database)
     }
 
     [Fact]
-    public async Task List_DocumentChange_ShowsTheDocumentName()
-    {
-        var projectId = await TestProjects.CreateAsync(database, "6");
-        await InScopeAsync(async (db, userId) =>
-        {
-            var typeId = await db.DocumentTypes.Where(t => t.Code == "PKD").Select(t => t.Id).SingleAsync();
-            return await new DocumentService(db, new TestUser(userId)).UpdateAsync(projectId, typeId,
-                new UpdateProjectDocumentDto { Status = DocumentStatus.InReview }, CancellationToken.None);
-        });
-
-        var log = Assert.Single((await ListAsync(projectId, "ProjectDocument")).Items);
-
-        Assert.Equal("Proje Kapsam Dokümanı", log.RecordCode);
-        Assert.Equal("Proje Kapsam Dokümanı", NewValueOf(log, "DocumentTypeId"));
-        Assert.Equal("InReview", NewValueOf(log, "Status"));
-    }
-
-    [Fact]
     public async Task List_RiskHasItsCode_QuestionnaireHasNone()
     {
-        var projectId = await TestProjects.CreateAsync(database, "8");
+        var projectId = await TestProjects.CreateAsync(database);
         var developerId = await TestProjects.UserIdAsync(database, TestProjects.Developer);
         await InScopeAsync(async db =>
         {
@@ -213,8 +191,8 @@ public class AuditServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_FilterPagingAndOtherProjects()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
-        var otherProjectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
+        var otherProjectId = await TestProjects.CreateAsync(database);
         foreach (var (id, title) in new[] { (projectId, "Birinci"), (projectId, "İkinci"), (otherProjectId, "Başka") })
         {
             await InScopeAsync((db, userId) => new RequirementService(db, new TestUser(userId)).CreateAsync(id,
@@ -241,7 +219,7 @@ public class AuditServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_OldOrDamagedRows_AreShownWithoutBreakingTheHistory()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
         var rowIds = await InScopeAsync(async (db, userId) =>
         {
             AuditLog Row(string changes, int entityId = int.MaxValue) => new()

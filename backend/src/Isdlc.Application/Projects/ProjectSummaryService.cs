@@ -40,18 +40,17 @@ public class ProjectSummaryService(IApplicationDbContext dbContext, TimeProvider
             .Select(x => x.Status)
             .ToListAsync(cancellationToken);
 
-        var documentTypeCount = await dbContext.DocumentTypes.CountAsync(cancellationToken);
-        var documents = await dbContext.ProjectDocuments
+        var workItems = await dbContext.WorkItems
             .AsNoTracking()
             .Where(x => x.ProjectId == projectId)
-            .Select(x => new SummaryDocumentRow(x.Status))
+            .Select(x => new SummaryWorkItemRow(x.Status, x.DueDate))
             .ToListAsync(cancellationToken);
 
         return new ProjectSummaryDto(
             ProjectSummaryRules.OpenIssues(issues, today),
             ProjectSummaryRules.Risks(risks),
             ProjectSummaryRules.Requirements(requirementStatuses),
-            ProjectSummaryRules.Documents(documentTypeCount, documents),
+            ProjectSummaryRules.WorkItems(workItems, today),
             ProjectSummaryRules.Workload(issues, userNames, today));
     }
 }

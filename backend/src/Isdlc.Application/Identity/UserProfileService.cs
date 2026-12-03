@@ -3,6 +3,7 @@ using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Dashboard;
 using Isdlc.Application.Dashboard.Dtos;
+using Isdlc.Application.Projects;
 using Isdlc.Application.Identity.Dtos;
 using Isdlc.Domain.OpenIssues;
 using Isdlc.Domain.Projects;
@@ -38,24 +39,24 @@ public class UserProfileService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var today = DateOnly.FromDateTime(now);
 
-        // The same filter as the workload and "Bana atanan açık konular": owned, not closed, on an active project.
+        // The same filter as the workload and "Bana atanan açık konular": owned, not closed, on an open project.
         var openIssues = await DashboardService.OpenIssueListAsync(
             dbContext.OpenIssues.Where(x => x.OwnerUserId == user.Id && x.Status != OpenIssueStatus.Closed
-                && x.Project.Status == ProjectStatus.Active),
+                && ProjectStatusRules.OpenStatuses.Contains(x.Project.Status)),
             today, cancellationToken);
 
         UserWorkloadCountsDto? workload = null;
-        var waitingSteps = new DashboardListDto<WaitingStepDto>(0, []);
+        var workItems = new DashboardListDto<DashboardWorkItemDto>(0, []);
         if (user.IsActive)
         {
             var row = (await teamWorkload.GetAsync(cancellationToken)).Single(w => w.User.Id == user.Id);
-            workload = new UserWorkloadCountsDto(row.OpenIssues, row.OverdueOpenIssues, row.WaitingSteps);
-            waitingSteps = await DashboardService.WaitingStepsAsync(dbContext, user.Id, user.Permissions, now, cancellationToken);
+            workload = new UserWorkloadCountsDto(row.OpenIssues, row.OverdueOpenIssues, row.OpenWorkItems, row.OverdueWorkItems);
+            workItems = await DashboardService.MyWorkItemsAsync(dbContext, user.Id, today, cancellationToken);
         }
 
         return new UserProfileDto(
             user.Id, user.FullName, user.Email, user.Permissions, user.IsActive, user.Expertise, user.WorkingNote,
-            workload, openIssues, waitingSteps);
+            workload, openIssues, workItems);
     }
 
     public async Task<UserProfileDto> UpdateMineAsync(UpdateMyProfileDto dto, CancellationToken cancellationToken)
@@ -85,7 +86,7 @@ public class UserProfileService(
         return workload
             .Select(w => new UserWorkloadDto(
                 w.User.Id, w.User.FullName, w.Permissions, expertise.GetValueOrDefault(w.User.Id),
-                w.OpenIssues, w.OverdueOpenIssues, w.WaitingSteps))
+                w.OpenIssues, w.OverdueOpenIssues, w.OpenWorkItems))
             .OrderBy(w => w.FullName, TurkishNames)
             .ToList();
     }

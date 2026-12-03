@@ -1,19 +1,23 @@
 <header class="page-head">
   <div>
-    <h2>{{ title() }}</h2>
+    <h2>Projeler</h2>
     <p class="hint">
-      @if (mode() === 'requests') {
-        Henüz projeye dönüşmemiş talepler (talep ve teklif aşamasındakiler).
-      } @else {
-        Başlatılmış projeler (geliştirme ve kapanış aşamasındakiler) ve kapanmış kayıtlar. Bekleyen talepler
-        <a routerLink="/requests">Talepler</a> sayfasındadır.
-      }
+      Talepler ve projeler tek listede: yeni talep Değerlendirmede durumunda başlar, karar verilince Planlandı ya da
+      Devam Ediyor olur.
     </p>
   </div>
-  @if (mode() === 'requests' && canOpenRequest()) {
+  @if (canOpenRequest()) {
     <a routerLink="/requests/new" class="new-button">+ Yeni talep</a>
   }
 </header>
+
+<nav class="tabs" aria-label="Liste">
+  @for (t of tabs; track t.value) {
+    <button type="button" [class.on]="tab() === t.value" [attr.aria-pressed]="tab() === t.value" (click)="onViewChange(t.value)">
+      {{ t.label }}
+    </button>
+  }
+</nav>
 
 <section class="filters">
   <input
@@ -24,13 +28,12 @@
     (input)="onSearchInput($any($event.target).value)"
   />
 
-  @if (mode() === 'projects') {
-    <select aria-label="Durum" [value]="view()" (change)="onViewChange($any($event.target).value)">
-      @for (option of viewOptions; track option.value) {
-        <option [value]="option.value">{{ option.label }}</option>
-      }
-    </select>
-  }
+  <select aria-label="Durum" [value]="statusChoice()" (change)="onStatusChange($any($event.target).value)">
+    <option value="">Tüm durumlar</option>
+    @for (status of statusOptions; track status) {
+      <option [value]="status">{{ statusLabels[status] }}</option>
+    }
+  </select>
 
   <select aria-label="İş analisti" [value]="analystId()" (change)="onAnalystChange($any($event.target).value)">
     <option value="">Tüm iş analistleri</option>
@@ -45,7 +48,7 @@
 } @else if (projects.isLoading() && rows().length === 0) {
   <app-empty-state message="Yükleniyor…" />
 } @else if (rows().length === 0) {
-  <app-empty-state [message]="mode() === 'requests' ? 'Bekleyen talep yok.' : 'Bu filtreye uyan proje yok.'" />
+  <app-empty-state [message]="emptyMessage()" />
 } @else {
   <div class="table-wrap" [class.loading]="projects.isLoading()">
     <table>
@@ -55,7 +58,7 @@
           <th>Proje adı</th>
           <th>Talep sahibi</th>
           <th>Tür</th>
-          <th>Mevcut adım</th>
+          <th>Görevler</th>
           <th>Durum</th>
           <th>İş analisti</th>
           <th>Bitiş</th>
@@ -72,8 +75,11 @@
             <td class="wrap">{{ project.customerName }}</td>
             <td>{{ requestTypeLabels[project.requestType] }}</td>
             <td>
-              @if (project.currentStep; as step) {
-                <span class="step">{{ step.code }}</span> {{ step.stageShortTitle }}
+              @if (progressText(project); as progress) {
+                <span class="progress" [attr.aria-label]="progress + ' görev tamamlandı'">
+                  <span class="bar"><span [style.width.%]="progressPercent(project)"></span></span>
+                  {{ progress }}
+                </span>
               } @else {
                 <span class="muted">—</span>
               }

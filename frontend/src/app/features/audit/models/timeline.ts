@@ -1,8 +1,8 @@
 import { UserSummary } from '../../../shared/models/user-summary';
 import { MeetingType } from '../../meetings/models/meeting';
-import { StepAction } from '../../process/models/project-process';
+import { ProjectStatus } from '../../../shared/models/project-status';
 
-export type TimelineEventKind = 'Created' | 'Step' | 'Meeting' | 'Decision' | 'RequirementApproved' | 'RiskClosed';
+export type TimelineEventKind = 'Created' | 'Status' | 'Meeting' | 'Decision' | 'RequirementApproved' | 'RiskClosed' | 'WorkItemCompleted';
 
 /** GET /api/v1/projects/{projectId}/timeline — one thing that happened on the project. Contract: docs/audit-api.md */
 export interface TimelineEvent {
@@ -13,13 +13,12 @@ export interface TimelineEvent {
     performedBy: UserSummary;
     /** The meeting, open issue, requirement or risk the event is about. */
     recordId: number | null;
-    /** The step code for a step, the project code for Created, otherwise the record's code. */
+    /** The project code for Created and Status, otherwise the record's code (GRV-003, TT-002…). */
     recordCode: string;
     title: string;
-    stepAction: StepAction | null;
-    /** A "No" answer that went back to this step. */
-    jumpedToStepCode: string | null;
+    /** Only for Status: the new status. */
+    status: ProjectStatus | null;
     meetingType: MeetingType | null;
-    /** The step's note or the meeting's summary. */
+    /** The meeting's summary or the status change's note. */
     note: string | null;
 }

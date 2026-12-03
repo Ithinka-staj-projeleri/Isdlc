@@ -1,11 +1,11 @@
 using Isdlc.Domain.Common;
 using Isdlc.Domain.Identity;
-using Isdlc.Domain.Process;
 
 namespace Isdlc.Domain.Projects;
 
 /// <summary>
-/// A request and the project it turns into are the same record.
+/// A request and the project it turns into are the same record: a request is a project whose status is UnderReview
+/// (Faz 8, karar 17). Its work is its milestones and work items (WorkItems).
 /// </summary>
 public class Project : AuditableEntity, IAudited, ITenantOwned
 {
@@ -55,25 +55,20 @@ public class Project : AuditableEntity, IAudited, ITenantOwned
     /// <summary>Set when the project is accepted.</summary>
     public ProjectPriority? Priority { get; set; }
 
-    public ProjectStatus Status { get; set; } = ProjectStatus.Active;
+    public ProjectStatus Status { get; set; } = ProjectStatus.UnderReview;
+
+    /// <summary>Talep / proje or süreç iyileştirme önerisi (Faz 8, karar 16). Set when the record is opened; never changes.</summary>
+    public ProjectKind Kind { get; set; } = ProjectKind.Request;
 
     /// <summary>
     /// Ek geliştirme: the project this add-on belongs to (a new software project). Empty for every other record.
-    /// Set when the record is opened; never changes. An add-on follows the add-on flow.
+    /// Set when the record is opened; never changes.
     /// </summary>
     public int? ParentProjectId { get; set; }
     public Project? ParentProject { get; set; }
 
-    /// <summary>The flow the record follows. Set when the record is opened; never changes.</summary>
-    public int ProcessFlowId { get; set; }
-    public ProcessFlow ProcessFlow { get; set; } = null!;
 
-    /// <summary>Whether an offer will be prepared. Steps with RequiresOffer are skipped when false.</summary>
-    public bool RequiresOffer { get; set; }
 
-    /// <summary>Empty when the project is not active. Always a step of the record's own flow.</summary>
-    public int? CurrentStepId { get; set; }
-    public ProcessStep? CurrentStep { get; set; }
 
     /// <summary>Talep tarihi: when the request came in. The talebi kayda alan person is CreatedById.</summary>
     public DateOnly RequestDate { get; set; }
@@ -88,6 +83,4 @@ public class Project : AuditableEntity, IAudited, ITenantOwned
 
     /// <summary>Concurrency token: a stale update fails instead of overwriting.</summary>
     public byte[] RowVersion { get; set; } = [];
-
-    public ICollection<StepRecord> StepRecords { get; set; } = new List<StepRecord>();
 }

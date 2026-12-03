@@ -8,7 +8,7 @@ using Isdlc.Application.Identity.Dtos;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.OpenIssues;
-using Isdlc.Domain.Process;
+using Isdlc.Domain.WorkItems;
 using Isdlc.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,9 +45,9 @@ public class UserProfileServiceTests(DatabaseFixture database)
     }
 
     /// <summary>A new active project at the step, with the given analyst (null: nobody assigned).</summary>
-    private async Task<int> NewProjectAsync(string stepCode, int? analystId, ProjectStatus status = ProjectStatus.Active)
+    private async Task<int> NewProjectAsync(int? analystId, ProjectStatus status = ProjectStatus.Active)
     {
-        var projectId = await TestProjects.CreateAsync(database, stepCode, status);
+        var projectId = await TestProjects.CreateAsync(database, status);
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         var project = await db.Projects.SingleAsync(p => p.Id == projectId);
@@ -75,21 +75,6 @@ public class UserProfileServiceTests(DatabaseFixture database)
         db.OpenIssues.Add(issue);
         await db.SaveChangesAsync();
         return issue.Id;
-    }
-
-    private async Task WaitingSinceLongAgoAsync(int projectId)
-    {
-        await using var scope = database.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        db.StepRecords.Add(new StepRecord
-        {
-            ProjectId = projectId,
-            ProcessStepId = await TestProjects.StepIdAsync(database, "4"),
-            Action = StepAction.Completed,
-            PerformedById = await TestProjects.UserIdAsync(database, TestProjects.Analyst),
-            PerformedAt = new DateTime(1990, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-        });
-        await db.SaveChangesAsync();
     }
 
     private async Task SetProfileAsync(int userId, string? expertise, string? note)
@@ -130,8 +115,8 @@ public class UserProfileServiceTests(DatabaseFixture database)
     public async Task Get_OpenIssues_OnlyNotClosedOnActiveProjects_OverdueFirst()
     {
         var owner = await TestUsers.CreateAsync(database, password: null);
-        var active = await NewProjectAsync("6", analystId: null);
-        var closedProject = await NewProjectAsync("6", analystId: null, ProjectStatus.Closed);
+        var active = await NewProjectAsync(analystId: null);
+        var closedProject = await NewProjectAsync(analystId: null, status: ProjectStatus.Closed);
 
         var later = await AddOpenIssueAsync(active, "AK-001", owner.Id, Today.AddDays(5));
         var overdue = await AddOpenIssueAsync(active, "AK-002", owner.Id, Today.AddDays(-2));
@@ -149,45 +134,45 @@ public class UserProfileServiceTests(DatabaseFixture database)
     public async Task Get_ActiveUser_WorkloadIsTheTeamWorkloadRow()
     {
         var analyst = await TestUsers.CreateAsync(database, password: null, permission: Permission.Analysis);
-        var projectId = await NewProjectAsync("6", analyst.Id);
+        var projectId = await NewProjectAsync(analyst.Id);
         await AddOpenIssueAsync(projectId, "AK-001", analyst.Id, Today.AddDays(-1));
         await AddOpenIssueAsync(projectId, "AK-002", analyst.Id, null);
+        await TestWorkItems.CreateAsync(database, projectId, assigneeIds: [analyst.Id]);
 
         var profile = await GetAsync(analyst.Id);
         var row = await WorkloadRowAsync(analyst.Id);
 
-        Assert.Equal(new UserWorkloadCountsDto(row.OpenIssues, row.OverdueOpenIssues, row.WaitingSteps), profile.Workload);
+        Assert.Equal(
+            new UserWorkloadCountsDto(row.OpenIssues, row.OverdueOpenIssues, row.OpenWorkItems, row.OverdueWorkItems),
+            profile.Workload);
         Assert.Equal(2, profile.Workload!.OpenIssues);
         Assert.Equal(1, profile.Workload.OverdueOpenIssues);
         // The lists' totals are the same numbers (P5).
         Assert.Equal(row.OpenIssues, profile.OpenIssues.TotalCount);
-        Assert.Equal(row.WaitingSteps, profile.WaitingSteps.TotalCount);
+        Assert.Equal((1, row.OpenWorkItems), (profile.WorkItems.TotalCount, profile.WorkItems.TotalCount));
     }
 
     [Fact]
-    public async Task Get_WaitingSteps_AnalystSeesTheirProjectNotAnotherAnalysts()
+    public async Task Get_WorkItems_OnlyTheOnesThePersonIsAssignedTo()
     {
         var analyst = await TestUsers.CreateAsync(database, password: null, permission: Permission.Analysis);
         var other = await TestUsers.CreateAsync(database, password: null, permission: Permission.Analysis);
-        var mine = await NewProjectAsync("6", analyst.Id);
-        var theirs = await NewProjectAsync("6", other.Id);
-        // Unassigned analyst steps of other tests count for every analyst too (F2-3): waiting the longest puts
-        // this project at the top of the list (at most 10 rows).
-        await WaitingSinceLongAgoAsync(mine);
+        var projectId = await NewProjectAsync(analyst.Id);
+        var mine = await TestWorkItems.CreateAsync(database, projectId, "Benim", assigneeIds: [analyst.Id]);
+        var theirs = await TestWorkItems.CreateAsync(database, projectId, "Onun", assigneeIds: [other.Id]);
 
         var profile = await GetAsync(analyst.Id);
 
-        var item = Assert.Single(profile.WaitingSteps.Items, x => x.Project.Id == mine);
-        Assert.Equal("6", item.Step.Code);
-        Assert.DoesNotContain(profile.WaitingSteps.Items, x => x.Project.Id == theirs);
-        Assert.DoesNotContain((await GetAsync(other.Id)).WaitingSteps.Items, x => x.Project.Id == mine);
+        Assert.Equal(mine, Assert.Single(profile.WorkItems.Items).Id);
+        Assert.DoesNotContain((await GetAsync(other.Id)).WorkItems.Items, x => x.Id == mine);
+        Assert.Contains((await GetAsync(other.Id)).WorkItems.Items, x => x.Id == theirs);
     }
 
     [Fact]
-    public async Task Get_InactiveUser_HasNoWorkloadOrWaitingSteps_ButKeepsOpenIssues()
+    public async Task Get_InactiveUser_HasNoWorkloadOrWorkItems_ButKeepsOpenIssues()
     {
         var user = await TestUsers.CreateAsync(database, password: null, permission: Permission.Approval);
-        var projectId = await NewProjectAsync("6", analystId: null);
+        var projectId = await NewProjectAsync(analystId: null);
         var issueId = await AddOpenIssueAsync(projectId, "AK-001", user.Id, null);
         await using (var scope = database.CreateScope())
         {
@@ -200,8 +185,8 @@ public class UserProfileServiceTests(DatabaseFixture database)
 
         Assert.False(profile.IsActive);
         Assert.Null(profile.Workload);
-        Assert.Equal(0, profile.WaitingSteps.TotalCount);
-        Assert.Empty(profile.WaitingSteps.Items);
+        Assert.Equal(0, profile.WorkItems.TotalCount);
+        Assert.Empty(profile.WorkItems.Items);
         Assert.Equal(issueId, Assert.Single(profile.OpenIssues.Items).Id);
     }
 
@@ -268,7 +253,7 @@ public class UserProfileServiceTests(DatabaseFixture database)
         var owner = await TestUsers.CreateAsync(database, password: null);
         var inactive = await TestUsers.CreateAsync(database, password: null, isActive: false);
         await SetProfileAsync(owner.Id, "Entegrasyon", null);
-        var projectId = await NewProjectAsync("6", analystId: null);
+        var projectId = await NewProjectAsync(analystId: null);
         await AddOpenIssueAsync(projectId, "AK-001", owner.Id, Today.AddDays(-3));
 
         var list = await WithServiceAsync(null, s => s.ListWorkloadAsync(CancellationToken.None));
@@ -290,7 +275,7 @@ public class UserProfileServiceTests(DatabaseFixture database)
     {
         // P5: at most 10 rows, and the total is the same number as the workload.
         var owner = await TestUsers.CreateAsync(database, password: null);
-        var projectId = await NewProjectAsync("6", analystId: null);
+        var projectId = await NewProjectAsync(analystId: null);
         for (var i = 1; i <= 12; i++)
         {
             await AddOpenIssueAsync(projectId, $"AK-{i:000}", owner.Id, Today.AddDays(i));
@@ -308,9 +293,9 @@ public class UserProfileServiceTests(DatabaseFixture database)
     {
         // P5: an issue owned by name (not as a user) or on a postponed or closed project is not the person's work.
         var owner = await TestUsers.CreateAsync(database, password: null);
-        var active = await NewProjectAsync("6", analystId: null);
-        var postponed = await NewProjectAsync("6", analystId: null, ProjectStatus.Postponed);
-        var closed = await NewProjectAsync("6", analystId: null, ProjectStatus.Closed);
+        var active = await NewProjectAsync(analystId: null);
+        var postponed = await NewProjectAsync(analystId: null, ProjectStatus.Postponed);
+        var closed = await NewProjectAsync(analystId: null, ProjectStatus.Closed);
         var counted = await AddOpenIssueAsync(active, "AK-001", owner.Id, null);
         await AddOpenIssueAsync(postponed, "AK-001", owner.Id, null);
         await AddOpenIssueAsync(closed, "AK-001", owner.Id, null);

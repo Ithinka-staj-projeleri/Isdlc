@@ -1,11 +1,12 @@
 import { Permission } from '../../../shared/models/permission';
-import { DashboardList, DashboardOpenIssue, WaitingStep } from '../../dashboard/models/dashboard';
+import { DashboardList, DashboardOpenIssue, DashboardWorkItem } from '../../dashboard/models/dashboard';
 
 /** The person's numbers from the team workload (the same as the dashboard's "Ekip iş yükü" row). */
 export interface UserWorkloadCounts {
   openIssues: number;
   overdueOpenIssues: number;
-  waitingSteps: number;
+  openWorkItems: number;
+  overdueWorkItems: number;
 }
 
 /** GET /api/v1/users/{id}/profile (Faz 5 · F9). Contract: docs/users-api.md */
@@ -21,7 +22,8 @@ export interface UserProfile {
   /** null for an inactive user. */
   workload: UserWorkloadCounts | null;
   openIssues: DashboardList<DashboardOpenIssue>;
-  waitingSteps: DashboardList<WaitingStep>;
+  /** Open work items assigned to them; empty for an inactive user. */
+  workItems: DashboardList<DashboardWorkItem>;
 }
 
 /** PUT /api/v1/users/me/profile */
@@ -31,7 +33,7 @@ export interface UpdateMyProfile {
 }
 
 /** GET /api/v1/users/workload: an active user to pick as an owner, sorted by name. */
-export interface UserWorkload extends UserWorkloadCounts {
+export interface UserWorkload extends Omit<UserWorkloadCounts, 'overdueWorkItems'> {
   id: number;
   fullName: string;
   permissions: Permission[];

@@ -2,79 +2,50 @@ using Isdlc.Application.Dashboard;
 using Isdlc.Application.Dashboard.Dtos;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.OpenIssues;
+using Isdlc.Domain.WorkItems;
 
 namespace Isdlc.Application.Tests.Dashboard;
 
 /// <summary>
-/// Ekip iş yükü and the "this week" dates (Faz 5 · F2), no database. Expectations: docs/dashboard-api.md → "Ekip iş yükü".
-/// Cross test (PLANNING.md): Baran → Dide's modules.
+/// Ekip iş yükü and the "this week" dates (Faz 5 · F2; Faz 8: work items instead of steps), no database.
+/// Expectations: docs/dashboard-api.md → "Ekip iş yükü", docs/work-items.md → 9.
 /// </summary>
 public class TeamWorkloadRulesTests
 {
     private static readonly DateOnly Today = new(2026, 11, 25); // a Wednesday
 
-    private static WorkloadStepRow Step(Permission responsible, Permission? approver = null, int? analyst = null, int? manager = null) =>
-        new(responsible, approver, analyst, manager);
-
-    // ---- Who a waiting step belongs to ----
-
-    [Fact]
-    public void IsWaitingFor_ResponsiblePermission_WhenThereIsNoApprover()
-    {
-        Assert.True(TeamWorkloadRules.IsWaitingFor(Step(Permission.Development), 7, [Permission.Development]));
-        Assert.False(TeamWorkloadRules.IsWaitingFor(Step(Permission.Development), 7, [Permission.Testing]));
-    }
-
-    [Fact]
-    public void IsWaitingFor_ApprovalStep_OnlyTheApprover()
-    {
-        var step = Step(Permission.Sales, approver: Permission.Approval);
-
-        Assert.True(TeamWorkloadRules.IsWaitingFor(step, 2, [Permission.Approval]));
-        Assert.False(TeamWorkloadRules.IsWaitingFor(step, 3, [Permission.Sales]));
-    }
+    // ---- Open and overdue work items ----
 
     [Theory]
-    [InlineData(null, true)] // nobody assigned: every analyst
-    [InlineData(1, true)]    // assigned to them
-    [InlineData(9, false)]   // another analyst's record
-    public void IsWaitingFor_Analyst_OnlyOnTheirRecordsOrUnassigned(int? assignedAnalyst, bool expected)
-    {
-        Assert.Equal(expected, TeamWorkloadRules.IsWaitingFor(
-            Step(Permission.Analysis, analyst: assignedAnalyst), 1, [Permission.Analysis]));
-    }
-
-    [Theory]
-    [InlineData(null, true)]
-    [InlineData(4, true)]
-    [InlineData(9, false)]
-    public void IsWaitingFor_ProjectManager_OnlyOnTheirRecordsOrUnassigned(int? assignedManager, bool expected)
-    {
-        Assert.Equal(expected, TeamWorkloadRules.IsWaitingFor(
-            Step(Permission.ProjectManagement, manager: assignedManager), 4, [Permission.ProjectManagement]));
-    }
+    [InlineData(WorkItemStatus.Backlog, true)]
+    [InlineData(WorkItemStatus.Todo, true)]
+    [InlineData(WorkItemStatus.InProgress, true)]
+    [InlineData(WorkItemStatus.InReview, true)]
+    [InlineData(WorkItemStatus.Done, false)]
+    [InlineData(WorkItemStatus.Canceled, false)]
+    [InlineData(WorkItemStatus.Duplicate, false)]
+    public void IsOpen_UntilFinished(WorkItemStatus status, bool expected) =>
+        Assert.Equal(expected, TeamWorkloadRules.IsOpen(status));
 
     [Fact]
-    public void IsWaitingFor_SeveralPermissions_AnyOfThem()
+    public void IsOverdue_OpenAndPastItsDueDate()
     {
-        var both = new[] { Permission.Development, Permission.Testing };
-
-        Assert.True(TeamWorkloadRules.IsWaitingFor(Step(Permission.Testing), 7, both));
-        Assert.True(TeamWorkloadRules.IsWaitingFor(Step(Permission.Development), 7, both));
-        Assert.False(TeamWorkloadRules.IsWaitingFor(Step(Permission.Sales), 7, both));
-        Assert.False(TeamWorkloadRules.IsWaitingFor(Step(Permission.Development), 7, []));
+        Assert.True(TeamWorkloadRules.IsOverdue(WorkItemStatus.Todo, Today.AddDays(-1), Today));
+        Assert.False(TeamWorkloadRules.IsOverdue(WorkItemStatus.Todo, Today, Today));
+        Assert.False(TeamWorkloadRules.IsOverdue(WorkItemStatus.Todo, null, Today));
+        Assert.False(TeamWorkloadRules.IsOverdue(WorkItemStatus.Done, Today.AddDays(-9), Today));
     }
 
     // ---- The load ----
 
     [Fact]
-    public void Compute_CountsOpenIssuesOverdueAndWaitingSteps_BusiestFirst()
+    public void Compute_CountsOpenIssuesAndWorkItems_BusiestFirst()
     {
         var users = new[]
         {
             new WorkloadUserRow(1, "Elif Yılmaz", [Permission.Analysis]),
-            new WorkloadUserRow(5, "Can Öztürk", [Permission.Development]),
-            new WorkloadUserRow(6, "Zeynep Arslan", [Permission.Development]),
+            new WorkloadUserRow(5, "Can Öztürk", []),
+            new WorkloadUserRow(6, "Zeynep Arslan", []),
         };
         var issues = new[]
         {
@@ -83,33 +54,34 @@ public class TeamWorkloadRulesTests
             new WorkloadOpenIssueRow(5, OpenIssueStatus.Closed, Today.AddDays(-9)),     // closed: not counted
             new WorkloadOpenIssueRow(1, OpenIssueStatus.Open, null),
         };
-        var steps = new[]
+        var items = new[]
         {
-            Step(Permission.Development),
-            Step(Permission.Analysis, analyst: 1),
-            Step(Permission.Analysis, analyst: 1),
+            new WorkloadWorkItemRow(5, WorkItemStatus.InProgress, null),
+            new WorkloadWorkItemRow(1, WorkItemStatus.Todo, Today.AddDays(-2)),           // overdue
+            new WorkloadWorkItemRow(1, WorkItemStatus.Backlog, null),
+            new WorkloadWorkItemRow(6, WorkItemStatus.Done, Today.AddDays(-2)),           // finished: not counted
         };
 
-        var workload = TeamWorkloadRules.Compute(users, issues, steps, Today);
+        var workload = TeamWorkloadRules.Compute(users, issues, items, Today);
 
         Assert.Equal(
             [
-                (5, 2, 1, 1), // Can: 2 open (1 overdue), 1 developer step → 3
-                (1, 1, 0, 2), // Elif: 1 open, 2 steps → 3, no overdue
-                (6, 0, 0, 1), // Zeynep: the developer step is waiting for every developer
+                (5, 2, 1, 1, 0), // Can: 2 open issues (1 overdue) + 1 item → 3, 1 overdue
+                (1, 1, 0, 2, 1), // Elif: 1 issue + 2 items → 3, 1 overdue
+                (6, 0, 0, 0, 0), // Zeynep: her only item is done
             ],
-            workload.Select(w => (w.User.Id, w.OpenIssues, w.OverdueOpenIssues, w.WaitingSteps)));
+            workload.Select(w => (w.User.Id, w.OpenIssues, w.OverdueOpenIssues, w.OpenWorkItems, w.OverdueWorkItems)));
     }
 
     [Fact]
     public void Compute_EveryUserIsListed_EvenWithNothing()
     {
         var workload = TeamWorkloadRules.Compute(
-            [new WorkloadUserRow(3, "Burak Şahin", [Permission.Testing])], [], [], Today);
+            [new WorkloadUserRow(3, "Burak Şahin", [Permission.Approval])], [], [], Today);
 
         var member = Assert.Single(workload);
-        Assert.Equal((0, 0, 0), (member.OpenIssues, member.OverdueOpenIssues, member.WaitingSteps));
-        Assert.Equal([Permission.Testing], member.Permissions);
+        Assert.Equal((0, 0, 0, 0), (member.OpenIssues, member.OverdueOpenIssues, member.OpenWorkItems, member.OverdueWorkItems));
+        Assert.Equal([Permission.Approval], member.Permissions);
     }
 
     [Fact]
@@ -117,9 +89,9 @@ public class TeamWorkloadRulesTests
     {
         var workload = TeamWorkloadRules.Compute(
             [
-                new WorkloadUserRow(1, "Şule Kaya", [Permission.Testing]),
-                new WorkloadUserRow(2, "Selin Koç", [Permission.Testing]),
-                new WorkloadUserRow(3, "Ufuk Er", [Permission.Testing]),
+                new WorkloadUserRow(1, "Şule Kaya", []),
+                new WorkloadUserRow(2, "Selin Koç", []),
+                new WorkloadUserRow(3, "Ufuk Er", []),
             ],
             [], [], Today);
 

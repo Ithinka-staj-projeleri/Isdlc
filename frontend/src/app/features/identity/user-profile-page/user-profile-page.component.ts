@@ -10,11 +10,12 @@ import { StatusBadgeComponent } from '../../../shared/components/status-badge/st
 import { permissionNames } from '../../../shared/models/permission';
 import { DateOnlyPipe } from '../../../shared/pipes/date-only.pipe';
 import { OPEN_ISSUE_TYPE_LABELS } from '../../open-issues/models/open-issue';
+import { WORK_ITEM_STATUS_LABELS } from '../../work-items/models/work-item';
 import { EXPERTISE_MAX_LENGTH, UserProfile, WORKING_NOTE_MAX_LENGTH, expertiseAreas } from '../models/user-profile';
 import { UserProfileService } from '../user-profile.service';
 
 /**
- * Kişi profili (Faz 5 · F9): role, expertise, "how to work with me" note, the person's open issues and waiting steps.
+ * Kişi profili (Faz 5 · F9): role, expertise, "how to work with me" note, the person's open issues and work items.
  * Everyone can open anyone's profile; only the person edits their own. Contract: docs/users-api.md
  */
 @Component({
@@ -31,6 +32,7 @@ export class UserProfilePageComponent {
 
   protected readonly permissionNames = permissionNames;
   protected readonly issueTypeLabels = OPEN_ISSUE_TYPE_LABELS;
+  protected readonly workItemStatusLabels = WORK_ITEM_STATUS_LABELS;
   protected readonly expertiseMax = EXPERTISE_MAX_LENGTH;
   protected readonly noteMax = WORKING_NOTE_MAX_LENGTH;
 
@@ -89,9 +91,5 @@ export class UserProfilePageComponent {
         this.serverErrors.set(fieldErrorsOf(err));
       },
     });
-  }
-
-  protected waitingText(days: number): string {
-    return days === 0 ? 'Bugün' : `${days} gündür bekliyor`;
   }
 }

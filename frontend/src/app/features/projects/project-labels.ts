@@ -7,8 +7,10 @@ import { ProjectPriority, RequestChannel, RequestSource, RequestType } from './p
 /** Status names are shared with other modules, so they live in shared/models/project-status. */
 export { PROJECT_STATUS_LABELS } from '../../shared/models/project-status';
 
-/** Badge colour per status: running blue, finished green, stopped red, sent elsewhere yellow. */
+/** Badge colour per status: waiting grey, running blue, finished green, stopped red, on hold or sent elsewhere yellow. */
 export const PROJECT_STATUS_TONES: Record<ProjectStatus, BadgeTone> = {
+  UnderReview: 'neutral',
+  Planned: 'info',
   Active: 'info',
   Closed: 'ok',
   Rejected: 'bad',

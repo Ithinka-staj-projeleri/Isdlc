@@ -1,10 +1,11 @@
 using Isdlc.Application.OpenIssues;
 using Isdlc.Application.Projects.Dtos;
 using Isdlc.Application.Risks;
-using Isdlc.Domain.Documents;
+using Isdlc.Application.WorkItems;
 using Isdlc.Domain.OpenIssues;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
+using Isdlc.Domain.WorkItems;
 
 namespace Isdlc.Application.Projects;
 
@@ -55,14 +56,19 @@ public static class ProjectSummaryRules
             Approved: statuses.Count(s => s == RequirementStatus.Approved),
             Cancelled: statuses.Count(s => s == RequirementStatus.Cancelled));
 
-    /// <summary>
-    /// Every document type is followed on a project unless its document is marked "Gerekli değil"; a type with no saved
-    /// document yet is followed and not started.
-    /// </summary>
-    public static DocumentSummaryDto Documents(int documentTypeCount, IReadOnlyCollection<SummaryDocumentRow> saved) =>
-        new(
-            Approved: saved.Count(d => d.Status == DocumentStatus.Approved),
-            Tracked: documentTypeCount - saved.Count(d => d.Status == DocumentStatus.NotRequired));
+    /// <summary>The project's work items by status category (WorkItemRules.CategoryOf), and the open ones past due.</summary>
+    public static WorkItemSummaryDto WorkItems(IReadOnlyCollection<SummaryWorkItemRow> items, DateOnly today)
+    {
+        int CountOf(WorkItemStatusCategory category) => items.Count(i => WorkItemRules.CategoryOf(i.Status) == category);
+
+        return new WorkItemSummaryDto(
+            Waiting: CountOf(WorkItemStatusCategory.Waiting),
+            NotStarted: CountOf(WorkItemStatusCategory.NotStarted),
+            Started: CountOf(WorkItemStatusCategory.Started),
+            Completed: CountOf(WorkItemStatusCategory.Completed),
+            Canceled: CountOf(WorkItemStatusCategory.Canceled),
+            Overdue: items.Count(i => !WorkItemRules.IsFinished(i.Status) && i.DueDate is { } due && due < today));
+    }
 
     /// <summary>
     /// Not-closed open issues per owner, the busiest first (then the most overdue, then by name). Team members are told

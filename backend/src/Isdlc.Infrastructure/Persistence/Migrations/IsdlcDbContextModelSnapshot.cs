@@ -128,112 +128,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditLogs");
                 });
 
-            modelBuilder.Entity("Isdlc.Domain.Documents.DocumentType", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<bool>("IsCustomized")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<int>("Order")
-                        .HasColumnType("int");
-
-                    b.Property<int>("ProcessStageId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("TemplateCode")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProcessStageId");
-
-                    b.HasIndex("TenantId", "Code")
-                        .IsUnique();
-
-                    b.ToTable("DocumentTypes");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Documents.ProjectDocument", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("CreatedById")
-                        .HasColumnType("int");
-
-                    b.Property<int>("DocumentTypeId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Link")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<int>("ProjectId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int?>("UpdatedById")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedById");
-
-                    b.HasIndex("DocumentTypeId");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("UpdatedById");
-
-                    b.HasIndex("ProjectId", "DocumentTypeId")
-                        .IsUnique();
-
-                    b.ToTable("ProjectDocuments");
-                });
-
             modelBuilder.Entity("Isdlc.Domain.Identity.User", b =>
                 {
                     b.Property<int>("Id")
@@ -557,285 +451,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessFlow", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<bool>("IsCustomized")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("Order")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("ProjectStageOrder")
-                        .HasColumnType("int");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<string>("TemplateCode")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("UsedFor")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId", "Code")
-                        .IsUnique();
-
-                    b.HasIndex("TenantId", "UsedFor")
-                        .IsUnique()
-                        .HasFilter("[UsedFor] IS NOT NULL");
-
-                    b.ToTable("ProcessFlows");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessStage", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<int>("Order")
-                        .HasColumnType("int");
-
-                    b.Property<int>("ProcessFlowId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ShortTitle")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("ProcessFlowId", "Order")
-                        .IsUnique();
-
-                    b.ToTable("ProcessStages");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessStep", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ApproverPermission")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
-
-                    b.Property<string>("Conditions")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("IsDecision")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("NoBranchText")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("NoOutcome")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<int>("Order")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Prerequisites")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
-
-                    b.Property<int>("ProcessFlowId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("ProcessStageId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ResponsiblePermission")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Text")
-                        .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProcessStageId");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("ProcessFlowId", "Code")
-                        .IsUnique();
-
-                    b.HasIndex("ProcessFlowId", "Order")
-                        .IsUnique();
-
-                    b.ToTable("ProcessSteps");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessStepJump", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Label")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<int>("ProcessStepId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TargetStepId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TargetStepId");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("ProcessStepId", "TargetStepId")
-                        .IsUnique();
-
-                    b.ToTable("ProcessStepJumps");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.StepRecord", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Action")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("CreatedById")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("JumpedToStepId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<DateTime>("PerformedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("PerformedById")
-                        .HasColumnType("int");
-
-                    b.Property<int>("ProcessStepId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("ProjectId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int?>("UpdatedById")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedById");
-
-                    b.HasIndex("JumpedToStepId");
-
-                    b.HasIndex("PerformedById");
-
-                    b.HasIndex("ProcessStepId");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("UpdatedById");
-
-                    b.HasIndex("ProjectId", "PerformedAt");
-
-                    b.ToTable("StepRecords");
-                });
-
             modelBuilder.Entity("Isdlc.Domain.ProcessImprovements.ProcessImprovement", b =>
                 {
                     b.Property<int>("Id")
@@ -1043,9 +658,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                     b.Property<int>("CreatedById")
                         .HasColumnType("int");
 
-                    b.Property<int?>("CurrentStepId")
-                        .HasColumnType("int");
-
                     b.Property<string>("CustomValues")
                         .HasColumnType("nvarchar(max)");
 
@@ -1061,6 +673,11 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
 
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<int?>("Level")
                         .HasColumnType("int");
@@ -1080,9 +697,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                     b.Property<string>("Priority")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
-
-                    b.Property<int>("ProcessFlowId")
-                        .HasColumnType("int");
 
                     b.Property<int?>("ProjectManagerId")
                         .HasColumnType("int");
@@ -1112,9 +726,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
-
-                    b.Property<bool>("RequiresOffer")
-                        .HasColumnType("bit");
 
                     b.Property<int?>("ResearchDays")
                         .HasColumnType("int");
@@ -1150,11 +761,7 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedById");
 
-                    b.HasIndex("CurrentStepId");
-
                     b.HasIndex("ParentProjectId");
-
-                    b.HasIndex("ProcessFlowId");
 
                     b.HasIndex("ProjectManagerId");
 
@@ -1220,9 +827,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("ReevaluationDate")
                         .HasColumnType("date");
 
-                    b.Property<int>("StepRecordId")
-                        .HasColumnType("int");
-
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
@@ -1235,9 +839,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedById");
-
-                    b.HasIndex("StepRecordId")
-                        .IsUnique();
 
                     b.HasIndex("TenantId");
 
@@ -2313,59 +1914,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Isdlc.Domain.Documents.DocumentType", b =>
-                {
-                    b.HasOne("Isdlc.Domain.Process.ProcessStage", "ProcessStage")
-                        .WithMany()
-                        .HasForeignKey("ProcessStageId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Tenants.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("ProcessStage");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Documents.ProjectDocument", b =>
-                {
-                    b.HasOne("Isdlc.Domain.Identity.User", null)
-                        .WithMany()
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Documents.DocumentType", "DocumentType")
-                        .WithMany()
-                        .HasForeignKey("DocumentTypeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Projects.Project", "Project")
-                        .WithMany()
-                        .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Tenants.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Identity.User", null)
-                        .WithMany()
-                        .HasForeignKey("UpdatedById")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("DocumentType");
-
-                    b.Navigation("Project");
-                });
-
             modelBuilder.Entity("Isdlc.Domain.Identity.User", b =>
                 {
                     b.HasOne("Isdlc.Domain.Tenants.Tenant", null)
@@ -2501,133 +2049,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                     b.Navigation("SourceQuestionAnswer");
                 });
 
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessFlow", b =>
-                {
-                    b.HasOne("Isdlc.Domain.Tenants.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessStage", b =>
-                {
-                    b.HasOne("Isdlc.Domain.Process.ProcessFlow", "ProcessFlow")
-                        .WithMany("Stages")
-                        .HasForeignKey("ProcessFlowId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Tenants.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("ProcessFlow");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessStep", b =>
-                {
-                    b.HasOne("Isdlc.Domain.Process.ProcessFlow", "ProcessFlow")
-                        .WithMany()
-                        .HasForeignKey("ProcessFlowId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Process.ProcessStage", "ProcessStage")
-                        .WithMany("Steps")
-                        .HasForeignKey("ProcessStageId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Tenants.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("ProcessFlow");
-
-                    b.Navigation("ProcessStage");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessStepJump", b =>
-                {
-                    b.HasOne("Isdlc.Domain.Process.ProcessStep", "ProcessStep")
-                        .WithMany("NoJumps")
-                        .HasForeignKey("ProcessStepId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Process.ProcessStep", "TargetStep")
-                        .WithMany()
-                        .HasForeignKey("TargetStepId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Tenants.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("ProcessStep");
-
-                    b.Navigation("TargetStep");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.StepRecord", b =>
-                {
-                    b.HasOne("Isdlc.Domain.Identity.User", null)
-                        .WithMany()
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Process.ProcessStep", "JumpedToStep")
-                        .WithMany()
-                        .HasForeignKey("JumpedToStepId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("Isdlc.Domain.Identity.User", "PerformedBy")
-                        .WithMany()
-                        .HasForeignKey("PerformedById")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Process.ProcessStep", "ProcessStep")
-                        .WithMany()
-                        .HasForeignKey("ProcessStepId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Projects.Project", "Project")
-                        .WithMany("StepRecords")
-                        .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Tenants.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Isdlc.Domain.Identity.User", null)
-                        .WithMany()
-                        .HasForeignKey("UpdatedById")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("JumpedToStep");
-
-                    b.Navigation("PerformedBy");
-
-                    b.Navigation("ProcessStep");
-
-                    b.Navigation("Project");
-                });
-
             modelBuilder.Entity("Isdlc.Domain.ProcessImprovements.ProcessImprovement", b =>
                 {
                     b.HasOne("Isdlc.Domain.Identity.User", null)
@@ -2689,21 +2110,10 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Isdlc.Domain.Process.ProcessStep", "CurrentStep")
-                        .WithMany()
-                        .HasForeignKey("CurrentStepId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.HasOne("Isdlc.Domain.Projects.Project", "ParentProject")
                         .WithMany()
                         .HasForeignKey("ParentProjectId")
                         .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("Isdlc.Domain.Process.ProcessFlow", "ProcessFlow")
-                        .WithMany("Projects")
-                        .HasForeignKey("ProcessFlowId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
 
                     b.HasOne("Isdlc.Domain.Identity.User", "ProjectManager")
                         .WithMany()
@@ -2723,11 +2133,7 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
 
                     b.Navigation("BusinessAnalyst");
 
-                    b.Navigation("CurrentStep");
-
                     b.Navigation("ParentProject");
-
-                    b.Navigation("ProcessFlow");
 
                     b.Navigation("ProjectManager");
                 });
@@ -2746,12 +2152,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Isdlc.Domain.Process.StepRecord", "StepRecord")
-                        .WithMany()
-                        .HasForeignKey("StepRecordId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("Isdlc.Domain.Tenants.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
@@ -2764,8 +2164,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Project");
-
-                    b.Navigation("StepRecord");
                 });
 
             modelBuilder.Entity("Isdlc.Domain.QuestionBank.Question", b =>
@@ -3233,28 +2631,6 @@ namespace Isdlc.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Isdlc.Domain.Identity.User", b =>
                 {
                     b.Navigation("Permissions");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessFlow", b =>
-                {
-                    b.Navigation("Projects");
-
-                    b.Navigation("Stages");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessStage", b =>
-                {
-                    b.Navigation("Steps");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Process.ProcessStep", b =>
-                {
-                    b.Navigation("NoJumps");
-                });
-
-            modelBuilder.Entity("Isdlc.Domain.Projects.Project", b =>
-                {
-                    b.Navigation("StepRecords");
                 });
 
             modelBuilder.Entity("Isdlc.Domain.QuestionBank.Question", b =>

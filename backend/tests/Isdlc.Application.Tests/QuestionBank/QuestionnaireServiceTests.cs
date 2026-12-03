@@ -3,7 +3,6 @@ using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.QuestionBank;
 using Isdlc.Application.QuestionBank.Dtos;
 using Isdlc.Application.Tests.Common;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.QuestionBank;
 using Microsoft.EntityFrameworkCore;
@@ -91,7 +90,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Get_NothingSaved_ListsTheProjectsSubcategoryWithEmptyAnswers()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var form = await GetAsync(projectId);
 
@@ -104,25 +103,25 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     }
 
     [Fact]
-    public async Task Get_AddOnProject_ListsTheNewSoftwareProjectQuestions()
+    public async Task Get_Request_ListsTheNewSoftwareProjectQuestions()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, flowCode: ProcessFlowCodes.AddOn);
+        var projectId = await TestProjects.CreateAsync(database);
 
         var form = await GetAsync(projectId);
 
-        Assert.Equal(ProcessFlowCodes.NewRequest, form.WorkType);
+        Assert.Equal(QuestionnaireRules.DefaultWorkType, form.WorkType);
         Assert.Equal(45, form.Summary.Listed);
     }
 
     [Fact]
-    public async Task Get_FlowWithoutForms_ListsNoQuestions_AndAnswersAreRefused()
+    public async Task Get_ImprovementProposal_ListsNoQuestions_AndAnswersAreRefused()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, flowCode: ProcessFlowCodes.ProcessImprovement);
+        var projectId = await TestProjects.CreateAsync(database, kind: ProjectKind.Improvement);
         var riskQuestion = (await BankAsync(s => s.ListQuestionsAsync(Risk, new QuestionFilter { Subcategory = RequestSource.Internal }, default)))[0];
 
         var form = await GetAsync(projectId);
 
-        Assert.Equal(ProcessFlowCodes.ProcessImprovement, form.WorkType);
+        Assert.Equal(QuestionnaireRules.ImprovementWorkType, form.WorkType);
         Assert.Empty(form.Questions);
         await Assert.ThrowsAsync<NotFoundException>(() =>
             AnswerAsync(projectId, riskQuestion.Id, new SaveAnswerDto { OptionId = riskQuestion.Options[0].Id }));
@@ -139,7 +138,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveAnswer_ScoredRisk_IsSavedWithWhoAndWhen_AndCountedInTheSummary()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = (await GetAsync(projectId)).Questions[0].Question;
 
         var form = await AnswerAsync(projectId, question.Id, new SaveAnswerDto
@@ -159,7 +158,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveAnswer_Changed_UpdatesTheSameRow_AndWritesTheAuditLog()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = (await GetAsync(projectId)).Questions[0].Question;
 
         await AnswerAsync(projectId, question.Id, new SaveAnswerDto { OptionId = OptionOf(question, "uncertain").Id });
@@ -176,7 +175,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveAnswer_AllEmpty_EmptiesTheAnswerWithoutDeletingIt()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = (await GetAsync(projectId)).Questions[0].Question;
         await AnswerAsync(projectId, question.Id, new SaveAnswerDto { OptionId = OptionOf(question, "no-risk").Id });
 
@@ -190,7 +189,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveAnswer_EmptyOnANewForm_DoesNotCreateTheForm()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = (await GetAsync(projectId)).Questions[0].Question;
 
         await AnswerAsync(projectId, question.Id, new SaveAnswerDto());
@@ -203,7 +202,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveAnswer_ProbabilityOnUnscoredOption_Throws400()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = (await GetAsync(projectId)).Questions[0].Question;
 
         await Assert.ThrowsAsync<BusinessRuleException>(() => AnswerAsync(projectId, question.Id,
@@ -213,7 +212,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveAnswer_OptionOfAnotherSet_Throws400()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = (await GetAsync(projectId)).Questions[0].Question;
         var levelOptionId = (await GetAsync(projectId, Level)).Questions[0].Question.Options[0].Id;
 
@@ -225,7 +224,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveAnswer_QuestionNotOnThisForm_Throws404()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var externalOnly = (await BankAsync(s => s.ListQuestionsAsync(Level, new QuestionFilter { Subcategory = RequestSource.External }, default)))[0];
         var riskQuestion = (await GetAsync(projectId)).Questions[0].Question;
 
@@ -237,7 +236,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveAnswer_ClosedProject_Throws409()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, ProjectStatus.Closed);
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Closed);
         var question = (await GetAsync(projectId)).Questions[0].Question;
 
         await Assert.ThrowsAsync<ConflictException>(() =>
@@ -247,7 +246,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveAnswer_NotSignedIn_Throws403()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = (await GetAsync(projectId)).Questions[0].Question;
 
         await Assert.ThrowsAsync<ForbiddenException>(() =>
@@ -259,7 +258,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Save_Header_IsKeptWithTheApprover()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var managerId = await TestProjects.UserIdAsync(database, TestProjects.Manager);
 
         var form = await SaveHeaderAsync(projectId, new SaveQuestionnaireDto
@@ -277,7 +276,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Save_UnknownApprover_Throws400()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => SaveHeaderAsync(projectId,
             new SaveQuestionnaireDto { Subcategory = RequestSource.Internal, ApprovedByUserId = int.MaxValue }));
@@ -287,7 +286,7 @@ public class QuestionnaireServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Save_OtherSubcategory_ChangesTheList_AndHiddenAnswersComeBack()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var internalQuestion = (await GetAsync(projectId, Level)).Questions[0].Question;
         await AnswerAsync(projectId, internalQuestion.Id, new SaveAnswerDto { OptionId = internalQuestion.Options[0].Id }, Level);
 

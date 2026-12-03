@@ -7,6 +7,7 @@ function empty<T>(): SearchGroup<T> {
 function result(change: Partial<SearchResult>): SearchResult {
   return {
     projects: empty(), improvements: empty(), openIssues: empty(), meetings: empty(), risks: empty(), requirements: empty(),
+    workItems: empty(),
     ...change,
   };
 }
@@ -66,22 +67,25 @@ describe('toRowGroups', () => {
     expect(groups[0].rows[0].subtitle).toBe('14 · Bayi Portalı');
   });
 
-  it('marks only closed records, with their status', () => {
+  it('marks only records that are closed or on hold, with their status', () => {
     const groups = toRowGroups(result({
       projects: {
         items: [
           { id: 1, code: '1', name: 'Açık', customerName: '', status: 'Active' },
+          { id: 4, code: '4', name: 'Değerlendirmede', customerName: '', status: 'UnderReview' },
           { id: 2, code: '2', name: 'Ertelenen', customerName: '', status: 'Postponed' },
           { id: 3, code: '3', name: 'Kapanan', customerName: '', status: 'Closed' },
         ],
-        totalCount: 3,
+        totalCount: 4,
       },
       risks: { items: [record(1, 'Monitoring'), record(2, 'Closed')], totalCount: 2 },
       requirements: { items: [record(3, 'Approved'), record(4, 'Cancelled')], totalCount: 2 },
+      workItems: { items: [record(5, 'InReview'), record(6, 'Done')], totalCount: 2 },
     }));
 
     expect(groups.map(g => g.rows.map(r => r.closedLabel !== null))).toEqual([
-      [false, false, true],
+      [false, false, true, true],
+      [false, true],
       [false, true],
       [false, true],
     ]);
