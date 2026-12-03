@@ -8,7 +8,7 @@ listeler `items` + `totalCount`, JSON alanları camelCase. Herkes **yalnızca ke
 
 ## Modüller nasıl bildirim gönderir (değişmiyor)
 
-Modüller bugün olduğu gibi yalnızca `INotificationService`'i çağırır ([process-api.md](process-api.md) → Bildirim noktaları).
+Modüller bugün olduğu gibi yalnızca `INotificationService`'i çağırır.
 **Arayüz değişmez;** bu modül `NullNotificationService`'in yerine gerçek bir `NotificationService` kaydeder
 (`DependencyInjection.cs`'te tek satır). Hiçbir modülün kodu değişmez.
 

@@ -120,7 +120,7 @@ Prototipte olduğu gibi durum formun bir alanıdır; ayrı bir durum uç noktas�
 
 ## Bildirim noktaları
 
-`INotificationService` üzerinden ([process-api.md](process-api.md) → Bildirim noktaları):
+`INotificationService` üzerinden ([notifications-api.md](notifications-api.md)):
 
 | Olay | Kime | Mesaj örneği |
 | --- | --- | --- |
