@@ -221,7 +221,7 @@ Barkod okuyucu olarak telefon kamerasının yeterli olacağı varsayılıyor.
 | Süreç iyileştirme (`SI-001`) | Menü → Süreç İyileştirme → "+ Yeni öneri". Zaman varsa gösterilir; akışı ayrı bir hikâye |
 | Talep Analizi sekmesi | Soru listesi uzun; soru gelirse açılıp gösterilir |
 | Şirketi pasife alma | Platform Yöneticisi → Şirketler → Düzenle. Gösterilirse o şirketin açık oturumları en geç bir dakika içinde kapanır; demodaki Örnek Lojistik'le yap, Ithinka'yla değil |
-| 10. adım onaylanınca Elif'e bildirim | Süreç bu olayda bildirim göndermez; yalnızca onay bekleyen adım, geri dönüş ve kapanış bildirilir ([process-api.md](process-api.md) → Bildirim noktaları) |
+| 10. adım onaylanınca Elif'e bildirim | Süreç bu olayda bildirim göndermez; yalnızca onay bekleyen adım, geri dönüş ve kapanış bildirilir (akışlar Faz 8 · B8'de kaldırıldı) |
 
 ## Bir şey ters giderse
 
