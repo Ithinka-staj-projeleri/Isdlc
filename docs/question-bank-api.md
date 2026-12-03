@@ -2,7 +2,7 @@
 
 Şirketin dört formu aynı yapıdadır: bir **iş tipi** ve **alt kategori** seçilir, o seçime ait soru listesi çıkar, her soru
 projede cevaplanır, formun sonucu cevaplardan hesaplanır. Bu doküman o ortak yapıyı (soru setleri, sorular, seçenekler,
-cevaplar) ve uç noktalarını anlatır. Durum: sözleşme **onaylandı** (#117); entity'ler, migration ve seed (2. adım), servisler ve API (3. adım) ile ortak ekran bileşeni (4. adım) uygulandı. Sorumlu: Baran.
+cevaplar) ve uç noktalarını anlatır. Durum: sözleşme **onaylandı** (#117); entity'ler, migration ve seed (2. adım), servisler ve API (3. adım) ile ortak ekran bileşeni (4. adım) uygulandı. Sorumlu: Baran. Faz 8 · B6 (soru seti düzenleme) sözleşmesi aşağıda, taslak.
 Plan: [phase-4-plan.md](phase-4-plan.md) → B1. Veri modeli: [data-model.md](data-model.md) → "Soru bankası".
 
 Bütün uç noktalar AGENTS.md'deki ortak kurallara uyar: `/api/v1/` öneki, enum'lar metin, tarihler UTC / ISO 8601,
@@ -70,7 +70,7 @@ Seviye setinde seçenekler soruya özgüdür ve anlamı yoktur, yalnızca puanı
 
 ## Ortak kurallar
 
-- **Soru bankası ana veridir:** kullanıcı değiştirmez, seed'den yüklenir, denetim kaydına yazılmaz (aşağıda "Seed").
+- **Soru bankası ana veridir:** denetim kaydına yazılmaz. Ithinka'nınki seed'den yüklenir (aşağıda "Seed"); Faz 8 · B6'dan sonra şirket yöneticisi de düzenler (aşağıda "Faz 8 · B6").
 - **Doldurulan form ve cevaplar proje verisidir:** `IAudited` + `IProjectRecord`; her değişiklik projenin Kayıt Geçmişi'nde görünür.
 - **Okuma:** giriş yapmış her kullanıcı. **Yazma:** giriş yapmış her aktif kullanıcı, **yalnızca aktif projede** (değilse 409). Proje kayıtlarıyla aynı.
 - Bir projede her soru setinden **bir** doldurulan form vardır; ilk cevap kaydedilince oluşur. Silinmez; cevaplar değiştirilebilir ya da boşaltılabilir.
@@ -299,6 +299,130 @@ alanı çıkar. Not ve yanıt alan terk edilince kaydedilir. Onaylayan seçimi (
 2. Entity'ler, migration, seeder ve dört setin JSON dosyaları (Excel'den çıkarma betiği repoya konmaz; dosyaların formlarla aynı olduğunu `QuestionSetFileTests` doğrular) ✅
 3. Servisler ve API; `QuestionnaireRules` testleri ✅
 4. Ortak ekran bileşeni (`shared/question-bank`); ilk kullanan B2 olur ✅
+
+## Faz 8 · B6: Soru seti düzenleme
+
+Durum: **taslak, ekip onayı bekliyor** (3 Aralık 2026). Sorumlu: Baran. Plan: [phase-8-plan.md](phase-8-plan.md) → karar 24, B6.
+Çapraz testler: Erva.
+
+Faz 8 ile yeni şirkete şablon kopyalanmıyor (karar 15). Soru setleri de bu yüzden boş geliyor; soruları şirket yöneticisi
+**Yönetim → Soru Setleri** ekranından girer. Bu bölüm yukarıdaki "Ortak kurallar"ın ilk maddesini değiştirir: soru bankası artık
+yalnızca seed'den yüklenmez, **şirket yöneticisi de düzenler**. Ithinka'nın soruları olduğu gibi kalır.
+
+### B6-1. Beş set türü sabittir, her şirkette hazır ve boş durur
+
+| Kod | Ad | Cevap biçimi | Ortak seçenekler (anlamları sabit) | Eşik |
+| --- | --- | --- | --- | --- |
+| `level` | Seviye Belirleme | `QuestionOptions` | — | Bölüm 1: seviye 1–3; bölüm 2: gün |
+| `customer-fit` | Müşteri Uygunluk Anketi | `QuestionOptions` | — | Uygunluk sınıfı (`CustomerFitRating`) |
+| `request-analysis` | Talep Anlama Soru Listesi | `SharedOptions` | `Complete`, `Partial`, `Open`, `NotApplicable` | — |
+| `risk-analysis` | Risk Analiz Formu | `SharedOptions` | `Negative` (puanlanır), `Open` (puanlanır), `Complete`, `NotApplicable` | Risk derecesi |
+| `internal-approval` | Gereksinimler İç Onay Kontrol Listesi | `SharedOptions` | `Complete`, `Partial`, `Negative`, `NotApplicable` | — |
+
+- Set türleri **eklenmez ve silinmez**: ekranlar (Seviye & Uygunluk, Talep Analizi, Riskler, Gereksinimler) bu kodlara bakar.
+- **Yeni şirket açılınca** beş set soru olmadan oluşturulur: ad, cevap biçimi, ortak seçenekler (anlamları ve bugünkü etiketleriyle)
+  ve eşikler (bugünkü aralıklarla). Soru yoktur; formlar boş listeyle açılır. `TenantService.CreateAsync` aynı transaction'da yapar.
+- **Bugün setleri olmayan şirketler** (B8'den sonra açılanlar) için migration eksik setleri aynı biçimde oluşturur.
+- Ortak seçeneklerin ve eşik sonuçlarının **anlamı sabittir**, çünkü özetler ve sonuçlar (`QuestionnaireRules`, `LevelRules`,
+  `CustomerFitRules`, risk özeti) anlama bakar. Yönetici yalnızca etiketleri ve aralıkları değiştirir (B6-3, B6-4).
+
+### B6-2. Sorular
+
+Şirket yöneticisi bir sete soru ekler, düzenler, sıralar ve pasife alır.
+
+| Alan | Kural |
+| --- | --- |
+| `subcategory` | `Internal`, `External`, `Affiliated` ya da boş (bütün alt kategoriler) |
+| `section` | En fazla 50. Seviye setinde zorunlu: `"1"` (doküman seviyesi) ya da `"2"` (araştırma süresi) |
+| `group`, `topic` | En fazla 200; `topic` yalnızca risk analizinde |
+| `text` | Zorunlu, en fazla 1000 |
+| `requirement` | `Required` ya da `Conditional`; boşsa her soru zorunlu sayılır (bugünkü kural) |
+| `expectedInfo`, `riskDescription`, `suggestedAction`, `reference` | İsteğe bağlı, en fazla 2000 |
+| `options` | Yalnızca `QuestionOptions` setlerinde, en az 2 en çok 10: `label` (zorunlu, en fazla 300) ve `points` (zorunlu, 0–100) |
+| `isActive` | Pasif soru yeni formlarda listelenmez; verilmiş cevabı ve geçmişi kalır |
+
+- **Soru silinmez**, pasife alınır (bugünkü seed kuralıyla aynı).
+- **Numara (`No`)** sette en büyük + 1 olarak verilir, değişmez; ekranda soru numarası olarak görünür. **Sıra (`Order`)** ayrı tutulur.
+- **Kalıcı anahtar (`Key`)**: ekrandan eklenen soru `"{set}/custom/{no:000}"` alır. Seed'den gelenlerin anahtarı değişmez.
+- **Cevaplanmış soru düzenlenebilir.** Metin, grup ve yardımcı metin değişikliği cevabı bozmaz. Soruya özgü seçeneğin puanı
+  değişirse sonuç yeniden hesaplanır (sonuç saklanmaz). Cevabı olan **seçenek kaldırılamaz** (409); soru pasife alınabilir.
+- Alt kategori değişirse soru yeni alt kategoride listelenir; eski alt kategorideki formların cevapları silinmez, listede
+  görünmez (bugünkü alt kategori kuralıyla aynı).
+
+### B6-3. Ortak seçenekler
+
+`SharedOptions` setlerinde yönetici yalnızca **etiketi** ve **açıklama beklenir** işaretini (`requiresNote`) değiştirir.
+Seçenek eklenmez, kaldırılmaz; anlamı (`meaning`) ve puanlanması (`isScored`) değişmez.
+
+### B6-4. Eşikler
+
+Yönetici eşiklerin yalnızca **aralıklarını** (`min`, `max`) değiştirir; sonuçlar sabittir. Aralıklar tam sayıdır, sırayla birbirini
+izler, boşluk ve çakışma olmaz (seed dosyasındaki doğrulamanın aynısı, `QuestionSetFileValidator`).
+
+### B6-5. Ithinka ve şablon eşitlemesi
+
+Bir set ekrandan düzenlenince `IsCustomized = true` olur ve uygulama açılırken `Seed/question-sets` dosyasıyla eşitlenmez
+(Faz 6 kuralı). Bir kez düzenlenen set yeniden eşitlemeye bağlanmaz. Seed dosyaları yalnızca Ithinka'nındır (karar 15a).
+
+### B6-6. İş tipi (`WorkType`) kalkar
+
+- `Question.WorkType` ve `Questionnaire.WorkType` kolonları ile `?workType=` sorgusu ve `QuestionnaireDto.workType` alanı kalkar
+  (migration). Sorular yalnızca alt kategoriye göre listelenir. Seed dosyasındaki `workType` alanı yok sayılır; kalıcı anahtarlar
+  değişmez.
+- **Davranış aynı kalır:** bugün süreç iyileştirme kayıtları (`ProjectKind.Improvement`) `process-improvement` iş tipine düşüyor ve
+  o tipte soru olmadığı için formları boş. Bundan sonra kural açıktır: **formlar yalnızca talep projelerinde** listelenir
+  (`QuestionnaireRules.HasForms(kind)`); süreç iyileştirme kaydında liste boştur, cevap 404'tür.
+
+### B6-7. Uç noktalar
+
+Hepsi **Şirket Yöneticisi** ister (`IsTenantAdmin`; değilse 403 "Bu işlem için şirket yöneticisi olmalısınız."). Okuma uçları
+bugünkü gibi herkese açıktır.
+
+| İstek | Açıklama | Cevap |
+| --- | --- | --- |
+| `GET /question-sets/{setCode}/edit` | Düzenleme görünümü: set, ortak seçenekler, eşikler, **pasifler dahil** bütün sorular ve her sorunun cevap sayısı | `200` `QuestionSetEditDto` |
+| `PUT /question-sets/{setCode}` | Ortak seçenek etiketleri ve `requiresNote`, eşik aralıkları | `200` `QuestionSetEditDto` |
+| `POST /question-sets/{setCode}/questions` | Soru ekler (sona) | `201` `QuestionSetEditDto` |
+| `PUT /question-sets/{setCode}/questions/{questionId}` | Soruyu düzenler; seçenekleri bütün liste olarak alır | `200` `QuestionSetEditDto` |
+| `PUT /question-sets/{setCode}/order` | `{ "questionIds": [...] }`: setin bütün sorularının yeni sırası | `200` `QuestionSetEditDto` |
+
+Her yazma bütün düzenleme görünümünü döner (ekran tek istekle yenilenir). Eş zamanlı düzenleme: son kaydeden kazanır.
+
+### B6-8. Hata mesajları
+
+| Durum | Kod | Mesaj |
+| --- | --- | --- |
+| Set bulunamadı | 404 | "Soru seti bulunamadı." |
+| Soru bu sette yok | 404 | "Soru bulunamadı." |
+| Seviye sorusunda bölüm yok ya da geçersiz | 400 | "Bölüm 1 ya da 2 olmalıdır." (`errors.section`) |
+| Soruya özgü seçenek sayısı | 400 | "En az 2, en çok 10 seçenek girilmelidir." (`errors.options`) |
+| Ortak seçenekli sete soruya özgü seçenek | 400 | "Bu sette seçenekler ortaktır; soruya seçenek eklenmez." (`errors.options`) |
+| Cevabı olan seçenek kaldırılıyor | 409 | "Bu seçenek cevaplarda kullanılıyor; kaldırılamaz. Soruyu pasife alabilirsiniz." |
+| Eşiklerde boşluk ya da çakışma | 400 | "Aralıklar boşluksuz ve çakışmasız olmalıdır." (`errors.bands`) |
+| Sıra listesi setin sorularıyla aynı değil | 400 | "Sıra listesi setin bütün sorularını bir kez içermelidir." |
+
+### B6-9. Testler
+
+- Saf kurallar (`QuestionSetEditRules`): seçenek sayısı ve puanı, seviye bölümü, eşik aralıkları, sıra listesi; veritabanısız.
+- Veritabanı: yeni şirkette beş boş set; soru ekle, düzenle, pasife al, sırala; cevabı olan seçenek; Ithinka setinin
+  `IsCustomized` olması ve açılış eşitlemesinin ona dokunmaması; süreç iyileştirme kaydında formun boş kalması.
+- Ayrım (B10): A şirketinin soru seti B'de görünmez ve B düzenleyemez.
+
+### B6-10. Uygulama sırası (her biri ayrı PR)
+
+1. Bu bölüm (ekip onayı)
+2. `WorkType`'ın kaldırılması (B6-6) ve şirketlerde beş boş setin oluşması (B6-1); migration
+3. Düzenleme API'si ve kuralları (B6-2 – B6-5, B6-7, B6-8)
+4. **Yönetim → Soru Setleri** ekranı: set seçimi, soru listesi (pasifler soluk, cevap sayısıyla), soru formu, sürükle-bırak ya da
+   yukarı / aşağı sıralama, ortak seçenekler ve eşikler
+
+### B6 ekip onayı bekleyen kararlar
+
+1. Set türleri ve ortak seçeneklerin anlamları sabit; yönetici etiket, aralık ve soruları değiştirir (B6-1, B6-3, B6-4).
+2. Yeni şirkette setler soru olmadan ama ortak seçenekleri ve bugünkü aralıklarıyla oluşur (B6-1). Alternatif: aralıklar da boş gelir
+   ve yönetici girene kadar seviye / uygunluk sonucu hesaplanmaz.
+3. Cevabı olan seçenek kaldırılamaz, yalnızca soru pasife alınır (B6-2).
+4. Düzenlenen Ithinka seti şablon eşitlemesinden çıkar (B6-5).
 
 ## Ekip onayı bekleyen kararlar
 
