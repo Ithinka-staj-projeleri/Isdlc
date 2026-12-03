@@ -123,7 +123,7 @@ Menüdeki **Gösterge Paneli** (`/dashboard`, girişten sonra açılan ilk sayfa
 
 1. **Başlık:** "Merhaba, Elif" ve sağda "Tüm projeler / Yalnızca benim projelerim" seçimi (`scope`; seçim adres çubuğunda tutulur).
 2. **Özet kartları:** Onay bekleyen talepler · Aktif projeler · Bana bekleyen adımlar · Geciken açık konular ·
-   Takvimi geçen projeler · Bu yıl sonuçlanan (kapandı / kaybedildi / reddedildi / yönlendirildi).
+   Takvimi geçen projeler · Bu yıl kapanan projeler (kapandı / kaybedildi / reddedildi / yönlendirildi).
    Her kart ilgili listeye gider (ör. "Onay bekleyen talepler" → `/requests`).
 3. **İki sütun:**
    - Sol: **Bana bekleyen adımlar** (proje, adım, "onay" rozeti, kaç gündür bekliyor) → satır projenin Süreç sekmesini açar.
@@ -230,7 +230,7 @@ Plan: [phase-5-plan.md](phase-5-plan.md) → F2. Yeni tablo yok; `DashboardDto`'
 
 | # | Karar |
 | --- | --- |
-| F2-1 | **Termini bu hafta dolan açık konularım:** giriş yapan kullanıcıya atanmış, kapanmamış, aktif projedeki ve termini **bugünden bu Pazar'a kadar** olan açık konular (hafta Pazartesi–Pazar). Gecikmişler burada değil, "Geciken açık konular"dadır. Sıralama ve en fazla 10 satır kuralı diğer listelerle aynı |
+| F2-1 | **Bu hafta bitirmeniz gereken açık konular** (ilk adı "Termini bu hafta dolan açık konularım"): giriş yapan kullanıcıya atanmış, kapanmamış, aktif projedeki ve termini **bugünden bu Pazar'a kadar** olan açık konular (hafta Pazartesi–Pazar). Gecikmişler burada değil, "Geciken açık konular"dadır. Sıralama ve en fazla 10 satır kuralı diğer listelerle aynı |
 | F2-2 | **Ekip iş yükü:** bütün **aktif** kullanıcılar, işi olmasa da; kapanmamış açık konuları (sistem kullanıcısı olarak sorumlu oldukları), bunların gecikenleri ve bekleyen adımları. Yalnızca **aktif** kayıtlar sayılır (kapanan ya da ertelenen kayıt kimseyi beklemez); bütün akışlar dahil |
 | F2-3 | **Bekleyen adım** "Bana bekleyen adımlar" ile aynı kuraldır: onaylayan rol, onaylayan yoksa sorumlu rol; iş analisti ve proje yöneticisi yalnızca atandıkları ya da kimsenin atanmadığı kayıtlarda. Bu yüzden kimsenin atanmadığı bir analist adımı her analistin sayısına girer |
 | F2-4 | Ekip iş yükü **kapsamdan bağımsızdır** (`scope=mine` de bütün ekibi gösterir): bir kişinin yükü, panelde kimin projelerinin gösterildiğine göre değişmez |
