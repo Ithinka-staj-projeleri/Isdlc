@@ -299,7 +299,8 @@ alanı çıkar. Not ve yanıt alan terk edilince kaydedilir. Onaylayan seçimi (
 
 ## Faz 8 · B6: Soru seti düzenleme
 
-Durum: **onaylandı** (#219); adım 2 (`WorkType`'ın kalkması, beş boş set) yapıldı; adım 3 (düzenleme API'si) bu PR. Sorumlu: Baran. Plan: [phase-8-plan.md](phase-8-plan.md) → karar 24, B6.
+Durum: **onaylandı** (#219); adım 2 (`WorkType`'ın kalkması, beş boş set, #221) ve adım 3 (düzenleme API'si) yapıldı; adım 4
+(**Yönetim → Soru Setleri** ekranı, `features/question-bank`) bu PR. Sorumlu: Baran. Plan: [phase-8-plan.md](phase-8-plan.md) → karar 24, B6.
 Çapraz testler: Erva.
 
 Faz 8 ile yeni şirkete şablon kopyalanmıyor (karar 15). Soru setleri de bu yüzden boş geliyor; soruları şirket yöneticisi
@@ -339,7 +340,7 @@ yalnızca seed'den yüklenmez, **şirket yöneticisi de düzenler**. Ithinka'nı
 | `requirement` | `Required` ya da `Conditional`; boşsa her soru zorunlu sayılır (bugünkü kural) |
 | `expectedInfo`, `riskDescription`, `suggestedAction` | İsteğe bağlı, en fazla 2000 |
 | `reference` | İsteğe bağlı, en fazla 1000 (kolonun sınırı) |
-| `options` | Yalnızca `QuestionOptions` setlerinde, en az 2 en çok 10: `label` (zorunlu, en fazla 300) ve `points` (zorunlu, 0–100) |
+| `options` | Yalnızca `QuestionOptions` setlerinde, en az 2 en çok 20 (müşteri uygunluk sorularında 11 seçenek var): `label` (zorunlu, en fazla 300) ve `points` (zorunlu, 0–100) |
 | `isActive` | Pasif soru yeni formlarda listelenmez; verilmiş cevabı ve geçmişi kalır |
 
 - **Soru silinmez**, pasife alınır (bugünkü seed kuralıyla aynı).
@@ -396,7 +397,7 @@ Her yazma bütün düzenleme görünümünü döner (ekran tek istekle yenilenir
 | Set bulunamadı | 404 | "Soru seti bulunamadı." |
 | Soru bu sette yok | 404 | "Soru bulunamadı." |
 | Seviye sorusunda bölüm yok ya da geçersiz | 400 | "Bölüm 1 ya da 2 olmalıdır." (`errors.section`) |
-| Soruya özgü seçenek sayısı | 400 | "En az 2, en çok 10 seçenek girilmelidir." (`errors.options`) |
+| Soruya özgü seçenek sayısı | 400 | "En az 2, en çok 20 seçenek girilmelidir." (`errors.options`) |
 | Ortak seçenekli sete soruya özgü seçenek | 400 | "Bu sette seçenekler ortaktır; soruya seçenek eklenmez." (`errors.options`) |
 | Cevabı olan seçenek kaldırılıyor | 409 | "Bu seçenek cevaplarda kullanılıyor; kaldırılamaz. Soruyu pasife alabilirsiniz." |
 | Eşiklerde boşluk ya da çakışma | 400 | "Aralıklar boşluksuz ve çakışmasız olmalıdır." (`errors.bands`) |
@@ -460,8 +461,9 @@ Her yazma bütün düzenleme görünümünü döner (ekran tek istekle yenilenir
 1. Bu bölüm (ekip onayı)
 2. `WorkType`'ın kaldırılması (B6-6) ve şirketlerde beş boş setin oluşması (B6-1); migration
 3. Düzenleme API'si ve kuralları (B6-2 – B6-5, B6-7, B6-8)
-4. **Yönetim → Soru Setleri** ekranı: set seçimi, soru listesi (pasifler soluk, cevap sayısıyla), soru formu, sürükle-bırak ya da
-   yukarı / aşağı sıralama, ortak seçenekler ve eşikler
+4. **Yönetim → Soru Setleri** ekranı (`/admin/question-sets`): set seçimi, soru listesi (pasifler soluk, cevap sayısıyla), soru
+   formu (`app-question-form`), yukarı / aşağı sıralama, ortak seçenekler ve eşikler. Cevabı olan seçeneğin yerinde "Kaldır"
+   yerine cevap sayısı görünür. Eşik sonuçları formlardaki gibi yazılır ("Seviye 2", "5 gün", "Uygun değil").
 
 ### B6 ekip onayı bekleyen kararlar
 

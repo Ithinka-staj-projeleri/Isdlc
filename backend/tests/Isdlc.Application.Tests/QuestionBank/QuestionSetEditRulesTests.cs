@@ -40,9 +40,10 @@ public class QuestionSetEditRulesTests
     [InlineData(0, false)]
     [InlineData(1, false)]
     [InlineData(2, true)]
-    [InlineData(10, true)]
-    [InlineData(11, false)]
-    public void QuestionErrors_OwnOptions_TwoToTen(int count, bool valid)
+    [InlineData(11, true)] // the customer fit survey's questions have 11 (0–10 points)
+    [InlineData(20, true)]
+    [InlineData(21, false)]
+    public void QuestionErrors_OwnOptions_TwoToTwenty(int count, bool valid)
     {
         var errors = QuestionSetEditRules.QuestionErrors("customer-fit", AnswerMode.QuestionOptions, Question(options: count));
 

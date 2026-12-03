@@ -13,10 +13,10 @@ public static class QuestionSetEditRules
 {
     public const string RiskAnalysisSetCode = "risk-analysis";
     public const int MinOptions = 2;
-    public const int MaxOptions = 10;
+    public const int MaxOptions = 20;
 
     public const string SectionMessage = "Bölüm 1 ya da 2 olmalıdır.";
-    public const string OptionCountMessage = "En az 2, en çok 10 seçenek girilmelidir.";
+    public const string OptionCountMessage = "En az 2, en çok 20 seçenek girilmelidir.";
     public const string SharedOptionsMessage = "Bu sette seçenekler ortaktır; soruya seçenek eklenmez.";
     public const string BandsMessage = "Aralıklar boşluksuz ve çakışmasız olmalıdır.";
     public const string BandsShapeMessage = "Eşiklerin bölümleri ve aralık sayıları değiştirilemez; yalnızca aralıklar değişir.";
