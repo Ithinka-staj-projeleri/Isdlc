@@ -1,13 +1,13 @@
 <header class="page-head">
   <div>
     <h2>Merhaba{{ firstName() ? ', ' + firstName() : '' }}</h2>
-    <p class="muted">Size bekleyen işler ve projelerin genel durumu.</p>
   </div>
   <div class="scope" role="group" aria-label="Kapsam">
-    <button type="button" [class.on]="scope() === 'All'" [attr.aria-pressed]="scope() === 'All'" (click)="setScope('All')">
+    <button type="button" title="Şirketteki bütün talep ve projeler" [class.on]="scope() === 'All'" [attr.aria-pressed]="scope() === 'All'" (click)="setScope('All')">
       Tüm projeler
     </button>
-    <button type="button" [class.on]="scope() === 'Mine'" [attr.aria-pressed]="scope() === 'Mine'" (click)="setScope('Mine')">
+    <button type="button" title="Analist ya da proje yöneticisi olduğunuz, görev ya da açık konu atandığınız projeler"
+      [class.on]="scope() === 'Mine'" [attr.aria-pressed]="scope() === 'Mine'" (click)="setScope('Mine')">
       Benim projelerim
     </button>
   </div>
@@ -51,7 +51,7 @@
         <span class="hint">Skor 15 ve üstü, kapanmamış</span>
       </div>
       <a class="card stat" routerLink="/projects" [queryParams]="{ view: 'all' }">
-        <span class="label">Bu yıl sonuçlanan</span>
+        <span class="label">Bu yıl kapanan projeler</span>
         <b>{{ finishedTotal() }}</b>
         <span class="hint">
           Tamamlandı {{ d.summary.finishedThisYear.closed }} · Kaybedildi {{ d.summary.finishedThisYear.lost }} ·
@@ -139,9 +139,9 @@
     <!-- ---- This week and the team (Faz 5 · F2) ---- -->
     <div class="columns">
       <section class="card panel">
-        <h3>Termini bu hafta dolan açık konularım <span class="count">{{ d.myOpenIssuesDueThisWeek.totalCount }}</span></h3>
+        <h3>Bu hafta bitirmeniz gereken açık konular <span class="count">{{ d.myOpenIssuesDueThisWeek.totalCount }}</span></h3>
         @if (d.myOpenIssuesDueThisWeek.items.length === 0) {
-          <p class="empty">Bu hafta termini dolan açık konunuz yok.</p>
+          <p class="empty">Size atanmış, bitiş tarihi bu hafta olan açık konu yok.</p>
         } @else {
           <ul class="rows">
             @for (issue of d.myOpenIssuesDueThisWeek.items; track issue.id) {

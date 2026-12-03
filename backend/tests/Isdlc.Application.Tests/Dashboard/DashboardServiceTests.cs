@@ -186,6 +186,40 @@ public class DashboardServiceTests(DatabaseFixture database)
     }
 
     [Fact]
+    public async Task Summary_Mine_ProjectsWithTheUsersWorkItemOrOpenIssue_AreTheirsToo()
+    {
+        // Someone who is never analyst or manager (a marketer with one task and one open issue).
+        var marketer = await NewUserAsync(Permission.Analysis);
+        var analyst = await NewUserAsync(Permission.Analysis);
+        var withItem = await NewProjectAsync(analystId: analyst);
+        var withIssue = await NewProjectAsync(analystId: analyst, status: ProjectStatus.UnderReview);
+        await NewProjectAsync(analystId: analyst, status: ProjectStatus.Planned);                // nothing of theirs
+        await TestWorkItems.CreateAsync(database, withItem, "Lansman sayfası", WorkItemStatus.Done, assigneeIds: [marketer]);
+        await AddOpenIssueAsync(withIssue, "AK-001", marketer, dueDate: null, OpenIssueStatus.Closed);
+
+        var mine = await AsAsync(marketer);
+        var all = await AsAsync(marketer, DashboardScope.All);
+
+        // A finished item and a closed issue still make the project theirs: they worked on it.
+        Assert.Equal((1, 1), (mine.Summary.WaitingRequests, mine.Summary.ActiveProjects));
+        Assert.True(all.Summary.WaitingRequests >= 1 && all.Summary.ActiveProjects >= 2);
+    }
+
+    [Fact]
+    public async Task Summary_Mine_SomeoneElsesWorkItemOrIssue_DoesNotCount()
+    {
+        var me = await NewUserAsync(Permission.Analysis);
+        var other = await NewUserAsync(Permission.Analysis);
+        var projectId = await NewProjectAsync(analystId: other);
+        await TestWorkItems.CreateAsync(database, projectId, "Başkasının görevi", assigneeIds: [other]);
+        await AddOpenIssueAsync(projectId, "AK-001", other, dueDate: null);
+
+        var mine = await AsAsync(me);
+
+        Assert.Equal((0, 0), (mine.Summary.WaitingRequests, mine.Summary.ActiveProjects));
+    }
+
+    [Fact]
     public async Task Summary_FinishedLastYear_IsNotCounted()
     {
         var analyst = await NewUserAsync(Permission.Analysis);

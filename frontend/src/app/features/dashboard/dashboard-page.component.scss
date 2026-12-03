@@ -279,6 +279,21 @@ a.stat:hover {
     }
   }
 
+  .stage-name a {
+    color: var(--fg);
+    font-weight: 500;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+  }
+
+  li.zero .stage-name a {
+    color: var(--muted);
+  }
+
   .stage-no {
     display: inline-block;
     width: 18px;

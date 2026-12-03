@@ -15,7 +15,7 @@ Uç nokta AGENTS.md'deki ortak kurallara uyar: `/api/v1/` öneki, enum'lar metin
 | 1 | Panel herkese aynı mı? | Genel bölümler herkese aynı; **"Bana bekleyenler"** bölümleri giriş yapan kullanıcıya göre hesaplanır |
 | 2 | "Bana bekleyen adım" ne demek? | Projenin mevcut adımını kullanıcı yapabiliyorsa: Process'teki yetki kuralının aynısı (`ApproverPermission ?? ResponsiblePermission` kullanıcının yetkilerinde var mı, `ProcessProgress.CanActOnStep`; Faz 7 · A2). Panelde görünen her iş, kullanıcının gerçekten yapabileceği bir iştir |
 | 3 | İş Analisti bütün analistlerin işlerini mi görür? | Hayır. Adım «Analiz adımları» yetkisi istiyorsa yalnızca kişinin **analisti olduğu** projeler, «Proje yönetimi adımları» istiyorsa yalnızca **yöneticisi olduğu** projeler listelenir. Projeye o görevde kimse atanmamışsa adım o yetkisi olan herkese görünür. Diğer yetkiler (Onay ve karar, Teklif ve anlaşma, Geliştirme, Test) o yetkinin bütün işlerini görür (Faz 7 · A2) |
-| 4 | "Yalnızca benim projelerim" filtresi | `?scope=mine`: genel bölümler yalnızca kullanıcının analist ya da proje yöneticisi olduğu projelerden hesaplanır. Varsayılan `all` |
+| 4 | "Tüm projeler" / "Benim projelerim" | Varsayılan `all`: şirketteki bütün talep ve projeler; şirketteki herkes hepsini görür. `?scope=mine` (Faz 8'de genişledi): genel bölümler yalnızca kullanıcının çalıştığı projelerden hesaplanır: iş analisti ya da proje yöneticisi olduğu, **görev atandığı** ya da **açık konunun sorumlusu olduğu** projeler (görev bitmiş, konu kapanmış olsa da). Böylece yetkisi olmayan biri de (ör. tek görevi olan pazarlamacı) kendi projelerini görür |
 | 5 | Kapanış tarihi nereden gelir? | `Project`'te kapanış tarihi alanı yoktur. Kapanmış kaydın **son süreç kaydının** (`StepRecord.PerformedAt`) tarihi kullanılır. Yeni kolon gerekmez |
 | 6 | "Ne kadar süredir bekliyor" nasıl hesaplanır? | Son süreç kaydından bu yana geçen gün; hiç kaydı yoksa talebin açıldığı tarihten (`CreatedAt`) |
 | 7 | Liste uzunlukları | Her liste en fazla 10 satır ve toplam sayı döner (`totalCount`). Tamamı için ilgili sayfaya bağlantı verilir. Bu yüzden panel sayfalanmaz |
@@ -123,7 +123,7 @@ Menüdeki **Gösterge Paneli** (`/dashboard`, girişten sonra açılan ilk sayfa
 
 1. **Başlık:** "Merhaba, Elif" ve sağda "Tüm projeler / Yalnızca benim projelerim" seçimi (`scope`; seçim adres çubuğunda tutulur).
 2. **Özet kartları:** Onay bekleyen talepler · Aktif projeler · Bana bekleyen adımlar · Geciken açık konular ·
-   Takvimi geçen projeler · Bu yıl sonuçlanan (kapandı / kaybedildi / reddedildi / yönlendirildi).
+   Takvimi geçen projeler · Bu yıl kapanan projeler (kapandı / kaybedildi / reddedildi / yönlendirildi).
    Her kart ilgili listeye gider (ör. "Onay bekleyen talepler" → `/requests`).
 3. **İki sütun:**
    - Sol: **Bana bekleyen adımlar** (proje, adım, "onay" rozeti, kaç gündür bekliyor) → satır projenin Süreç sekmesini açar.
@@ -230,7 +230,7 @@ Plan: [phase-5-plan.md](phase-5-plan.md) → F2. Yeni tablo yok; `DashboardDto`'
 
 | # | Karar |
 | --- | --- |
-| F2-1 | **Termini bu hafta dolan açık konularım:** giriş yapan kullanıcıya atanmış, kapanmamış, aktif projedeki ve termini **bugünden bu Pazar'a kadar** olan açık konular (hafta Pazartesi–Pazar). Gecikmişler burada değil, "Geciken açık konular"dadır. Sıralama ve en fazla 10 satır kuralı diğer listelerle aynı |
+| F2-1 | **Bu hafta bitirmeniz gereken açık konular** (ilk adı "Termini bu hafta dolan açık konularım"): giriş yapan kullanıcıya atanmış, kapanmamış, aktif projedeki ve termini **bugünden bu Pazar'a kadar** olan açık konular (hafta Pazartesi–Pazar). Gecikmişler burada değil, "Geciken açık konular"dadır. Sıralama ve en fazla 10 satır kuralı diğer listelerle aynı |
 | F2-2 | **Ekip iş yükü:** bütün **aktif** kullanıcılar, işi olmasa da; kapanmamış açık konuları (sistem kullanıcısı olarak sorumlu oldukları), bunların gecikenleri ve bekleyen adımları. Yalnızca **aktif** kayıtlar sayılır (kapanan ya da ertelenen kayıt kimseyi beklemez); bütün akışlar dahil |
 | F2-3 | **Bekleyen adım** "Bana bekleyen adımlar" ile aynı kuraldır: onaylayan rol, onaylayan yoksa sorumlu rol; iş analisti ve proje yöneticisi yalnızca atandıkları ya da kimsenin atanmadığı kayıtlarda. Bu yüzden kimsenin atanmadığı bir analist adımı her analistin sayısına girer |
 | F2-4 | Ekip iş yükü **kapsamdan bağımsızdır** (`scope=mine` de bütün ekibi gösterir): bir kişinin yükü, panelde kimin projelerinin gösterildiğine göre değişmez |
