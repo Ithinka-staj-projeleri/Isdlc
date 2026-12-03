@@ -1,25 +1,19 @@
 namespace Isdlc.Domain.Identity;
 
 /// <summary>
-/// Yetki (Faz 7 · A2): doing a kind of work in the flow. A fixed, short list, the same in every company; a user can have
-/// any number of them. Work outside the flow (risks, open issues, minutes…) needs none.
-/// Contract: docs/configurability.md → Yetkiler.
+/// Yetki: a fixed, short list, the same in every company; a user can have any number of them, or none. Everything else in a
+/// project (adding and editing work items, assignees, labels, attachments, risks, open issues…) is open to every user of the
+/// company. Faz 8 · B9 kept three of Faz 7's six: Sales, Development and Testing became labels.
+/// Contract: docs/work-items.md → Kim ne yapabilir.
 /// </summary>
 public enum Permission
 {
-    /// <summary>Analysis steps; opening a request; being a project's business analyst.</summary>
+    /// <summary>Opening a request (a project from a template too); being a project's business analyst.</summary>
     Analysis,
 
-    /// <summary>Project management steps; being a project's project manager.</summary>
+    /// <summary>Adding, editing, ordering and deactivating milestones; waiting links; closing a project; being its project manager.</summary>
     ProjectManagement,
 
-    /// <summary>Approval steps; rejecting, postponing and taking back a request.</summary>
+    /// <summary>Rejecting, postponing and taking back a request; completing a work item marked "Onay gerekir" and changing that mark.</summary>
     Approval,
-
-    /// <summary>Offer and agreement steps.</summary>
-    Sales,
-
-    Development,
-
-    Testing,
 }

@@ -141,7 +141,7 @@ export class ProjectFormComponent {
   );
 
   /**
-   * A new request without "Analiz adımları": the form is replaced by what is missing and whom to ask
+   * A new request without "Analiz": the form is replaced by what is missing and whom to ask
    * (the API answers 403 with the same text). The button that leads here is shown to everyone.
    */
   readonly newRequestBlocked = computed(() =>
@@ -223,7 +223,7 @@ export class ProjectFormComponent {
       requesterName: this._fb.nonNullable.control('', [Validators.required, notBlank, Validators.maxLength(200)]),
       requesterContact: this._fb.nonNullable.control('', Validators.maxLength(200)),
       notes: this._fb.nonNullable.control('', Validators.maxLength(2000)),
-      // Opening a request needs "Analiz adımları": the one who registers it is its analyst until changed.
+      // Opening a request needs "Analiz": the one who registers it is its analyst until changed.
       businessAnalystId: this._fb.control<number | null>(
         this._auth.hasPermission('Analysis') ? this._auth.user()!.id : null,
       ),

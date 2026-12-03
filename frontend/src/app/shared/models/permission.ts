@@ -1,20 +1,17 @@
 /**
- * Yetki (Faz 7 · A2/A3): doing a kind of work in the flow. A fixed, short list, the same in every company; a user can
- * have any number of them. Work outside the flow needs none. Contract: docs/configurability.md → Yetkiler.
- * The names are the backend's PermissionNames; the ready-made sets come from GET /api/v1/permissions.
+ * Yetki: a fixed, short list, the same in every company; a user can have any number of them, or none. Faz 8 · B9 kept three
+ * (Analiz, Proje Yönetimi, Onay); everything else in a project is open to every user. Contract: docs/work-items.md →
+ * Kim ne yapabilir. The names are the backend's PermissionNames; the ready-made sets come from GET /api/v1/permissions.
  */
-export type Permission = 'Analysis' | 'ProjectManagement' | 'Approval' | 'Sales' | 'Development' | 'Testing';
+export type Permission = 'Analysis' | 'ProjectManagement' | 'Approval';
 
 /** In the backend enum's order, which is also the order lists show. */
-export const PERMISSIONS: readonly Permission[] = ['Analysis', 'ProjectManagement', 'Approval', 'Sales', 'Development', 'Testing'];
+export const PERMISSIONS: readonly Permission[] = ['Analysis', 'ProjectManagement', 'Approval'];
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
-    Analysis: 'Analiz adımları',
-    ProjectManagement: 'Proje yönetimi adımları',
-    Approval: 'Onay ve karar',
-    Sales: 'Teklif ve anlaşma',
-    Development: 'Geliştirme',
-    Testing: 'Test',
+    Analysis: 'Analiz',
+    ProjectManagement: 'Proje Yönetimi',
+    Approval: 'Onay',
 };
 
 /** GET /api/v1/permissions: the list and the ready-made sets (today's titles; they only fill the boxes). */
@@ -28,7 +25,7 @@ export interface PermissionPreset {
     permissions: Permission[];
 }
 
-/** "Analiz adımları, Test" in the list's order; `empty` when there are none. */
+/** "Analiz, Onay" in the list's order; `empty` when there are none. */
 export function permissionNames(permissions: readonly Permission[] | null | undefined, empty = 'Yetki yok'): string {
     const names = PERMISSIONS.filter(p => permissions?.includes(p)).map(p => PERMISSION_LABELS[p]);
     return names.length ? names.join(', ') : empty;
@@ -44,7 +41,7 @@ export function askAdmins(admins: readonly string[]): string {
     return admins.length ? `Şirket yöneticinizden isteyin: ${admins.join(', ')}.` : 'Şirket yöneticinizden isteyin.';
 }
 
-/** Shown in place of the request form to someone without "Analiz adımları" (karar 2b; same text as the 403). */
+/** Shown in place of the request form to someone without "Analiz" (karar 2b; same text as the 403). */
 export function newRequestBlockedMessage(admins: readonly string[]): string {
     return `Talep açmak için «${PERMISSION_LABELS.Analysis}» yetkisi gerekir. ${askAdmins(admins)}`;
 }

@@ -98,14 +98,14 @@ public class UserProfileServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Get_ReturnsUserFieldsAndProfile()
     {
-        var user = await TestUsers.CreateAsync(database, password: null, permission: Permission.Testing);
+        var user = await TestUsers.CreateAsync(database, password: null, permission: Permission.Approval);
         await SetProfileAsync(user.Id, "Performans testi, Otomasyon", "Sabahları toplantıya girmiyorum.");
 
         var profile = await GetAsync(user.Id);
 
         Assert.Equal(user.FullName, profile.FullName);
         Assert.Equal(user.Email, profile.Email);
-        Assert.Equal([Permission.Testing], profile.Permissions);
+        Assert.Equal([Permission.Approval], profile.Permissions);
         Assert.True(profile.IsActive);
         Assert.Equal("Performans testi, Otomasyon", profile.Expertise);
         Assert.Equal("Sabahları toplantıya girmiyorum.", profile.WorkingNote);

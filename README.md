@@ -136,24 +136,21 @@ karakterdir. Sonra menüde **Yönetim** bölümünü görür:
 
 ### Yetkiler
 
-Akıştaki işleri kimin yapacağını yetkiler belirler (Faz 7 · A2; eski unvanların yerini aldı). Liste sabittir ve her şirkette
-aynıdır; bir kişiye istenen sayıda yetki verilebilir:
+Üç işi yalnızca yetkisi olanlar yapar (Faz 8 · B9; Faz 7'nin altı yetkisinden Satış, Geliştirme ve Test kalktı, bunlar artık
+etiket). Liste sabittir ve her şirkette aynıdır; bir kişiye istenen sayıda yetki verilebilir ya da hiç verilmez:
 
 | Yetki | Ne için |
 | --- | --- |
-| Analiz adımları | Analiz adımları; talep açmak; projenin iş analisti olmak |
-| Proje yönetimi adımları | Proje yönetimi adımları; projenin proje yöneticisi olmak |
-| Onay ve karar | Onay adımları; talebi reddetmek, ertelemek, değerlendirmeye geri almak |
-| Teklif ve anlaşma | Teklif ve anlaşma adımları |
-| Geliştirme | Geliştirme adımları |
-| Test | Test adımları |
+| Analiz | Talep açmak (şablondan da); projenin iş analisti olmak |
+| Proje Yönetimi | Aşama eklemek, düzenlemek, sıralamak, pasife almak; görevler arasında bekleme bağlantısı kurmak; projeyi Tamamlandı'ya almak ve geri açmak; projenin proje yöneticisi olmak |
+| Onay | Talebi reddetmek, ertelemek, değerlendirmeye geri almak; "Onay gerekir" işaretli görevi Tamamlandı'ya almak ve işareti değiştirmek |
 
-- **Yalnızca akış işleri yetki ister.** Risk, açık konu, tutanak, gereksinim, doküman, formlar, panel, arama ve yapay zekâ
-  yardımcıları için yetki gerekmez; yetkisiz kişi bunları yapabilir.
-- **Hazır setler:** Kullanıcı formundaki "Hazır set" eski unvanları seçer (ör. İş Analisti → Analiz adımları). Set
-  kaydedilmez; yalnızca kutuları işaretler.
-- **Yetki eksikse** ekran düğmeyi kapatır ve hangi yetkinin gerektiğini, kimden isteneceğini yazar: "Bu adım için «Analiz
-  adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: Mert Kaya." API de aynı metinle 403 döner.
+- **Gerisi herkese açık.** Görev eklemek, düzenlemek, sorumlu ve etiket vermek, durumu değiştirmek, belge eklemek; risk,
+  açık konu, tutanak, gereksinim, formlar, panel, arama ve yapay zekâ yardımcıları için yetki gerekmez.
+- **Hazır setler:** Kullanıcı formundaki "Hazır set" sık kullanılan işleri seçer: İş Analisti → Analiz, Proje Yöneticisi →
+  Proje Yönetimi, Yazılım Departman Yöneticisi → Onay; Ekip üyesi kutuları boşaltır. Set kaydedilmez; yalnızca kutuları işaretler.
+- **Yetki eksikse** ekran hangi yetkinin gerektiğini ve kimden isteneceğini yazar: "Bu görevi tamamlamak için «Onay» yetkisi
+  gerekir. Şirket yöneticinizden isteyin: Mert Kaya." API de aynı metinle 403 döner.
 - **Değişiklik hemen geçerli olur.** Yetkiler token'a yazılmaz; yönetici değiştirince kişinin bir sonraki isteği yeni
   yetkiyle çalışır, yeniden giriş gerekmez.
 - **Şirket Yöneticisi** bir yetki değil işarettir: kullanıcıları, talep alanlarını ve şirket ayarlarını yönetir. Akışta iş

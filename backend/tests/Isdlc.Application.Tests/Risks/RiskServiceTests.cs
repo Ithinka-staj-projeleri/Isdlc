@@ -103,7 +103,7 @@ public class RiskServiceTests(DatabaseFixture database)
         {
             FullName = "Pasif Kullanıcı",
             Email = $"pasif-{Guid.NewGuid():N}@isdlc.local",
-            Permissions = [new UserPermission { Permission = Permission.Development }],
+            Permissions = [],
             IsActive = false,
             CreatedAt = DateTime.UtcNow,
         };

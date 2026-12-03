@@ -45,15 +45,15 @@ public class ProjectServiceTests(DatabaseFixture database)
         (await AsAsync(null, s => s.ListAsync(filter, FirstPage, CancellationToken.None))).Result;
 
     /// <summary>A user of this test only, so seed users are never changed.</summary>
-    private async Task<int> NewUserAsync(Permission permission, bool isActive = true, string? fullName = null)
+    private async Task<int> NewUserAsync(Permission? permission, bool isActive = true, string? fullName = null)
     {
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         var user = new User
         {
-            FullName = fullName ?? $"Test {permission}",
+            FullName = fullName ?? $"Test {permission?.ToString() ?? "Üye"}",
             Email = $"projects-{Guid.NewGuid():N}@isdlc.local",
-            Permissions = [new UserPermission { Permission = permission }],
+            Permissions = permission is { } given ? [new UserPermission { Permission = given }] : [],
             IsActive = isActive,
             CreatedAt = DateTime.UtcNow,
         };
@@ -263,10 +263,8 @@ public class ProjectServiceTests(DatabaseFixture database)
     [Theory]
     [InlineData(Permission.Approval)]
     [InlineData(Permission.ProjectManagement)]
-    [InlineData(Permission.Development)]
-    [InlineData(Permission.Testing)]
-    [InlineData(Permission.Sales)]
-    public async Task Create_WithoutAnalysisPermission_Throws403NamingTheAdministrators(Permission permission)
+    [InlineData(null)]
+    public async Task Create_WithoutAnalysisPermission_Throws403NamingTheAdministrators(Permission? permission)
     {
         var analyst = await NewUserAsync(Permission.Analysis);
         var someone = await NewUserAsync(permission);
@@ -275,7 +273,7 @@ public class ProjectServiceTests(DatabaseFixture database)
 
         // Ithinka's company administrator is Mert Kaya (Seed/users.json); other tests may add more, so the start is checked.
         Assert.StartsWith(
-            "Talep açmak için «Analiz adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: ", error.Message);
+            "Talep açmak için «Analiz» yetkisi gerekir. Şirket yöneticinizden isteyin: ", error.Message);
         Assert.Contains("Mert Kaya", error.Message);
     }
 
@@ -300,12 +298,12 @@ public class ProjectServiceTests(DatabaseFixture database)
     public async Task Create_AnalystWithoutAnalysisPermission_Throws400()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var developer = await NewUserAsync(Permission.Development);
+        var developer = await NewUserAsync(null);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(
             () => CreateAsync(analyst, Request(analyst) with { BusinessAnalystId = developer }));
 
-        Assert.Equal("Seçilen kişinin «Analiz adımları» yetkisi yok.", error.Message);
+        Assert.Equal("Seçilen kişinin «Analiz» yetkisi yok.", error.Message);
     }
 
     [Fact]
@@ -316,7 +314,7 @@ public class ProjectServiceTests(DatabaseFixture database)
         var error = await Assert.ThrowsAsync<BusinessRuleException>(
             () => CreateAsync(analyst, Request(analyst) with { ProjectManagerId = analyst }));
 
-        Assert.Equal("Seçilen kişinin «Proje yönetimi adımları» yetkisi yok.", error.Message);
+        Assert.Equal("Seçilen kişinin «Proje Yönetimi» yetkisi yok.", error.Message);
     }
 
     [Fact]
@@ -609,7 +607,7 @@ public class ProjectServiceTests(DatabaseFixture database)
     {
         // Decision 1: editing is open to every active user, not only analysts.
         var analyst = await NewUserAsync(Permission.Analysis);
-        var developer = await NewUserAsync(Permission.Development);
+        var developer = await NewUserAsync(null);
         var created = await CreateAsync(analyst, Request(analyst));
 
         var update = UpdateOf(Request(analyst)) with

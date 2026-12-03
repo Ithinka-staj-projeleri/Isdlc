@@ -45,7 +45,7 @@ public class UserAdminServiceTests(DatabaseFixture database)
     private Task<User> AdminAsync(int? tenantId = null) =>
         TestUsers.CreateAsync(database, Temporary, isTenantAdmin: true, tenantId: tenantId);
 
-    private static CreateUserDto NewUser(Permission? permission = Permission.Development, string? email = null) => new()
+    private static CreateUserDto NewUser(Permission? permission = null, string? email = null) => new()
     {
         FullName = "  Yeni Kullanıcı  ",
         Email = email ?? $"yeni.{Guid.NewGuid():N}@isdlc.local",
@@ -63,7 +63,7 @@ public class UserAdminServiceTests(DatabaseFixture database)
         IsTenantAdmin = isTenantAdmin ?? user.IsTenantAdmin,
     };
 
-    /// <summary>The user's saved permissions, in the list's order.</summary>
+    /// <summary>The user's saved permissions, alphabetically (the database sorts the stored text).</summary>
     private async Task<List<Permission>> PermissionsOfAsync(int userId)
     {
         await using var scope = database.CreateScope();
@@ -162,14 +162,14 @@ public class UserAdminServiceTests(DatabaseFixture database)
     {
         var admin = await AdminAsync();
         var several = NewUser();
-        several.Permissions = [Permission.Testing, Permission.Analysis, Permission.Testing];
+        several.Permissions = [Permission.Approval, Permission.Analysis, Permission.Approval];
 
         var withSeveral = await AsAsync(admin.Id, s => s.CreateAsync(several, default));
         var withNone = await AsAsync(admin.Id, s => s.CreateAsync(NewUser(permission: null), default));
 
-        Assert.Equal([Permission.Analysis, Permission.Testing], withSeveral.Permissions);
+        Assert.Equal([Permission.Analysis, Permission.Approval], withSeveral.Permissions);
         Assert.Empty(withNone.Permissions);
-        Assert.Equal([Permission.Analysis, Permission.Testing], await PermissionsOfAsync(withSeveral.Id));
+        Assert.Equal([Permission.Analysis, Permission.Approval], await PermissionsOfAsync(withSeveral.Id));
     }
 
     // ---- Update ----
@@ -182,11 +182,11 @@ public class UserAdminServiceTests(DatabaseFixture database)
 
         var updated = await AsAsync(admin.Id, s => s.UpdateAsync(user.Id, new UpdateUserDto
         {
-            FullName = "Yeni Ad", Permissions = [Permission.Testing], IsActive = true, IsTenantAdmin = true,
+            FullName = "Yeni Ad", Permissions = [Permission.Approval], IsActive = true, IsTenantAdmin = true,
         }, default));
 
         Assert.Equal(("Yeni Ad", true, user.Email), (updated.FullName, updated.IsTenantAdmin, updated.Email));
-        Assert.Equal([Permission.Testing], updated.Permissions);
+        Assert.Equal([Permission.Approval], updated.Permissions);
     }
 
     [Fact]
@@ -194,11 +194,11 @@ public class UserAdminServiceTests(DatabaseFixture database)
     {
         var admin = await AdminAsync();
         var user = await TestUsers.CreateAsync(
-            database, null, permissions: [Permission.Analysis, Permission.Development]);
+            database, null, permissions: [Permission.Analysis, Permission.ProjectManagement]);
 
         await AsAsync(admin.Id, s => s.UpdateAsync(
-            user.Id, Edit(user, permissions: [Permission.Development, Permission.Approval]), default));
-        Assert.Equal([Permission.Approval, Permission.Development], await PermissionsOfAsync(user.Id));
+            user.Id, Edit(user, permissions: [Permission.ProjectManagement, Permission.Approval]), default));
+        Assert.Equal([Permission.Approval, Permission.ProjectManagement], await PermissionsOfAsync(user.Id));
 
         await AsAsync(admin.Id, s => s.UpdateAsync(user.Id, Edit(user, permissions: []), default));
         Assert.Empty(await PermissionsOfAsync(user.Id));
@@ -209,13 +209,13 @@ public class UserAdminServiceTests(DatabaseFixture database)
     {
         // A form without the permission boxes (the screen before A3) must not take them away.
         var admin = await AdminAsync();
-        var user = await TestUsers.CreateAsync(database, null, permission: Permission.Sales);
+        var user = await TestUsers.CreateAsync(database, null, permission: Permission.ProjectManagement);
 
         var update = Edit(user);
         update.Permissions = null;
         await AsAsync(admin.Id, s => s.UpdateAsync(user.Id, update, default));
 
-        Assert.Equal([Permission.Sales], await PermissionsOfAsync(user.Id));
+        Assert.Equal([Permission.ProjectManagement], await PermissionsOfAsync(user.Id));
     }
 
     [Fact]

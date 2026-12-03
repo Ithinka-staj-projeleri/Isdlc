@@ -121,7 +121,7 @@ public class RequestDraftTests(DatabaseFixture database)
         var error = await Assert.ThrowsAsync<ForbiddenException>(() =>
             service.DraftRequestFromEmailAsync(new DraftRequestFromEmailDto { EmailText = Email }, CancellationToken.None));
 
-        Assert.StartsWith("Talep açmak için «Analiz adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: ", error.Message);
+        Assert.StartsWith("Talep açmak için «Analiz» yetkisi gerekir. Şirket yöneticinizden isteyin: ", error.Message);
         Assert.Contains("Mert Kaya", error.Message);
         Assert.False(agent.WasCalled);
     }
