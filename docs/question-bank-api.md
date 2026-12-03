@@ -299,7 +299,7 @@ alanı çıkar. Not ve yanıt alan terk edilince kaydedilir. Onaylayan seçimi (
 
 ## Faz 8 · B6: Soru seti düzenleme
 
-Durum: **onaylandı** (#219); adım 2 (`WorkType`'ın kalkması, beş boş set) bu PR. Sorumlu: Baran. Plan: [phase-8-plan.md](phase-8-plan.md) → karar 24, B6.
+Durum: **onaylandı** (#219); adım 2 (`WorkType`'ın kalkması, beş boş set) yapıldı; adım 3 (düzenleme API'si) bu PR. Sorumlu: Baran. Plan: [phase-8-plan.md](phase-8-plan.md) → karar 24, B6.
 Çapraz testler: Erva.
 
 Faz 8 ile yeni şirkete şablon kopyalanmıyor (karar 15). Soru setleri de bu yüzden boş geliyor; soruları şirket yöneticisi
@@ -334,10 +334,11 @@ yalnızca seed'den yüklenmez, **şirket yöneticisi de düzenler**. Ithinka'nı
 | --- | --- |
 | `subcategory` | `Internal`, `External`, `Affiliated` ya da boş (bütün alt kategoriler) |
 | `section` | En fazla 50. Seviye setinde zorunlu: `"1"` (doküman seviyesi) ya da `"2"` (araştırma süresi) |
-| `group`, `topic` | En fazla 200; `topic` yalnızca risk analizinde |
+| `group`, `topic` | En fazla 200; `topic` yalnızca risk analizinde (diğer setlerde gönderilirse saklanmaz) |
 | `text` | Zorunlu, en fazla 1000 |
 | `requirement` | `Required` ya da `Conditional`; boşsa her soru zorunlu sayılır (bugünkü kural) |
-| `expectedInfo`, `riskDescription`, `suggestedAction`, `reference` | İsteğe bağlı, en fazla 2000 |
+| `expectedInfo`, `riskDescription`, `suggestedAction` | İsteğe bağlı, en fazla 2000 |
+| `reference` | İsteğe bağlı, en fazla 1000 (kolonun sınırı) |
 | `options` | Yalnızca `QuestionOptions` setlerinde, en az 2 en çok 10: `label` (zorunlu, en fazla 300) ve `points` (zorunlu, 0–100) |
 | `isActive` | Pasif soru yeni formlarda listelenmez; verilmiş cevabı ve geçmişi kalır |
 
@@ -399,7 +400,53 @@ Her yazma bütün düzenleme görünümünü döner (ekran tek istekle yenilenir
 | Ortak seçenekli sete soruya özgü seçenek | 400 | "Bu sette seçenekler ortaktır; soruya seçenek eklenmez." (`errors.options`) |
 | Cevabı olan seçenek kaldırılıyor | 409 | "Bu seçenek cevaplarda kullanılıyor; kaldırılamaz. Soruyu pasife alabilirsiniz." |
 | Eşiklerde boşluk ya da çakışma | 400 | "Aralıklar boşluksuz ve çakışmasız olmalıdır." (`errors.bands`) |
+| Eşiklerin bölümü ya da aralık sayısı farklı | 400 | "Eşiklerin bölümleri ve aralık sayıları değiştirilemez; yalnızca aralıklar değişir." (`errors.bands`) |
+| Ortak seçenek bu sette yok | 400 | "Seçenek bu sette yok." (`errors.sharedOptions`) |
+| Soruya özgü seçeneğin `id`'si bu soruda yok | 400 | "Seçenek bu soruda yok." (`errors.options`) |
 | Sıra listesi setin sorularıyla aynı değil | 400 | "Sıra listesi setin bütün sorularını bir kez içermelidir." |
+
+### B6-8a. DTO'lar
+
+```jsonc
+// QuestionSetEditDto — GET /question-sets/{setCode}/edit ve her yazmanın cevabı
+{
+  "set": { "code": "level", "name": "Seviye Belirleme", "sourceDocument": "…", "version": "…", "answerMode": "QuestionOptions" },
+  "isCustomized": true,                 // ekrandan düzenlendi; şablon eşitlemesi dokunmaz (B6-5)
+  "sharedOptions": [                    // yalnızca SharedOptions setlerinde
+    { "id": 12, "code": "risk-present", "label": "Risk Var", "meaning": "Negative", "isScored": true, "requiresNote": true, "answerCount": 31 }
+  ],
+  "bands": [                            // eşiği olmayan sette boş liste
+    { "section": "1", "title": "Doküman Seviyesi", "ranges": [ { "min": 1, "max": 20, "result": "1", "priority": null } ] }
+  ],
+  "questions": [                        // sıraya göre, pasifler dahil
+    { "id": 301, "code": "custom/001", "no": 1, "order": 1, "subcategory": null, "section": "1", "group": null, "topic": null,
+      "text": "Kapsam belli mi?", "requirement": null, "expectedInfo": null, "riskDescription": null, "suggestedAction": null,
+      "reference": null, "isActive": true, "answerCount": 4,
+      "options": [ { "id": 900, "label": "Belli", "points": 10, "answerCount": 3 } ] }
+  ]
+}
+
+// UpdateQuestionSetDto — PUT /question-sets/{setCode}; gönderilmeyen liste değişmez
+{
+  "sharedOptions": [ { "id": 12, "label": "Risk mevcut", "requiresNote": true } ],   // yalnızca listelenenler değişir
+  "bands": [ { "section": "1", "ranges": [ { "min": 1, "max": 25 }, { "min": 26, "max": 40 }, { "min": 41, "max": 60 } ] } ]
+}                                                                                     // bütün bölümler, setteki sırayla
+
+// SaveQuestionDto — POST …/questions, PUT …/questions/{questionId}
+{
+  "subcategory": null, "section": "1", "group": null, "topic": null, "text": "Kapsam belli mi?", "requirement": null,
+  "expectedInfo": null, "riskDescription": null, "suggestedAction": null, "reference": null, "isActive": true,
+  "options": [ { "id": 900, "label": "Belli", "points": 10 }, { "label": "Yeni seçenek", "points": 0 } ]   // id'siz = yeni
+}
+
+// ReorderQuestionsDto — PUT …/order
+{ "questionIds": [303, 301, 302] }
+```
+
+- Soruya özgü seçenekler bütün liste olarak gelir: `id`'li olan güncellenir, `id`'siz olan eklenir, listede olmayan kaldırılır
+  (cevabı varsa 409). Sıra listedeki sıradır. Yeni seçeneğin anahtarı `"{soru anahtarı}/{n}"`, `n` o sorunun şimdiye kadarki en
+  büyük numarasından sonra gelir; kaldırılan seçeneğin anahtarı yeniden kullanılmaz.
+- Servis: `IQuestionSetEditService` (`QuestionSetEditService`), saf kurallar `QuestionSetEditRules`.
 
 ### B6-9. Testler
 

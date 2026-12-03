@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IRiskService, RiskService>();
         services.AddScoped<IAssessmentService, AssessmentService>();
         services.AddScoped<IQuestionBankService, QuestionBankService>();
+        services.AddScoped<IQuestionSetEditService, QuestionSetEditService>();
         services.AddScoped<IQuestionnaireService, QuestionnaireService>();
         services.AddScoped<IRequestAnalysisService, RequestAnalysisService>();
         services.AddScoped<IProcessImprovementService, ProcessImprovementService>();
