@@ -93,10 +93,6 @@
                 @if (errorFor('ongoingStages'); as error) { <span class="error">{{ error }}</span> }
             </label>
 
-            @if (meetingId() === null) {
-            <p class="full hint">Aşamalar projenin şu anki süreç durumundan önerildi; tutanakta yazdığınız gibi saklanır.</p>
-            }
-
             <label class="field full" [class.invalid]="errorFor('nextSteps')">
                 Sonraki adımlar (isteğe bağlı)
                 <textarea class="short" formControlName="nextSteps" maxlength="2000"></textarea>
