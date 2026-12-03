@@ -56,17 +56,17 @@ describe('AuthService permissions', () => {
 
     expect(auth.hasPermission('Analysis')).toBe(true);
     expect(auth.hasPermission('Approval')).toBe(true);
-    expect(auth.hasPermission('Testing')).toBe(false);
+    expect(auth.hasPermission('ProjectManagement')).toBe(false);
   });
 
   it('follows a permission the administrator gives or takes away, from GET /users/me', () => {
     signIn({ permissions: ['Analysis'] });
 
     auth.refreshMe();
-    http.expectOne(ME_URL).flush(user({ permissions: ['Testing'] }));
+    http.expectOne(ME_URL).flush(user({ permissions: ['Approval'] }));
 
     expect(auth.hasPermission('Analysis')).toBe(false);
-    expect(auth.hasPermission('Testing')).toBe(true);
+    expect(auth.hasPermission('Approval')).toBe(true);
     // The token stays the same: only the user part of the session is replaced.
     expect(auth.token()).toBe('token');
   });
@@ -93,7 +93,7 @@ describe('AuthService permissions', () => {
 
     TestBed.inject(HttpClient).post('/api/v1/projects/11/process/complete', {}).subscribe({ error: () => undefined });
     http.expectOne('/api/v1/projects/11/process/complete').flush(
-      { title: 'Yetkiniz yok', status: 403, detail: 'Bu adım için «Analiz adımları» yetkisi gerekir.' },
+      { title: 'Yetkiniz yok', status: 403, detail: 'Bu görevi tamamlamak için «Onay» yetkisi gerekir.' },
       { status: 403, statusText: 'Forbidden' });
     http.expectOne(ME_URL).flush(user({ permissions: [] }));
 

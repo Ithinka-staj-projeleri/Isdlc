@@ -8,7 +8,7 @@ namespace Isdlc.Application.Notifications;
 /// </summary>
 public interface INotificationService
 {
-    /// <summary>Notifies every active user with the permission (e.g. an approval step waits for "Onay ve karar").</summary>
+    /// <summary>Notifies every active user with the permission (e.g. a work item marked "Onay gerekir" waits for "Onay").</summary>
     Task NotifyPermissionAsync(Permission permission, int projectId, string message, CancellationToken cancellationToken);
 
     Task NotifyUsersAsync(IEnumerable<int> userIds, int projectId, string message, CancellationToken cancellationToken);

@@ -54,25 +54,26 @@ public class UserServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_WithPermission_ReturnsOnlyThoseWhoHaveIt()
     {
-        var tester = await TestUsers.CreateAsync(database, password: null, permission: Permission.Testing);
-        await TestUsers.CreateAsync(database, password: null, isActive: false, permission: Permission.Testing);
+        var tester = await TestUsers.CreateAsync(database, password: null, permission: Permission.Approval);
+        await TestUsers.CreateAsync(database, password: null, isActive: false, permission: Permission.Approval);
 
-        var users = await ListAsync(Permission.Testing);
+        var users = await ListAsync(Permission.Approval);
 
         Assert.NotEmpty(users);
-        Assert.All(users, u => Assert.Contains(Permission.Testing, u.Permissions));
+        Assert.All(users, u => Assert.Contains(Permission.Approval, u.Permissions));
         Assert.Contains(users, u => u.Id == tester.Id);
     }
 
     [Fact]
-    public async Task List_PermissionWithOnlyInactiveNewUsers_ReturnsOnlySeedPeopleWithIt()
+    public async Task List_InactiveUserWithThePermission_IsLeftOut()
     {
-        // Seed has exactly one person with Sales; an inactive one must not be added to the list.
-        await TestUsers.CreateAsync(database, password: null, isActive: false, permission: Permission.Sales);
+        // Seed gives Onay to Mert Kaya; an inactive user with Onay must not be added to the list.
+        var inactive = await TestUsers.CreateAsync(database, password: null, isActive: false, permission: Permission.Approval);
 
-        var users = await ListAsync(Permission.Sales);
+        var users = await ListAsync(Permission.Approval);
+        var manager = await TestProjects.UserIdAsync(database, TestProjects.Manager);
 
-        var sales = Assert.Single(users);
-        Assert.Equal(await TestProjects.UserIdAsync(database, TestProjects.Sales), sales.Id);
+        Assert.Contains(users, u => u.Id == manager);
+        Assert.DoesNotContain(users, u => u.Id == inactive.Id);
     }
 }

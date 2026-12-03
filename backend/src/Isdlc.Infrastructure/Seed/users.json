@@ -3,9 +3,9 @@
     { "fullName": "Elif Yılmaz", "email": "elif.yilmaz@isdlc.local", "permissions": ["Analysis"] },
     { "fullName": "Mert Kaya", "email": "mert.kaya@isdlc.local", "permissions": ["Approval"], "isTenantAdmin": true },
     { "fullName": "Ayşe Demir", "email": "ayse.demir@isdlc.local", "permissions": ["ProjectManagement"] },
-    { "fullName": "Can Öztürk", "email": "can.ozturk@isdlc.local", "permissions": ["Development"] },
-    { "fullName": "Zeynep Arslan", "email": "zeynep.arslan@isdlc.local", "permissions": ["Development"] },
-    { "fullName": "Burak Şahin", "email": "burak.sahin@isdlc.local", "permissions": ["Testing"] },
-    { "fullName": "Selin Koç", "email": "selin.koc@isdlc.local", "permissions": ["Sales"] }
+    { "fullName": "Can Öztürk", "email": "can.ozturk@isdlc.local", "permissions": [] },
+    { "fullName": "Zeynep Arslan", "email": "zeynep.arslan@isdlc.local", "permissions": [] },
+    { "fullName": "Burak Şahin", "email": "burak.sahin@isdlc.local", "permissions": [] },
+    { "fullName": "Selin Koç", "email": "selin.koc@isdlc.local", "permissions": [] }
   ]
 }

@@ -43,15 +43,15 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
         return await service.GetAsync(scope, CancellationToken.None);
     }
 
-    private async Task<int> NewUserAsync(Permission permission, string? name = null)
+    private async Task<int> NewUserAsync(Permission? permission, string? name = null)
     {
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         var user = new User
         {
-            FullName = name ?? $"Çapraz {permission}",
+            FullName = name ?? $"Çapraz {permission?.ToString() ?? "Üye"}",
             Email = $"workload-{Guid.NewGuid():N}@isdlc.local",
-            Permissions = [new UserPermission { Permission = permission }],
+            Permissions = permission is { } given ? [new UserPermission { Permission = given }] : [],
             CreatedAt = DateTime.UtcNow,
         };
         db.Users.Add(user);
@@ -128,7 +128,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Workload_EveryKindCounts_ProcessImprovementToo()
     {
-        var developer = await NewUserAsync(Permission.Development);
+        var developer = await NewUserAsync(null);
         var proposalId = await NewProjectAsync(kind: ProjectKind.Improvement);
         await AddIssueAsync(proposalId, "AK-001", developer);
 
@@ -138,7 +138,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Workload_OutsideOwner_IsNobodysLoad()
     {
-        var developer = await NewUserAsync(Permission.Development);
+        var developer = await NewUserAsync(null);
         var projectId = await NewProjectAsync();
         await AddIssueAsync(projectId, "AK-001", developer, Today.AddDays(-1));
         await AddIssueAsync(projectId, "AK-002", ownerUserId: null, Today.AddDays(-1));   // "Müşteri BT", outside the system
@@ -150,7 +150,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Workload_DueToday_IsNotOverdue()
     {
-        var developer = await NewUserAsync(Permission.Development);
+        var developer = await NewUserAsync(null);
         var projectId = await NewProjectAsync();
         await AddIssueAsync(projectId, "AK-001", developer, Today);
 
@@ -164,10 +164,10 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     public async Task Workload_Order_BusiestThenMostOverdueThenTurkishName()
     {
         // Nobody has a work item: only their open issues tell them apart.
-        var tolga = await NewUserAsync(Permission.Development, "Tolga Çapraz");
-        var sule = await NewUserAsync(Permission.Development, "Şule Çapraz");     // Ş comes before T in Turkish
-        var busy = await NewUserAsync(Permission.Development, "Zeynep Çapraz");
-        var late = await NewUserAsync(Permission.Development, "Ahmet Çapraz");
+        var tolga = await NewUserAsync(null, "Tolga Çapraz");
+        var sule = await NewUserAsync(null, "Şule Çapraz");     // Ş comes before T in Turkish
+        var busy = await NewUserAsync(null, "Zeynep Çapraz");
+        var late = await NewUserAsync(null, "Ahmet Çapraz");
         var projectId = await NewProjectAsync();
         await AddIssueAsync(projectId, "AK-001", busy);
         await AddIssueAsync(projectId, "AK-002", busy);
@@ -184,7 +184,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Dashboard_TeamWorkload_IsTheSharedServicesRows_ForEveryScope()
     {
-        var me = await NewUserAsync(Permission.Development);
+        var me = await NewUserAsync(null);
         var projectId = await NewProjectAsync();
         await AddIssueAsync(projectId, "AK-001", me, Today.AddDays(-2));
 
@@ -205,7 +205,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     [Fact]
     public async Task DueThisWeek_PostponedProject_IsLeftOut_InProgressIncluded()
     {
-        var me = await NewUserAsync(Permission.Development);
+        var me = await NewUserAsync(null);
         var active = await NewProjectAsync();
         var postponed = await NewProjectAsync(status: ProjectStatus.Postponed);
         var inProgress = await AddIssueAsync(active, "AK-001", me, Today, OpenIssueStatus.InProgress);
@@ -219,7 +219,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     [Fact]
     public async Task DueThisWeek_MoreThanTen_ListsTenAndCountsAll()
     {
-        var me = await NewUserAsync(Permission.Development);
+        var me = await NewUserAsync(null);
         var projectId = await NewProjectAsync();
         for (var i = 1; i <= 12; i++)
         {

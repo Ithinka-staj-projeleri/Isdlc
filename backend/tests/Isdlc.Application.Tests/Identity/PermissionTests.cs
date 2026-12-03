@@ -17,7 +17,7 @@ namespace Isdlc.Application.Tests.Identity;
 
 /// <summary>
 /// Faz 7 · A2: permissions in place of titles. The messages and lists are pure; the rest runs on a real database with users
-/// made by these tests, so seed users are never changed. Contract: docs/configurability.md → Yetkiler.
+/// made by these tests, so seed users are never changed. Contract: docs/work-items.md → Kim ne yapabilir (Faz 8 · B9).
 /// </summary>
 [Collection("Database")]
 public class PermissionTests(DatabaseFixture database)
@@ -29,26 +29,28 @@ public class PermissionTests(DatabaseFixture database)
     {
         string[] admins = ["Deniz Aydın", "Mert Kaya"];
 
-        Assert.Equal("Bu adım için «Test» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Aydın, Mert Kaya.",
-            PermissionMessages.ForStep(Permission.Testing, admins));
-        Assert.Equal("Bu adımı onaylamak için «Onay ve karar» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Aydın, Mert Kaya.",
-            PermissionMessages.ForApproval(admins));
-        Assert.Equal("Talep hakkında karar vermek için «Onay ve karar» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Aydın, Mert Kaya.",
-            PermissionMessages.ForDecision(admins));
-        Assert.Equal("Talep açmak için «Analiz adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Aydın, Mert Kaya.",
-            PermissionMessages.ForNewRequest(admins));
+        const string ask = "Şirket yöneticinizden isteyin: Deniz Aydın, Mert Kaya.";
+
+        // The names settled for Faz 8 (docs/work-items.md → Açık konular 3): Analiz, Proje Yönetimi, Onay.
+        Assert.Equal($"Talep açmak için «Analiz» yetkisi gerekir. {ask}", PermissionMessages.ForNewRequest(admins));
+        Assert.Equal($"Bu görevi tamamlamak için «Onay» yetkisi gerekir. {ask}", PermissionMessages.ForCompletingWorkItem(admins));
+        Assert.Equal($"«Onay gerekir» işaretini değiştirmek için «Onay» yetkisi gerekir. {ask}", PermissionMessages.ForApprovalFlag(admins));
+        Assert.Equal(
+            $"Görevler arasında bekleme bağlantısı kurmak ya da kaldırmak için «Proje Yönetimi» yetkisi gerekir. {ask}",
+            PermissionMessages.ForWorkItemLinks(admins));
+        Assert.Equal($"Aşama eklemek ve düzenlemek için «Proje Yönetimi» yetkisi gerekir. {ask}", PermissionMessages.ForMilestones(admins));
     }
 
     [Fact]
     public void Messages_CompanyWithoutAdministrators_EndsTheSentence()
     {
-        Assert.Equal("Talep açmak için «Analiz adımları» yetkisi gerekir. Şirket yöneticinizden isteyin.",
+        Assert.Equal("Talep açmak için «Analiz» yetkisi gerekir. Şirket yöneticinizden isteyin.",
             PermissionMessages.ForNewRequest([]));
     }
 
     [Theory]
-    [InlineData(Permission.Analysis, "Seçilen kişinin «Analiz adımları» yetkisi yok.")]
-    [InlineData(Permission.ProjectManagement, "Seçilen kişinin «Proje yönetimi adımları» yetkisi yok.")]
+    [InlineData(Permission.Analysis, "Seçilen kişinin «Analiz» yetkisi yok.")]
+    [InlineData(Permission.ProjectManagement, "Seçilen kişinin «Proje Yönetimi» yetkisi yok.")]
     public void Messages_SelectedUserLacks(Permission permission, string expected)
     {
         Assert.Equal(expected, PermissionMessages.SelectedUserLacks(permission));
@@ -57,30 +59,25 @@ public class PermissionTests(DatabaseFixture database)
     // ---- The list and the ready-made sets ----
 
     [Fact]
-    public void Catalog_HasEveryPermissionWithItsNameAndOneSetPerFormerTitle()
+    public void Catalog_HasTheThreePermissionsWithTheirNames_AndTheUsualJobs()
     {
         var catalog = PermissionCatalogDto.Build();
 
         Assert.Equal(
             [
-                (Permission.Analysis, "Analiz adımları"),
-                (Permission.ProjectManagement, "Proje yönetimi adımları"),
-                (Permission.Approval, "Onay ve karar"),
-                (Permission.Sales, "Teklif ve anlaşma"),
-                (Permission.Development, "Geliştirme"),
-                (Permission.Testing, "Test"),
+                (Permission.Analysis, "Analiz"),
+                (Permission.ProjectManagement, "Proje Yönetimi"),
+                (Permission.Approval, "Onay"),
             ],
             catalog.Permissions.Select(p => (p.Value, p.Name)));
         Assert.Equal(
             [
-                ("İş Analisti", Permission.Analysis),
-                ("Yazılım Departman Yöneticisi", Permission.Approval),
-                ("Proje Yöneticisi", Permission.ProjectManagement),
-                ("Satış Temsilcisi", Permission.Sales),
-                ("Yazılım Geliştirici", Permission.Development),
-                ("Test Uzmanı", Permission.Testing),
+                ("İş Analisti", "Analysis"),
+                ("Proje Yöneticisi", "ProjectManagement"),
+                ("Yazılım Departman Yöneticisi", "Approval"),
+                ("Ekip üyesi", ""), // developers, testers, sales: work items need no permission
             ],
-            catalog.Presets.Select(p => (p.Name, Assert.Single(p.Permissions))));
+            catalog.Presets.Select(p => (p.Name, string.Join(",", p.Permissions))));
     }
 
     // ---- What the seed and the migration left ----
@@ -89,10 +86,10 @@ public class PermissionTests(DatabaseFixture database)
     [InlineData(TestProjects.Analyst, Permission.Analysis)]
     [InlineData(TestProjects.Manager, Permission.Approval)]
     [InlineData(TestProjects.ProjectManager, Permission.ProjectManagement)]
-    [InlineData(TestProjects.Developer, Permission.Development)]
-    [InlineData(TestProjects.Sales, Permission.Sales)]
-    [InlineData("burak.sahin@isdlc.local", Permission.Testing)]
-    public async Task Seed_EveryUserHasThePermissionOfTheirFormerTitle(string email, Permission expected)
+    [InlineData(TestProjects.Developer, null)]
+    [InlineData(TestProjects.Sales, null)]
+    [InlineData("burak.sahin@isdlc.local", null)]
+    public async Task Seed_EveryUserHasThePermissionOfTheirJob_TeamMembersNone(string email, Permission? expected)
     {
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
@@ -102,7 +99,7 @@ public class PermissionTests(DatabaseFixture database)
             .Select(p => p.Permission)
             .ToListAsync();
 
-        Assert.Equal([expected], permissions);
+        Assert.Equal(expected is { } one ? [one] : [], permissions);
     }
 
     // ---- Acting with a permission (Faz 8: closing a project needs Project Management, karar 17b) ----
@@ -111,7 +108,7 @@ public class PermissionTests(DatabaseFixture database)
     public async Task Close_WithoutThePermission_Is403NamingTheAdministrators()
     {
         var projectId = await TestProjects.CreateAsync(database);
-        var tester = await TestUsers.CreateAsync(database, password: null, permission: Permission.Testing);
+        var tester = await TestUsers.CreateAsync(database, password: null, permission: Permission.Approval);
 
         var error = await Assert.ThrowsAsync<ForbiddenException>(() => CloseAsync(tester.Id, projectId));
 
@@ -155,7 +152,7 @@ public class PermissionTests(DatabaseFixture database)
     public async Task GetMe_ReturnsThePermissionsAsTheyAreNow()
     {
         var user = await TestUsers.CreateAsync(
-            database, password: null, permissions: [Permission.Testing, Permission.Analysis], isTenantAdmin: true);
+            database, password: null, permissions: [Permission.Approval, Permission.Analysis], isTenantAdmin: true);
 
         await using var scope = database.CreateScope();
         var me = await new AuthService(
@@ -165,7 +162,7 @@ public class PermissionTests(DatabaseFixture database)
             .GetMeAsync(user.Id);
 
         Assert.Equal((user.Id, true, false, Tenant.IthinkaId), (me.Id, me.IsTenantAdmin, me.IsPlatformAdmin, me.Tenant?.Id));
-        Assert.Equal([Permission.Analysis, Permission.Testing], me.Permissions);
+        Assert.Equal([Permission.Analysis, Permission.Approval], me.Permissions);
     }
 
     [Fact]

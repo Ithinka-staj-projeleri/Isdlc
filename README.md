@@ -155,31 +155,21 @@ karakterdir. Sonra menüde **Yönetim** bölümünü görür:
 
 ### Yetkiler
 
-Bazı işleri yalnızca belirli yetkisi olan yapar (Faz 7 · A2; eski unvanların yerini aldı). Liste sabittir ve her şirkette
-aynıdır; bir kişiye istenen sayıda yetki verilebilir.
-
-> **Faz 8 · B9 bekleniyor:** Akış kalktığı için liste üçe inecek (Analiz, Proje Yönetimi, Onay) ve adlar değişecek. Aşağıdaki
-> tablo bugünkü listedir; B9 bu bölümü güncelleyecek.
-
+Üç işi yalnızca yetkisi olanlar yapar (Faz 8 · B9; Faz 7'nin altı yetkisinden Satış, Geliştirme ve Test kalktı, bunlar artık
+etiket). Liste sabittir ve her şirkette aynıdır; bir kişiye istenen sayıda yetki verilebilir ya da hiç verilmez:
 
 | Yetki | Ne için |
 | --- | --- |
-| Analiz adımları | Analiz adımları; talep açmak; projenin iş analisti olmak |
-| Proje yönetimi adımları | Proje yönetimi adımları; projenin proje yöneticisi olmak |
-| Onay ve karar | Onay adımları; talebi reddetmek, ertelemek, değerlendirmeye geri almak |
-| Teklif ve anlaşma | Teklif ve anlaşma adımları |
-| Geliştirme | Geliştirme adımları |
-| Test | Test adımları |
+| Analiz | Talep açmak (şablondan da); projenin iş analisti olmak |
+| Proje Yönetimi | Aşama eklemek, düzenlemek, sıralamak, pasife almak; görevler arasında bekleme bağlantısı kurmak; projeyi Tamamlandı'ya almak ve geri açmak; projenin proje yöneticisi olmak |
+| Onay | Talebi reddetmek, ertelemek, değerlendirmeye geri almak; "Onay gerekir" işaretli görevi Tamamlandı'ya almak ve işareti değiştirmek |
 
-- **Yetki isteyen işler (Faz 8):** talep açmak (Analiz); aşama eklemek ve düzenlemek, görevler arasında bekleme bağlantısı
-  kurmak, projeyi Tamamlandı'ya almak ya da geri açmak (Proje yönetimi); görevde "Onay gerekir" işaretini değiştirmek ve
-  işaretli görevi tamamlamak, talebi reddetmek, ertelemek ya da geri almak (Onay). Diğer bütün işler (görev eklemek ve
-  değiştirmek, risk, açık konu, tutanak, gereksinim, formlar, panel, arama, yapay zekâ) yetki istemez.
-- **Hazır setler:** Kullanıcı formundaki "Hazır set" eski unvanları seçer (ör. İş Analisti → Analiz adımları). Set
-  kaydedilmez; yalnızca kutuları işaretler.
-- **Yetki eksikse** ekran düğmeyi kapatır ya da işlemde hangi yetkinin gerektiğini, kimden isteneceğini yazar: "Aşama eklemek
-  ve düzenlemek için «Proje yönetimi adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: Mert Kaya." API de aynı
-  metinle 403 döner.
+- **Gerisi herkese açık.** Görev eklemek, düzenlemek, sorumlu ve etiket vermek, durumu değiştirmek, belge eklemek; risk,
+  açık konu, tutanak, gereksinim, formlar, panel, arama ve yapay zekâ yardımcıları için yetki gerekmez.
+- **Hazır setler:** Kullanıcı formundaki "Hazır set" sık kullanılan işleri seçer: İş Analisti → Analiz, Proje Yöneticisi →
+  Proje Yönetimi, Yazılım Departman Yöneticisi → Onay; Ekip üyesi kutuları boşaltır. Set kaydedilmez; yalnızca kutuları işaretler.
+- **Yetki eksikse** ekran hangi yetkinin gerektiğini ve kimden isteneceğini yazar: "Bu görevi tamamlamak için «Onay» yetkisi
+  gerekir. Şirket yöneticinizden isteyin: Mert Kaya." API de aynı metinle 403 döner.
 - **Değişiklik hemen geçerli olur.** Yetkiler token'a yazılmaz; yönetici değiştirince kişinin bir sonraki isteği yeni
   yetkiyle çalışır, yeniden giriş gerekmez.
 - **Şirket Yöneticisi** bir yetki değil işarettir: kullanıcıları, talep alanlarını, etiketleri, proje şablonlarını ve şirket

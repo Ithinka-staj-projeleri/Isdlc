@@ -39,7 +39,7 @@ export class AddOnListComponent {
 
   readonly items = computed(() => (this.addOns.hasValue() ? this.addOns.value() : []));
 
-  /** Opening a request, an add-on included, is the flow's first step: it needs "Analiz adımları". */
+  /** Opening a request, an add-on included, needs "Analiz". */
   readonly canAdd = computed(() => this.acceptsAddOns() && this._auth.hasPermission('Analysis'));
 
   open(id: number): void {

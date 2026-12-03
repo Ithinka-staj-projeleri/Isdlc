@@ -117,7 +117,7 @@ public class PermissionCrossTests(DatabaseFixture database)
 
         // Without a permission the administrator is told whom to ask: themselves.
         var refused = await Assert.ThrowsAsync<ForbiddenException>(OpenAsync);
-        Assert.Equal("Talep açmak için «Analiz adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Yönetici.",
+        Assert.Equal("Talep açmak için «Analiz» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Yönetici.",
             refused.Message);
 
         await AdminAsync(admin.Id, s => s.UpdateAsync(admin.Id, Keep(admin, [Permission.Analysis]), default), tenantId);
@@ -131,7 +131,7 @@ public class PermissionCrossTests(DatabaseFixture database)
     [Fact]
     public async Task PermissionRows_AreTheUsersCompanys_AndInvisibleToAnother()
     {
-        var denemeUser = await TestUsers.CreateAsync(database, null, permission: Permission.Testing, tenantId: database.DenemeId);
+        var denemeUser = await TestUsers.CreateAsync(database, null, permission: Permission.Approval, tenantId: database.DenemeId);
 
         await using var ithinka = database.CreateScope();
         var ithinkaDb = ithinka.ServiceProvider.GetRequiredService<IApplicationDbContext>();
@@ -142,7 +142,7 @@ public class PermissionCrossTests(DatabaseFixture database)
         var row = await deneme.ServiceProvider.GetRequiredService<IApplicationDbContext>().UserPermissions
             .SingleAsync(p => p.UserId == denemeUser.Id);
         Assert.Equal(database.DenemeId, row.TenantId);
-        Assert.Equal(Permission.Testing, row.Permission);
+        Assert.Equal(Permission.Approval, row.Permission);
     }
 
     [Fact]

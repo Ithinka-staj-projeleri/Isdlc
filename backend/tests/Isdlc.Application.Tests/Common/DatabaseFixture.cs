@@ -132,7 +132,7 @@ public class DatabaseFixture : IAsyncLifetime
         {
             Email = u.Email,
             FullName = u.FullName,
-            Permissions = [new UserPermission { Permission = u.Permission }],
+            Permissions = u.Permission is { } permission ? [new UserPermission { Permission = permission }] : [],
             CreatedAt = DateTime.UtcNow,
         }));
         await db.SaveChangesAsync();

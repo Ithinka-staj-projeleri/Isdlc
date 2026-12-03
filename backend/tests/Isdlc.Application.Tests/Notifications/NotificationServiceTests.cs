@@ -4,6 +4,7 @@ using Isdlc.Application.Common.Models;
 using Isdlc.Application.Notifications;
 using Isdlc.Application.Notifications.Dtos;
 using Isdlc.Application.Tests.Common;
+using Isdlc.Application.Tests.Identity;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.Notifications;
 using Microsoft.EntityFrameworkCore;
@@ -95,7 +96,7 @@ public class NotificationServiceTests(DatabaseFixture database)
     }
 
     /// <summary>A user of this test only, so seed users stay as they are.</summary>
-    private async Task<int> CreateInactiveUserAsync(Permission permission)
+    private async Task<int> CreateInactiveUserAsync(Permission? permission)
     {
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
@@ -103,7 +104,7 @@ public class NotificationServiceTests(DatabaseFixture database)
         {
             FullName = "Pasif Kullanıcı",
             Email = $"pasif-{Guid.NewGuid():N}@isdlc.local",
-            Permissions = [new UserPermission { Permission = permission }],
+            Permissions = permission is { } given ? [new UserPermission { Permission = given }] : [],
             IsActive = false,
             CreatedAt = DateTime.UtcNow,
         };
@@ -140,7 +141,7 @@ public class NotificationServiceTests(DatabaseFixture database)
         var projectId = await TestProjects.CreateAsync(database);
         var analystId = await UserIdAsync(TestProjects.Analyst);
         var developerId = await UserIdAsync(TestProjects.Developer);
-        var inactiveUserId = await CreateInactiveUserAsync(Permission.Development);
+        var inactiveUserId = await CreateInactiveUserAsync(null);
 
         await SendAsync(TestProjects.Analyst, s => s.NotifyUsersAsync(
             [analystId, developerId, developerId, inactiveUserId, int.MaxValue], projectId, "Mesaj",
@@ -201,37 +202,40 @@ public class NotificationServiceTests(DatabaseFixture database)
     public async Task NotifyPermission_WritesARowForEveryActiveUserWithThePermission()
     {
         var projectId = await TestProjects.CreateAsync(database);
-        var inactiveDeveloperId = await CreateInactiveUserAsync(Permission.Development);
-        List<int> activeDeveloperIds;
+        // Seed gives Onay to Mert Kaya; one more active and one inactive user with Onay, made by this test.
+        await TestUsers.CreateAsync(database, password: null, permission: Permission.Approval);
+        var inactiveApproverId = await CreateInactiveUserAsync(Permission.Approval);
+        List<int> activeApproverIds;
         await using (var scope = database.CreateScope())
         {
-            activeDeveloperIds = await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>().Users
-                .Where(u => u.Permissions.Any(p => p.Permission == Permission.Development) && u.IsActive)
+            activeApproverIds = await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>().Users
+                .Where(u => u.Permissions.Any(p => p.Permission == Permission.Approval) && u.IsActive)
                 .Select(u => u.Id)
                 .ToListAsync();
         }
 
         await SendAsync(TestProjects.Analyst, s => s.NotifyPermissionAsync(
-            Permission.Development, projectId, "Geliştirme başladı.", CancellationToken.None));
+            Permission.Approval, projectId, "GRV-012 Kapsam onaylanır görevi onayınızı bekliyor.", CancellationToken.None));
 
         var recipients = (await RowsAsync(projectId)).Select(r => r.UserId).ToList();
-        Assert.True(activeDeveloperIds.Count >= 2, "Seed has two developers.");
-        Assert.Equal(activeDeveloperIds.Order(), recipients.Order());
-        Assert.DoesNotContain(inactiveDeveloperId, recipients);
+        Assert.True(activeApproverIds.Count >= 2, "Seed's approver and the one made here.");
+        Assert.Equal(activeApproverIds.Order(), recipients.Order());
+        Assert.DoesNotContain(inactiveApproverId, recipients);
     }
 
     [Fact]
     public async Task NotifyPermission_ActingUserHasThePermission_IsLeftOut()
     {
         var projectId = await TestProjects.CreateAsync(database);
-        var developerId = await UserIdAsync(TestProjects.Developer);
+        await TestUsers.CreateAsync(database, password: null, permission: Permission.Approval);
+        var managerId = await UserIdAsync(TestProjects.Manager);
 
-        await SendAsync(TestProjects.Developer, s => s.NotifyPermissionAsync(
-            Permission.Development, projectId, "Mesaj", CancellationToken.None));
+        await SendAsync(TestProjects.Manager, s => s.NotifyPermissionAsync(
+            Permission.Approval, projectId, "Mesaj", CancellationToken.None));
 
         var recipients = (await RowsAsync(projectId)).Select(r => r.UserId).ToList();
         Assert.NotEmpty(recipients);
-        Assert.DoesNotContain(developerId, recipients);
+        Assert.DoesNotContain(managerId, recipients);
     }
 
     // ---- Inbox: list ----

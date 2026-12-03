@@ -2,17 +2,14 @@ using Isdlc.Domain.Identity;
 
 namespace Isdlc.Application.Common;
 
-/// <summary>Turkish permission names, the only place they are written (docs/configurability.md → Yetki listesi).</summary>
+/// <summary>Turkish permission names, the only place they are written (Faz 8 · B9, docs/work-items.md → Açık konular 3).</summary>
 public static class PermissionNames
 {
     public static string ToDisplayName(this Permission permission) => permission switch
     {
-        Permission.Analysis => "Analiz adımları",
-        Permission.ProjectManagement => "Proje yönetimi adımları",
-        Permission.Approval => "Onay ve karar",
-        Permission.Sales => "Teklif ve anlaşma",
-        Permission.Development => "Geliştirme",
-        Permission.Testing => "Test",
+        Permission.Analysis => "Analiz",
+        Permission.ProjectManagement => "Proje Yönetimi",
+        Permission.Approval => "Onay",
         _ => permission.ToString(),
     };
 }

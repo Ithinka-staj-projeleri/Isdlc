@@ -18,7 +18,7 @@ public static class TestUsers
         DatabaseFixture database,
         string? password,
         bool isActive = true,
-        Permission? permission = Permission.Development,
+        Permission? permission = null,
         string? fullName = null,
         int? tenantId = null,
         bool isTenantAdmin = false,

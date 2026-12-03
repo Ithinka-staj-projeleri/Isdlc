@@ -124,7 +124,7 @@ public class ConfigurabilityIsolationTests(DatabaseFixture database)
 
         await Assert.ThrowsAsync<NotFoundException>(() => UsersAsync(a, s => s.UpdateAsync(b.AnalystId, new UpdateUserDto
         {
-            FullName = "Değişti", Permissions = [Permission.Approval, Permission.Sales], IsActive = true,
+            FullName = "Değişti", Permissions = [Permission.Approval, Permission.ProjectManagement], IsActive = true,
         }, default)));
         var listA = await UsersAsync(a, s => s.ListAsync(default));
         var analystB = Assert.Single(await UsersAsync(b, s => s.ListAsync(default)), u => u.Id == b.AnalystId);

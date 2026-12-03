@@ -2,7 +2,7 @@ import { askAdmins, matchingPreset, newRequestBlockedMessage, permissionNames, s
 
 describe('permissions on screen', () => {
   it('lists names in the fixed order, or says there are none', () => {
-    expect(permissionNames(['Testing', 'Analysis'])).toBe('Analiz adımları, Test');
+    expect(permissionNames(['Approval', 'Analysis'])).toBe('Analiz, Onay');
     expect(permissionNames([])).toBe('Yetki yok');
     expect(permissionNames(undefined, 'Yetkisiz')).toBe('Yetkisiz');
   });
@@ -10,10 +10,10 @@ describe('permissions on screen', () => {
   it('finds the ready-made set that matches the boxes exactly', () => {
     const presets = [
       { name: 'İş Analisti', permissions: ['Analysis' as const] },
-      { name: 'Test Uzmanı', permissions: ['Testing' as const] },
+      { name: 'Yazılım Departman Yöneticisi', permissions: ['Approval' as const] },
     ];
     expect(matchingPreset(presets, ['Analysis'])?.name).toBe('İş Analisti');
-    expect(matchingPreset(presets, ['Analysis', 'Testing'])).toBeNull();
+    expect(matchingPreset(presets, ['Analysis', 'Approval'])).toBeNull();
     expect(matchingPreset(presets, [])).toBeNull();
   });
 
@@ -21,7 +21,7 @@ describe('permissions on screen', () => {
     expect(askAdmins(['Deniz Aydın', 'Mert Kaya'])).toBe('Şirket yöneticinizden isteyin: Deniz Aydın, Mert Kaya.');
     expect(askAdmins([])).toBe('Şirket yöneticinizden isteyin.');
     expect(newRequestBlockedMessage(['Mert Kaya']))
-      .toBe('Talep açmak için «Analiz adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: Mert Kaya.');
+      .toBe('Talep açmak için «Analiz» yetkisi gerekir. Şirket yöneticinizden isteyin: Mert Kaya.');
   });
 
   it('splits a refusal around the permission name', () => {

@@ -7,7 +7,7 @@ A2 (yetkiler, backend), A4 (adım ön koşulları), A5 (atlama kuralları), A6 (
 
 **Faz 8 · B8 ile akış kalktı:** Bölüm 4 (adım ön koşulları), 5 (atlama kuralları) ve 7 (akış düzenleme) kaldırıldı;
 bölüm numaraları koddaki göndermeler için korundu. Projedeki iş artık görevlerle izlenir ([work-items.md](work-items.md)).
-Yetkilerin yeni anlamı (Analiz, Proje Yönetimi, Onay) B9'da Bölüm 2'ye yazılır.
+Faz 8 · B9 ile yetkiler üçe indi (Analiz, Proje Yönetimi, Onay); geçerli kurallar Bölüm 2'nin başındadır, altındaki A2 anlatımı tarihçedir.
 
 Kurallar uygulandıkça AGENTS.md'ye taşınır (Bölüm 10). Bölüm numaraları plandaki kararlara göndermede kullanılır:
 "karar 8", plan Bölüm 3'teki 8 numaralı karardır.
@@ -16,15 +16,54 @@ Kurallar uygulandıkça AGENTS.md'ye taşınır (Bölüm 10). Bölüm numaralar�
 
 | Türkçe | Kodda | Açıklama |
 | --- | --- | --- |
-| Yetki | `Permission` (enum) | Akıştaki bir işi yapabilmek. Platformda sabit altı değer; her şirkette aynı (Bölüm 2) |
+| Yetki | `Permission` (enum) | Yalnızca birkaç işi açan, platformda sabit üç değer; her şirkette aynı (Bölüm 2). Faz 7'de altıydı |
 | Kullanıcının yetkileri | `UserPermission` | Kullanıcı başına sıfır ya da daha fazla yetki |
-| Hazır yetki seti | `PermissionPresets` | Bugünkü unvanların karşılığı; formda kutucukları tek tıkla doldurur, kaydedilmez |
+| Hazır yetki seti | `PermissionPresets` | Sık kullanılan işler (İş Analisti, Proje Yöneticisi, Yazılım Departman Yöneticisi, Ekip üyesi); formda kutucukları tek tıkla doldurur, kaydedilmez |
 | Platform Yöneticisi | `User.IsPlatformAdmin` | Faz 6'daki `UserRole.PlatformAdmin`'in yerini alır; şirketi ve yetkisi yoktur |
 | Şirket Yöneticisi | `User.IsTenantAdmin` | Faz 6'daki gibi; bir yetki değil, işarettir |
 | Şirkete özel alan | `CustomField`, `Project.CustomValues` | Talep Kayıt Formu'na şirketin eklediği alan ve projedeki değeri (Bölüm 6) |
 | Yapay zekâ kullanımı | `AiUsage` | Yapay zekâ servisine yapılan her çağrının kaydı (Bölüm 8) |
 
-## 2. Yetkiler (A2, A3)
+## 2. Yetkiler (A2, A3; Faz 8 · B9)
+
+### Faz 8 · B9'dan sonra (geçerli)
+
+Akış kalkınca (B8) altı yetkiden üçü kaldı. Satış, Geliştirme ve Test yalnızca akış adımları içindi; o işler artık görevlerde
+yapılır ve görevler herkese açıktır, bu yüzden bu yetkiler kalktı (karar 18; ekip içi ayrım etiketle yapılır).
+
+| Değer | Ekranda | Neyi açar |
+| --- | --- | --- |
+| `Analysis` | Analiz | Talep açmak (şablondan ve e-postadan taslakla da); projenin iş analisti seçilebilmek |
+| `ProjectManagement` | Proje Yönetimi | Aşama eklemek, düzenlemek, sıralamak, pasife almak; görevler arasında bekleme bağlantısı kurmak ve kaldırmak; projeyi Tamamlandı'ya almak ve oradan çıkarmak; projenin proje yöneticisi seçilebilmek |
+| `Approval` | Onay | Talebi reddetmek, ertelemek, değerlendirmeye geri almak; "Onay gerekir" işaretli görevi Tamamlandı'ya almak; işareti koymak ve kaldırmak |
+
+- Bunların dışındaki her iş şirketteki herkese açıktır: görev eklemek, düzenlemek, sorumlu ve etiket vermek, durumu
+  değiştirmek, belge eklemek; risk, açık konu, tutanak, gereksinim, formlar, panel, arama, yapay zekâ yardımcıları
+  (tam tablo: [work-items.md](work-items.md) → Kim ne yapabilir).
+- **Taşıma:** migration `RemoveSalesDevelopmentTestingPermissions` bütün şirketlerde `Sales`, `Development` ve `Testing`
+  satırlarını `UserPermissions`'tan siler; kullanıcılar kalır, o yetkileri olan kişi yetkisiz kalır. Geri alınmaz. Ithinka'nın
+  seed kullanıcılarından Can Öztürk, Zeynep Arslan, Burak Şahin ve Selin Koç yetkisizdir.
+- **Ekran adları** `PermissionNames.ToDisplayName()`: "Analiz adımları", "Proje yönetimi adımları", "Onay ve karar" yerine
+  **Analiz**, **Proje Yönetimi**, **Onay** (work-items.md → Açık konular 3). Frontend'de `shared/models/permission.ts`.
+- **Mesajlar** (`PermissionMessages`): adımdan söz eden `ForStep`, `ForApproval`, `ForDecision` kalktı. Geçerli olanlar:
+
+| Durum | Mesaj |
+| --- | --- |
+| Talep açmak | "Talep açmak için «Analiz» yetkisi gerekir. Şirket yöneticinizden isteyin: {yöneticiler}." |
+| "Onay gerekir" işaretli görevi tamamlamak | "Bu görevi tamamlamak için «Onay» yetkisi gerekir. …" |
+| Onay işaretini değiştirmek | "«Onay gerekir» işaretini değiştirmek için «Onay» yetkisi gerekir. …" |
+| Bekleme bağlantısı | "Görevler arasında bekleme bağlantısı kurmak ya da kaldırmak için «Proje Yönetimi» yetkisi gerekir. …" |
+| Aşama | "Aşama eklemek ve düzenlemek için «Proje Yönetimi» yetkisi gerekir. …" |
+| Proje durumu | "Projeyi «{eski}» durumundan «{yeni}» durumuna almak için «{yetki}» yetkisi gerekir. …" |
+| Analist / yönetici olarak seçilen kişide yetki yok | `400` "Seçilen kişinin «Analiz» yetkisi yok." / "Seçilen kişinin «Proje Yönetimi» yetkisi yok." |
+
+- **Hazır setler** (`GET /permissions` → `presets`): İş Analisti → `Analysis`; Proje Yöneticisi → `ProjectManagement`;
+  Yazılım Departman Yöneticisi → `Approval`; **Ekip üyesi** → yetki yok (geliştirici, test, satış; kutuları boşaltır).
+
+### Faz 7 · A2'deki hali (tarihçe)
+
+Aşağıdaki alt bölümler A2'nin uyguladığı altı yetkili düzeni anlatır; veri modeli, `GET /users/me`, `GET /permissions` ve
+"yetkiler token'a yazılmaz" kuralı aynen geçerlidir, adım ve akıştan söz eden satırlar B8 ve B9 ile geçersizdir.
 
 ### Yetki listesi
 
