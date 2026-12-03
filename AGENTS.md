@@ -215,6 +215,7 @@ Aynı kavram için herkesin aynı ismi kullanması amacıyla:
 | Genel arama / sonuç grubu | `ISearchService` (`GET /search?q=`), `SearchResultDto` / `SearchGroupDto<T>` (her türden en fazla 5 satır ve toplam; bkz. [docs/search-api.md](docs/search-api.md)) |
 | Kayıt bağlantısı ("Bağlantıyı kopyala") | `RecordLink` (`shared/models/record-link.ts`), `app-copy-link-button`; proje içi kayıt `/projects/{id}?tab=risks&id=12` (bkz. [docs/record-links.md](docs/record-links.md)) |
 | Görev / aşama (Faz 8) | `WorkItem` (kodu `GRV-001`) / `Milestone`; modül `WorkItems` (bkz. [docs/work-items.md](docs/work-items.md)) |
+| Görevlerim (kullanıcının bütün projelerdeki görevleri) | `MyWorkItemDto`, `IWorkItemService.ListMineAsync` (`GET /my-work-items`, ekran `/my-work-items`; bkz. [docs/work-items.md](docs/work-items.md) → 4.2a) |
 | Görevin durumu / kategorisi | `WorkItemStatus` (`Backlog` Bekleyen, `Todo` Yapılacak, `InProgress` Devam Ediyor, `InReview` İncelemede, `Done` Tamamlandı, `Canceled` İptal Edildi, `Duplicate` Mükerrer; sabit) / `WorkItemStatusCategory` (saklanmaz); kurallar `WorkItemRules` |
 | Görevin önceliği | `WorkItemPriority` (`None`, `Urgent`, `High`, `Medium`, `Low`) |
 | Görevin sorumluları / etiketi | `WorkItemAssignee` (görev başına sıfır ya da daha fazla) / `Label` (şirketin tanımladığı), `WorkItemLabel` |

@@ -1,0 +1,70 @@
+<header class="page-head">
+    <h2>Görevlerim</h2>
+</header>
+
+<section class="filters">
+    <select aria-label="Göster" [value]="show()" (change)="onShowChange($any($event.target).value)">
+        @for (option of showOptions; track option.value) {
+        <option [value]="option.value">{{ option.label }}</option>
+        }
+    </select>
+    <input type="search" placeholder="Görev, kod ya da proje ara…" aria-label="Ara" maxlength="100"
+        (input)="onSearch($any($event.target).value)" />
+</section>
+
+@if (items.error()) {
+<app-empty-state message="Liste yüklenemedi. Sayfayı yenileyip tekrar deneyin." />
+} @else if (items.hasValue()) {
+@let result = items.value();
+@if (result.items.length === 0) {
+<app-empty-state [message]="emptyMessage()" />
+} @else {
+<p class="total">{{ result.totalCount }} görev</p>
+<div class="table-wrap" [class.loading]="items.isLoading()">
+    <table>
+        <thead>
+            <tr>
+                <th>Görev</th>
+                <th>Proje</th>
+                <th>Aşama</th>
+                <th>Durum</th>
+                <th>Öncelik</th>
+                <th>Termin</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (item of result.items; track item.id) {
+            @let link = linkOf(item);
+            <!-- The whole row opens the item; the code is also a real link for the keyboard and "open in new tab". -->
+            <tr (click)="open(item)" [class.finished]="item.statusCategory === 'Completed' || item.statusCategory === 'Canceled'">
+                <td class="wrap">
+                    <a class="code" [routerLink]="link.path" [queryParams]="link.query" (click)="$event.stopPropagation()">{{ item.code }}</a>
+                    <span class="title">{{ item.title }}</span>
+                    @if (item.isBlocked) { <app-status-badge label="Bekliyor" tone="warn" /> }
+                    @if (item.requiresApproval) { <app-status-badge label="Onay gerekir" tone="info" /> }
+                </td>
+                <td class="wrap"><span class="muted">{{ item.project.code }}</span> · {{ item.project.name }}</td>
+                <td>{{ item.milestoneName ?? '—' }}</td>
+                <td><app-status-badge [label]="statusLabels[item.status]" [tone]="categoryTones[item.statusCategory]" /></td>
+                <td>{{ item.priority === 'None' ? '—' : priorityLabels[item.priority] }}</td>
+                <td>
+                    @if (item.isOverdue) {
+                    <app-status-badge [label]="(item.dueDate | dateOnly) + ' · gecikti'" tone="bad" />
+                    } @else if (item.dueDate) {
+                    {{ item.dueDate | dateOnly }}
+                    } @else {
+                    <span class="muted">—</span>
+                    }
+                </td>
+            </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@if (result.totalCount > pageSize) {
+<app-pagination [page]="page()" [pageSize]="pageSize" [totalCount]="result.totalCount" (pageChange)="page.set($event)" />
+}
+}
+} @else {
+<app-empty-state message="Yükleniyor…" />
+}

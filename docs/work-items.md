@@ -291,6 +291,26 @@ Aşama listesi küçük olduğu için sayfalanmaz.
 - `milestoneId: 0` aşamadan çıkarır, `dueDate: null` için `clearDueDate: true` gönderilir.
 - Cevap: `{ "updated": ["GRV-012", "GRV-013"], "skipped": [ { "code": "GRV-014", "reason": "Bu görev başlamadan önce şu görevler bitmeli: GRV-003 Kapsam onaylanır" } ] }`.
 
+### 4.2a Görevlerim
+
+Menü → **Görevlerim** (`/my-work-items`): giriş yapan kullanıcıya atanmış görevler, şirketin bütün projelerinden (süreç
+iyileştirme önerileri dahil) tek listede. Gösterge panelindeki "Bana atanan görevler" kartı ve listesi buraya gider; panel
+yalnızca ilk 10 görevi gösterir.
+
+| Yöntem ve yol | Ne yapar | Cevap |
+| --- | --- | --- |
+| `GET /api/v1/my-work-items` | Kullanıcının görevleri; sayfalı | `200` `PagedResult<MyWorkItemDto>` |
+
+- **Varsayılan:** bitmemiş (Tamamlandı, İptal Edildi, Mükerrer olmayan) görevler, kayıt alan projelerde (Değerlendirmede,
+  Planlandı, Devam Ediyor). `includeFinished=true` bitmiş görevleri ve kapanmış projeleri de ekler.
+- **Süzme:** `status` (birden fazla), `overdue=true` (termini geçmiş ve bitmemiş; termini bugün olan gecikmiş sayılmaz),
+  `q` (görevin kodu ve başlığı, projenin numarası ve adı; en fazla 100 karakter).
+- **Sıra:** bitmemişler önce; gecikenler, sonra termine göre (termini olmayan sonda), sonra proje ve görev koduna göre.
+- **Satır:** proje (`id`, `code`, `name`, `kind`, `status`), görevin kodu, başlığı, durumu ve kategorisi, önceliği, termini,
+  `isOverdue`, `isBlocked`, `requiresApproval`, aşamanın adı. Satır görevi projenin (ya da önerinin) Görevler sekmesinde açar.
+- Ekranda "Göster" seçimi: Açık görevlerim, Gecikenler, Başlanmamışlar, Devam edenler, Tamamlananlar, Tümü; seçim adreste
+  (`?show=overdue`).
+
 ### 4.3 Bekleme bağlantıları
 
 | İstek | Açıklama | Başarılı cevap |

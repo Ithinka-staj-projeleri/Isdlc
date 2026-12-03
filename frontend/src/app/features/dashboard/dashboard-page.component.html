@@ -30,11 +30,11 @@
         <b>{{ d.summary.activeProjects }}</b>
         <span class="hint">Planlandı ve Devam Ediyor</span>
       </a>
-      <div class="card stat" [class.accent]="d.summary.myOpenWorkItems > 0">
+      <a class="card stat" routerLink="/my-work-items" [class.accent]="d.summary.myOpenWorkItems > 0">
         <span class="label">Bana atanan görevler</span>
         <b>{{ d.summary.myOpenWorkItems }}</b>
         <span class="hint">Tamamlanmamış</span>
-      </div>
+      </a>
       <a class="card stat" routerLink="/open-issues" [class.alert]="d.summary.overdueOpenIssues > 0">
         <span class="label">Geciken açık konular</span>
         <b>{{ d.summary.overdueOpenIssues }}</b>
@@ -63,7 +63,10 @@
     <!-- ---- Personal lists ---- -->
     <div class="columns">
       <section class="card panel">
-        <h3>Bana atanan görevler <span class="count">{{ d.myWorkItems.totalCount }}</span></h3>
+        <h3>
+          Bana atanan görevler <span class="count">{{ d.myWorkItems.totalCount }}</span>
+          <a class="all" routerLink="/my-work-items">Tümünü gör</a>
+        </h3>
         @if (d.myWorkItems.items.length === 0) {
           <p class="empty">Size atanmış açık görev yok.</p>
         } @else {
@@ -95,6 +98,7 @@
           @if (d.myWorkItems.totalCount > d.myWorkItems.items.length) {
             <p class="more muted small">
               İlk {{ d.myWorkItems.items.length }} görev gösteriliyor (toplam {{ d.myWorkItems.totalCount }}).
+              <a routerLink="/my-work-items">Hepsi Görevlerim'de</a>
             </p>
           }
         }

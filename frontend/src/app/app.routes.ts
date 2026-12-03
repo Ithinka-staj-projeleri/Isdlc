@@ -22,6 +22,7 @@ export const routes: Routes = [
             { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
             { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard-page.component').then(m => m.DashboardPageComponent) },
             // Faz 8: requests and projects are one list; the old Talepler address opens its tab (docs/work-items.md → 8).
+            { path: 'my-work-items', loadComponent: () => import('./features/work-items/my-work-items-page/my-work-items-page.component').then(m => m.MyWorkItemsPageComponent) },
             { path: 'requests/new', loadComponent: () => import('./features/projects/project-form/project-form.component').then(m => m.ProjectFormComponent) },
             { path: 'requests', pathMatch: 'full', redirectTo: '/projects?view=requests' },
             { path: 'projects/:projectId/edit', loadComponent: () => import('./features/projects/project-form/project-form.component').then(m => m.ProjectFormComponent) },

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Isdlc.Application.Common.Models;
+using Isdlc.Domain.Projects;
 using Isdlc.Domain.WorkItems;
 
 namespace Isdlc.Application.WorkItems.Dtos;
@@ -55,6 +56,45 @@ public record WorkItemDto(
 {
     /// <summary>Derived from the status; never stored.</summary>
     public WorkItemStatusCategory StatusCategory => WorkItemRules.CategoryOf(Status);
+}
+
+/// <summary>The project of a row in "Görevlerim"; Kind says where the screen opens it (project or improvement proposal).</summary>
+public record MyWorkItemProjectDto(int Id, string Code, string Name, ProjectKind Kind, ProjectStatus Status);
+
+/// <summary>A row of "Görevlerim" (GET /api/v1/my-work-items): a work item the signed-in user is assigned to, in any project.</summary>
+public record MyWorkItemDto(
+    MyWorkItemProjectDto Project,
+    int Id,
+    string Code,
+    string Title,
+    WorkItemStatus Status,
+    WorkItemPriority Priority,
+    DateOnly? DueDate,
+    bool IsOverdue,
+    bool IsBlocked,
+    bool RequiresApproval,
+    string? MilestoneName)
+{
+    /// <summary>Derived from the status; never stored.</summary>
+    public WorkItemStatusCategory StatusCategory => WorkItemRules.CategoryOf(Status);
+}
+
+/// <summary>
+/// "Görevlerim" filters, all optional: ?status=Todo&amp;status=InProgress&amp;overdue=true&amp;includeFinished=true&amp;q=depo.
+/// By default only unfinished items on projects that take records; includeFinished adds finished items and closed projects.
+/// q searches the item's code and title and the project's number and name.
+/// </summary>
+public record MyWorkItemFilter
+{
+    public WorkItemStatus[]? Status { get; init; }
+
+    /// <summary>Only items whose due date has passed and that are not finished.</summary>
+    public bool Overdue { get; init; }
+
+    public bool IncludeFinished { get; init; }
+
+    [MaxLength(100, ErrorMessage = "Arama metni en fazla 100 karakter olabilir.")]
+    public string? Q { get; init; }
 }
 
 /// <summary>

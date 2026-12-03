@@ -14,6 +14,13 @@ public interface IWorkItemService
     Task<PagedResult<WorkItemListItemDto>> ListAsync(
         int projectId, WorkItemFilter filter, PageRequest pageRequest, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// "Görevlerim": the signed-in user's items in every project of the company. Overdue first, then by due date (none
+    /// last), then by project and code; with includeFinished, finished items come after the others.
+    /// </summary>
+    Task<PagedResult<MyWorkItemDto>> ListMineAsync(
+        MyWorkItemFilter filter, PageRequest pageRequest, CancellationToken cancellationToken);
+
     Task<WorkItemDto> GetAsync(int projectId, int workItemId, CancellationToken cancellationToken);
 
     /// <summary>A new item in Backlog with the next code (GRV-001...), at the end of its group. 409 if two items got the same code at once.</summary>

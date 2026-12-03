@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import { showsFieldErrors } from '../../core/http/problem-details';
 import { PagedResult } from '../../shared/models/paged-result';
+import { MyWorkItem, MyWorkItemFilter } from './models/my-work-item';
 import {
     BulkResult, BulkWorkItems, Milestone, SaveMilestone, SaveWorkItem, WorkItem, WorkItemFilter, WorkItemListItem,
 } from './models/work-item';
@@ -23,6 +24,18 @@ export class WorkItemService {
             expand(({ number, result }) => number * PAGE_SIZE < result.totalCount ? page(number + 1) : EMPTY),
             reduce((all, { result }) => [...all, ...result.items], [] as WorkItemListItem[]),
         );
+    }
+
+    /** "Görevlerim": the signed-in user's items in every project (docs/work-items.md → 4.2a). */
+    mine(filter: MyWorkItemFilter): Observable<PagedResult<MyWorkItem>> {
+        let params = new HttpParams().set('page', filter.page).set('pageSize', filter.pageSize);
+        for (const status of filter.status ?? []) {
+            params = params.append('status', status);
+        }
+        if (filter.overdue) params = params.set('overdue', true);
+        if (filter.includeFinished) params = params.set('includeFinished', true);
+        if (filter.q?.trim()) params = params.set('q', filter.q.trim());
+        return this.http.get<PagedResult<MyWorkItem>>('/api/v1/my-work-items', { params });
     }
 
     get(projectId: number, workItemId: number): Observable<WorkItem> {
