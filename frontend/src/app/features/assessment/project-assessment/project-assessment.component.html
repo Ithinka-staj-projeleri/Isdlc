@@ -3,7 +3,7 @@
     <header class="block-head">
         <div>
             <h3 id="fit-title">Müşteri uygunluğu</h3>
-            <p class="muted">Akış 4 · Müşteri Uygunluk Değerlendirme Anket Formu · her soru 0–10 puan</p>
+            <p class="muted">Müşteri Uygunluk Değerlendirme Anket Formu · her soru 0–10 puan</p>
         </div>
         @if (fit(); as f) {
         <div class="result" aria-live="polite">
@@ -17,7 +17,7 @@
         }
     </header>
     @if (fit()?.rating; as rating) {
-    <p class="description">{{ fitDescriptions[rating] }} Sonuç bir öneridir; kararı iş analisti 4. adımda verir.</p>
+    <p class="description">{{ fitDescriptions[rating] }} Sonuç bir öneridir; kararı iş analisti verir.</p>
     }
     <app-questionnaire [projectId]="projectId()" [setCode]="fitSet" [readOnly]="readOnly()" (changed)="onFitChanged($event)" />
 </section>
@@ -31,7 +31,7 @@
     <header class="block-head">
         <div>
             <h3 id="level-title">Seviye belirleme</h3>
-            <p class="muted">Akış 5 · Seviye Belirleme Şablonu · doküman seviyesi ve araştırma süresi</p>
+            <p class="muted">Seviye Belirleme Şablonu · doküman seviyesi ve araştırma süresi</p>
         </div>
     </header>
 

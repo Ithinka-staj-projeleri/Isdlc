@@ -31,7 +31,7 @@ const STUDY_FIELDS: TextField[] = [
     { key: 'solution', label: 'Çözüm', limit: 4000 },
     { key: 'pilotPlan', label: 'Pilot planı', limit: 4000, hint: 'Hangi proje veya ekipte, ne kadar süreyle denenecek?' },
     { key: 'pilotTarget', label: 'Pilot hedefi', limit: 1000, hint: 'Ölçülebilir olsun: "Talep kayıt süresi 2 günden 1 güne inecek".', short: true },
-    { key: 'costBenefit', label: 'Fayda / maliyet ve etki analizi', limit: 4000, hint: 'Yönetim onayına (4. adım) sunulur.' },
+    { key: 'costBenefit', label: 'Fayda / maliyet ve etki analizi', limit: 4000, hint: 'Yönetim onayına sunulur.' },
 ];
 
 const PILOT_FIELDS: TextField[] = [
