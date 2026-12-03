@@ -17,7 +17,7 @@ namespace Isdlc.Application.Tests.Identity;
 /// <summary>
 /// Cross tests of Faz 8 · B9 (Baran's work, written by Erva): the three permissions mean what the contract's table says,
 /// end to end through the services. Each seed user has one permission, Can none (docs/work-items.md → 3.7 Kim ne
-/// yapabilir; plan kararlar 18–22). The permission names, messages and presets are in PermissionTests.
+/// yapabilir; plan kararlar 18–22). The permission names and messages are in PermissionTests.
 /// </summary>
 [Collection("Database")]
 public class PermissionMeaningCrossTests(DatabaseFixture database)

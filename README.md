@@ -169,8 +169,8 @@ etiket). Liste sabittir ve her şirkette aynıdır; bir kişiye istenen sayıda 
 
 - **Gerisi herkese açık.** Görev eklemek, düzenlemek, sorumlu ve etiket vermek, durumu değiştirmek, belge eklemek; risk,
   açık konu, tutanak, gereksinim, formlar, panel, arama ve yapay zekâ yardımcıları için yetki gerekmez.
-- **Hazır setler:** Kullanıcı formundaki "Hazır set" sık kullanılan işleri seçer: İş Analisti → Analiz, Proje Yöneticisi →
-  Proje Yönetimi, Yazılım Departman Yöneticisi → Onay; Ekip üyesi kutuları boşaltır. Set kaydedilmez; yalnızca kutuları işaretler.
+- **Rol yok:** Kullanıcıya unvan ya da hazır set verilmez; Şirket Yöneticisi gereken yetkileri kutularından tek tek
+  işaretler. Yetkisi olmayan kişi de görevlerde ve diğer kayıtlarda çalışır.
 - **Yetki eksikse** ekran hangi yetkinin gerektiğini ve kimden isteneceğini yazar: "Bu görevi tamamlamak için «Onay» yetkisi
   gerekir. Şirket yöneticinizden isteyin: Mert Kaya." API de aynı metinle 403 döner.
 - **Değişiklik hemen geçerli olur.** Yetkiler token'a yazılmaz; yönetici değiştirince kişinin bir sonraki isteği yeni

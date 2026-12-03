@@ -171,8 +171,8 @@ Pencere 3 → Platform Yöneticisi.
 | 9.4 | Gösterge Paneli ve menü | Göster | "Merhaba, Deniz"; her sayı 0. Menüde **Yönetim → Kullanıcılar, Talep Alanları, Etiketler, Soru Setleri, Proje Şablonları, Şirket Ayarları** |
 | 9.5 | Arama ve adres çubuğu | *stok* ara; Ithinka projesinin adresini yapıştır | **Sonuç bulunamadı.** ve **Proje bulunamadı.** Ithinka'nın kaydı görünmez |
 | 9.6 | Projeler → "+ Yeni talep" | — | Form açılmaz: "Talep açmak için «Analiz» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Aydın." Yönetici de yetkisiz başlar |
-| 9.7 | Yönetim → Kullanıcılar → Deniz → **Düzenle** | **Hazır set**: *İş Analisti*. Kaydet | Kutularda **Analiz**; yeniden giriş gerekmez |
-| 9.8 | "+ Yeni kullanıcı" | *Ece Kurt*, *ece.kurt@ornek-lojistik.example*, hazır set *Yazılım Departman Yöneticisi*. Kaydet | Listede Ece Kurt · **Onay** · "Geçici parola" |
+| 9.7 | Yönetim → Kullanıcılar → Deniz → **Düzenle** | **Analiz** kutusunu işaretle. Kaydet | Kutularda **Analiz**; yeniden giriş gerekmez |
+| 9.8 | "+ Yeni kullanıcı" | *Ece Kurt*, *ece.kurt@ornek-lojistik.example*, **Onay** kutusunu işaretle. Kaydet | Listede Ece Kurt · **Onay** · "Geçici parola" |
 | 9.9 | Yönetim → Şirket Ayarları | Yalnızca **Yapay zekâ yardımcıları açık**'ı işaretle, kaydet | "Ayarlar kaydedildi." Ses kaydından metne çevirme açılır; metni dış modele gönderen yardımcılar kapalı kalır |
 
 *Anlatım: "Aynı uygulama, ayrı şirketler. Her şirket kendi kullanıcısını kendisi yönetiyor ve boş başlıyor: hiçbir şablon,

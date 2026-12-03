@@ -18,7 +18,6 @@ Kurallar uygulandıkça AGENTS.md'ye taşınır (Bölüm 10). Bölüm numaralar�
 | --- | --- | --- |
 | Yetki | `Permission` (enum) | Yalnızca birkaç işi açan, platformda sabit üç değer; her şirkette aynı (Bölüm 2). Faz 7'de altıydı |
 | Kullanıcının yetkileri | `UserPermission` | Kullanıcı başına sıfır ya da daha fazla yetki |
-| Hazır yetki seti | `PermissionPresets` | Sık kullanılan işler (İş Analisti, Proje Yöneticisi, Yazılım Departman Yöneticisi, Ekip üyesi); formda kutucukları tek tıkla doldurur, kaydedilmez |
 | Platform Yöneticisi | `User.IsPlatformAdmin` | Faz 6'daki `UserRole.PlatformAdmin`'in yerini alır; şirketi ve yetkisi yoktur |
 | Şirket Yöneticisi | `User.IsTenantAdmin` | Faz 6'daki gibi; bir yetki değil, işarettir |
 | Şirkete özel alan | `CustomField`, `Project.CustomValues` | Talep Kayıt Formu'na şirketin eklediği alan ve projedeki değeri (Bölüm 6) |
@@ -57,8 +56,8 @@ yapılır ve görevler herkese açıktır, bu yüzden bu yetkiler kalktı (karar
 | Proje durumu | "Projeyi «{eski}» durumundan «{yeni}» durumuna almak için «{yetki}» yetkisi gerekir. …" |
 | Analist / yönetici olarak seçilen kişide yetki yok | `400` "Seçilen kişinin «Analiz» yetkisi yok." / "Seçilen kişinin «Proje Yönetimi» yetkisi yok." |
 
-- **Hazır setler** (`GET /permissions` → `presets`): İş Analisti → `Analysis`; Proje Yöneticisi → `ProjectManagement`;
-  Yazılım Departman Yöneticisi → `Approval`; **Ekip üyesi** → yetki yok (geliştirici, test, satış; kutuları boşaltır).
+- **Rol ve hazır set yok.** Faz 8'de B9'dan sonra unvan setleri (İş Analisti, Proje Yöneticisi…) de kaldırıldı:
+  Şirket Yöneticisi her yetkiyi kutusundan tek tek verir; `GET /permissions` yalnızca `permissions` döner.
 
 ### Faz 7 · A2'deki hali (tarihçe)
 
@@ -240,7 +239,7 @@ yerine mesaj çıkar (`newRequestBlockedMessage`, şirket yöneticileri `GET /te
 | Ekran | Değişiklik |
 | --- | --- |
 | Platform → Yeni şirket | "Rol" alanı kalkar |
-| Yönetim → Kullanıcılar | Liste: "Rol" sütunu yerine "Yetkiler" (adlar virgülle; yoksa "Yetki yok"). Form: "Rol" yerine yetki kutucukları ve "Hazır set" seçimi (seçince kutucukları doldurur, değiştirilebilir) |
+| Yönetim → Kullanıcılar | Liste: "Rol" sütunu yerine "Yetkiler" (adlar virgülle; yoksa "Yetki yok"). Form: "Rol" yerine yetki kutucukları (Faz 8'de "Hazır set" seçimi kaldırıldı; kutular tek tek işaretlenir) |
 | Üst bar | "Elif Yılmaz · İş Analisti" yerine "Elif Yılmaz" ve şirket adı |
 | Talepler → "+ Yeni talep" | Yetkisi olmayan için mesaj (Bölüm 2) |
 | Proje formu | Analist ve yönetici seçicileri `GET /users?permission=` ile dolar |
