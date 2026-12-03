@@ -3,7 +3,7 @@
 } @else {
 <p class="legend">
   <span class="key issues"></span> Açık konu
-  <span class="key steps"></span> Bekleyen adım
+  <span class="key steps"></span> Açık görev
 </p>
 <ul>
   @for (m of members(); track m.user.id) {
@@ -12,13 +12,13 @@
       <a [routerLink]="['/users', m.user.id]"><b>{{ m.user.fullName }}</b></a>
       <span class="role">{{ permissionNames(m.permissions) }}</span>
     </span>
-    <span class="bar" [attr.aria-label]="m.openIssues + ' açık konu, ' + m.waitingSteps + ' bekleyen adım'">
+    <span class="bar" [attr.aria-label]="m.openIssues + ' açık konu, ' + m.openWorkItems + ' açık görev'">
       <span class="issues" [style.width.%]="percent(m.openIssues)"></span>
-      <span class="steps" [style.width.%]="percent(m.waitingSteps)"></span>
+      <span class="steps" [style.width.%]="percent(m.openWorkItems)"></span>
     </span>
     <span class="numbers">
-      {{ m.openIssues }} konu · {{ m.waitingSteps }} adım
-      @if (m.overdueOpenIssues) { <b class="late">· {{ m.overdueOpenIssues }} gecikmiş</b> }
+      {{ m.openIssues }} konu · {{ m.openWorkItems }} görev
+      @if (m.overdueOpenIssues + m.overdueWorkItems) { <b class="late">· {{ m.overdueOpenIssues + m.overdueWorkItems }} gecikmiş</b> }
     </span>
   </li>
   }

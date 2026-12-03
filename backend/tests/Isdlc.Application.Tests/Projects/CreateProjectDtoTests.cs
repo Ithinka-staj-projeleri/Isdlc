@@ -19,7 +19,6 @@ public class CreateProjectDtoTests
         RequestType = RequestType.NewProject,
         CustomerName = "Ege Gıda Dağıtım Ltd.",
         RequesterName = "Satış Direktörü",
-        RequiresOffer = true,
         RequestDate = new DateOnly(2026, 11, 5),
         DueDate = new DateOnly(2027, 3, 1),
     };
@@ -97,7 +96,6 @@ public class CreateProjectDtoTests
             [nameof(CreateProjectDto.RequestType)] = "Talep türü zorunludur.",
             [nameof(CreateProjectDto.CustomerName)] = "Talep sahibi zorunludur.",
             [nameof(CreateProjectDto.RequesterName)] = "Talebi ileten kişi zorunludur.",
-            [nameof(CreateProjectDto.RequiresOffer)] = "Teklif hazırlanıp hazırlanmayacağı belirtilmelidir.",
             [nameof(CreateProjectDto.RequestDate)] = "Talep tarihi zorunludur.",
         }, messages);
     }
@@ -116,22 +114,6 @@ public class CreateProjectDtoTests
     {
         var day = new DateOnly(2026, 11, 5);
         Assert.Empty(Validate(Valid() with { RequestDate = day, DueDate = day }));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Validate_RequiresOfferYesOrNo_IsValid(bool requiresOffer)
-    {
-        Assert.Empty(Validate(Valid() with { RequiresOffer = requiresOffer }));
-    }
-
-    [Fact]
-    public void Validate_RequiresOfferNotGiven_ReturnsTurkishError()
-    {
-        // Not silently "no offer": that would skip the offer steps of the flow.
-        var error = SingleError(Valid() with { RequiresOffer = null }, nameof(CreateProjectDto.RequiresOffer));
-        Assert.Equal("Teklif hazırlanıp hazırlanmayacağı belirtilmelidir.", error.ErrorMessage);
     }
 
     [Theory]

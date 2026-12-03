@@ -13,6 +13,7 @@ using Isdlc.Domain.OpenIssues;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.Risks;
 using Isdlc.Domain.Agents;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -312,13 +313,26 @@ public class AgentService(
 
         var model = await EnsureCompanyAllowsAsync(sendsText, cancellationToken);
 
-        var currentStep = await dbContext.Projects
+        // Where the project stands (Faz 8: its status and the work items in progress, in place of the flow step). Sent in
+        // the service's "currentStep" field, whose meaning is the same: context for the model, never a record.
+        var status = await dbContext.Projects
             .AsNoTracking()
-            .Where(p => p.Id == projectId && p.CurrentStep != null)
-            .Select(p => p.CurrentStep!.Code + " " + p.CurrentStep.Text)
-            .SingleOrDefaultAsync(cancellationToken);
+            .Where(p => p.Id == projectId)
+            .Select(p => p.Status)
+            .SingleAsync(cancellationToken);
+        var started = await dbContext.WorkItems
+            .AsNoTracking()
+            .Where(w => w.ProjectId == projectId
+                && (w.Status == WorkItemStatus.InProgress || w.Status == WorkItemStatus.InReview))
+            .OrderBy(w => w.Code.Length).ThenBy(w => w.Code)
+            .Take(5)
+            .Select(w => w.Code + " " + w.Title)
+            .ToListAsync(cancellationToken);
+        var context = started.Count == 0
+            ? $"Durum: {status.ToDisplayName()}"
+            : $"Durum: {status.ToDisplayName()}. Devam eden görevler: {string.Join("; ", started)}";
 
-        return (project, currentStep, model);
+        return (project, context, model);
     }
 
     /// <summary>

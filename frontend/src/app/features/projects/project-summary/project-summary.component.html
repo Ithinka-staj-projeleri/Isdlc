@@ -35,12 +35,13 @@
     @if (s.requirements.cancelled) { <span class="detail muted">{{ s.requirements.cancelled }} iptal</span> }
   </button>
 
-  <button type="button" class="box" (click)="openTab.emit('documents')">
-    <span class="label">Dokümanlar</span>
-    <span class="value">{{ s.documents.approved }} <small>/ {{ s.documents.tracked }} onaylı</small></span>
-    <span class="bar" role="progressbar" aria-label="Onaylanan dokümanlar" [attr.aria-valuenow]="documentPercent()"
-      aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="documentPercent()"></span></span>
-    <span class="detail muted">Takip edilen: "Gerekli değil" olmayan dokümanlar</span>
+  <button type="button" class="box" (click)="openTab.emit('work-items')">
+    <span class="label">Görevler</span>
+    <span class="value">{{ s.workItems.completed }} <small>/ {{ activeWorkItems() }} tamamlandı</small></span>
+    <span class="bar" role="progressbar" aria-label="Tamamlanan görevler" [attr.aria-valuenow]="workItemPercent()"
+      aria-valuemin="0" aria-valuemax="100"><span [style.width.%]="workItemPercent()"></span></span>
+    <span class="detail">{{ s.workItems.started }} devam ediyor · {{ s.workItems.notStarted + s.workItems.waiting }} başlanmadı</span>
+    @if (s.workItems.overdue) { <span class="detail"><b class="bad">{{ s.workItems.overdue }} gecikmiş</b></span> }
   </button>
 
   <div class="box wide workload">

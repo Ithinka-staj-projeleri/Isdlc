@@ -21,12 +21,12 @@ export const routes: Routes = [
         children: [
             { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
             { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard-page.component').then(m => m.DashboardPageComponent) },
-            // "Talepler" and "Projeler" are the same list with a different filter (docs/projects-api.md, decision 3).
+            // Faz 8: requests and projects are one list; the old Talepler address opens its tab (docs/work-items.md → 8).
             { path: 'requests/new', loadComponent: () => import('./features/projects/project-form/project-form.component').then(m => m.ProjectFormComponent) },
-            { path: 'requests', data: { mode: 'requests' }, loadComponent: () => import('./features/projects/project-list/project-list.component').then(m => m.ProjectListComponent) },
+            { path: 'requests', pathMatch: 'full', redirectTo: '/projects?view=requests' },
             { path: 'projects/:projectId/edit', loadComponent: () => import('./features/projects/project-form/project-form.component').then(m => m.ProjectFormComponent) },
             { path: 'projects/:projectId', loadComponent: () => import('./features/projects/project-detail/project-detail.component').then(m => m.ProjectDetailComponent) },
-            { path: 'projects', data: { mode: 'projects' }, loadComponent: () => import('./features/projects/project-list/project-list.component').then(m => m.ProjectListComponent) },
+            { path: 'projects', loadComponent: () => import('./features/projects/project-list/project-list.component').then(m => m.ProjectListComponent) },
             { path: 'assessment', loadComponent: () => import('./features/assessment/assessment-page.component').then(m => m.AssessmentPageComponent) },
             { path: 'requirements', loadComponent: () => import('./features/requirements/requirements-page.component').then(m => m.RequirementsPageComponent) },
             { path: 'risks', loadComponent: () => import('./features/risks/risks-page.component').then(m => m.RisksPageComponent) },
@@ -44,8 +44,6 @@ export const routes: Routes = [
             { path: 'admin/project-templates', canActivate: [tenantAdminGuard], loadComponent: () => import('./features/work-items/project-template-list-page/project-template-list-page.component').then(m => m.ProjectTemplateListPageComponent) },
             { path: 'admin/labels', canActivate: [tenantAdminGuard], loadComponent: () => import('./features/work-items/label-admin-page/label-admin-page.component').then(m => m.LabelAdminPageComponent) },
             { path: 'admin/request-fields', canActivate: [tenantAdminGuard], loadComponent: () => import('./features/projects/custom-fields/custom-field-admin-page/custom-field-admin-page.component').then(m => m.CustomFieldAdminPageComponent) },
-            { path: 'process-library/:code/edit', canActivate: [tenantAdminGuard], loadComponent: () => import('./features/process/flow-editor/flow-editor.component').then(m => m.FlowEditorComponent) },
-            { path: 'process-library', loadComponent: () => import('./features/process/process-library/process-library.component').then(m => m.ProcessLibraryComponent) },
         ],
     },
     { path: '**', redirectTo: '' },

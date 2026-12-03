@@ -1,0 +1,58 @@
+<div class="card">
+  <div class="head">
+    <h3>Durum</h3>
+    <app-status-badge [label]="statusLabels[status()]" [tone]="statusTones[status()]" />
+  </div>
+  <p class="muted">{{ hints[status()] }}</p>
+
+  @if (formMode(); as mode) {
+    <app-request-decision-form [mode]="mode" [busy]="busy()" (submitted)="submitDecision($event)" (cancelled)="formMode.set(null)" />
+  } @else if (onHold()) {
+    <div class="row">
+      <label class="field">
+        <span>Geri alınacağı durum</span>
+        <select [value]="resumeTo()" (change)="resumeTo.set($any($event.target).value)" [disabled]="busy()">
+          @for (s of openStatuses; track s) {
+            <option [value]="s">{{ statusLabels[s] }}</option>
+          }
+        </select>
+      </label>
+      <button type="button" class="primary" [disabled]="busy() || !!approvalMissing()" (click)="resume()">Geri al</button>
+    </div>
+    @if (approvalMissing(); as message) { <p class="hint">Geri almak için {{ message }}</p> }
+  } @else {
+    <div class="row">
+      <label class="field">
+        <span>Yeni durum</span>
+        <select [value]="target()" (change)="target.set($any($event.target).value)" [disabled]="busy()">
+          <option value="">Seçin</option>
+          @for (t of targets(); track t.status) {
+            <option [value]="t.status" [disabled]="!!t.missing">
+              {{ statusLabels[t.status] }}{{ t.missing ? ' (yetki gerekir)' : '' }}
+            </option>
+          }
+        </select>
+      </label>
+      <button type="button" class="primary" [disabled]="busy() || !target() || !!targetMissing()" (click)="changeStatus()">
+        Durumu değiştir
+      </button>
+      @if (canDecide()) {
+        <span class="spacer"></span>
+        <button type="button" [disabled]="busy() || !!approvalMissing()" (click)="openForm('postpone')">Ertele</button>
+        <button type="button" class="danger" [disabled]="busy() || !!approvalMissing()" (click)="openForm('reject')">Reddet</button>
+      }
+    </div>
+    @if (canDecide() && approvalMissing(); as message) {
+      <p class="hint">Reddetmek veya ertelemek için {{ message }}</p>
+    }
+    <p class="hint">Tamamlandı durumuna almak ve oradan çıkarmak «Proje Yönetimi» yetkisi ister.</p>
+  }
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  @if (decisionRows().length > 0) {
+    <app-request-decision-list [decisions]="decisionRows()" />
+  }
+</div>

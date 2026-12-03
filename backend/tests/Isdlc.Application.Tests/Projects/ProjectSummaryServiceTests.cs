@@ -3,7 +3,7 @@ using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Projects;
 using Isdlc.Application.Projects.Dtos;
 using Isdlc.Application.Tests.Common;
-using Isdlc.Domain.Documents;
+using Isdlc.Domain.WorkItems;
 using Isdlc.Domain.OpenIssues;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
@@ -61,10 +61,9 @@ public class ProjectSummaryServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Get_CountsTheProjectsOwnRecords()
     {
-        var projectId = await TestProjects.CreateAsync(database, "12");
-        var otherId = await TestProjects.CreateAsync(database, "12");
+        var projectId = await TestProjects.CreateAsync(database);
+        var otherId = await TestProjects.CreateAsync(database);
         var analystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
-        var documentTypeIds = await DocumentTypeIdsAsync();
 
         await AddAsync(projectId, (db, id) =>
         {
@@ -79,10 +78,10 @@ public class ProjectSummaryServiceTests(DatabaseFixture database)
             db.Requirements.AddRange(
                 new Requirement { ProjectId = id, Code = "GR-001", Type = RequirementType.Functional, Title = "Giriş", Priority = RequirementPriority.MustHave, Status = RequirementStatus.Approved },
                 new Requirement { ProjectId = id, Code = "GR-002", Type = RequirementType.Functional, Title = "Rapor", Priority = RequirementPriority.ShouldHave });
-            db.ProjectDocuments.AddRange(
-                new ProjectDocument { ProjectId = id, DocumentTypeId = documentTypeIds[0], Status = DocumentStatus.Approved },
-                new ProjectDocument { ProjectId = id, DocumentTypeId = documentTypeIds[1], Status = DocumentStatus.NotRequired });
         });
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.Done);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.InProgress);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.Duplicate);
         // Another project's record is never counted.
         await AddAsync(otherId, (db, id) => db.OpenIssues.Add(Issue(id, "AK-001", OpenIssueStatus.Open)));
 
@@ -93,22 +92,22 @@ public class ProjectSummaryServiceTests(DatabaseFixture database)
         Assert.Equal(3, summary.OpenIssues.ByType.Single(t => t.Type == OpenIssueType.Action).Count);
         Assert.Equal(new RiskSummaryDto(High: 1, Medium: 0, Low: 0, Closed: 1), summary.Risks);
         Assert.Equal(new RequirementSummaryDto(Draft: 1, InReview: 0, Approved: 1, Cancelled: 0), summary.Requirements);
-        Assert.Equal(new DocumentSummaryDto(Approved: 1, Tracked: documentTypeIds.Count - 1), summary.Documents);
+        Assert.Equal(new WorkItemSummaryDto(Waiting: 0, NotStarted: 0, Started: 1, Completed: 1, Canceled: 1, Overdue: 0), summary.WorkItems);
         Assert.Equal(
             [new OwnerWorkloadDto(analystId, "Elif Yılmaz", Open: 2, Overdue: 1), new OwnerWorkloadDto(null, "Müşteri BT", Open: 1, Overdue: 0)],
             summary.Workload);
     }
 
     [Fact]
-    public async Task Get_ProjectWithoutRecords_IsEmptyButTracksEveryDocumentType()
+    public async Task Get_ProjectWithoutRecords_IsEmpty()
     {
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var summary = await SummaryAsync(projectId);
 
         Assert.Equal(0, summary.OpenIssues.Open + summary.OpenIssues.Closed);
         Assert.Equal(new RiskSummaryDto(0, 0, 0, 0), summary.Risks);
-        Assert.Equal(new DocumentSummaryDto(Approved: 0, Tracked: (await DocumentTypeIdsAsync()).Count), summary.Documents);
+        Assert.Equal(new WorkItemSummaryDto(0, 0, 0, 0, 0, 0), summary.WorkItems);
         Assert.Empty(summary.Workload);
     }
 
@@ -118,12 +117,4 @@ public class ProjectSummaryServiceTests(DatabaseFixture database)
         await Assert.ThrowsAsync<NotFoundException>(() => SummaryAsync(int.MaxValue));
     }
 
-    private async Task<List<int>> DocumentTypeIdsAsync()
-    {
-        await using var scope = database.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>().DocumentTypes
-            .OrderBy(t => t.Id)
-            .Select(t => t.Id)
-            .ToListAsync();
-    }
 }

@@ -20,10 +20,8 @@ public class RequestDecisionConfiguration : IEntityTypeConfiguration<RequestDeci
 
         // Decisions are read per project, newest first.
         builder.HasIndex(x => new { x.ProjectId, x.DecisionDate });
-        builder.HasIndex(x => x.StepRecordId).IsUnique();
 
         builder.HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId);
-        builder.HasOne(x => x.StepRecord).WithMany().HasForeignKey(x => x.StepRecordId);
 
         builder.ConfigureAuditFields();
     }

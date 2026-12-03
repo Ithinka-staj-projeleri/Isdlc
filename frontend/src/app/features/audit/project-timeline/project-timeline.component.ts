@@ -4,18 +4,19 @@ import { RouterLink } from '@angular/router';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { MEETING_TYPE_LABELS } from '../../meetings/models/meeting';
-import { STEP_ACTION_LABELS } from '../../process/models/project-process';
+import { PROJECT_STATUS_LABELS } from '../../../shared/models/project-status';
 import { AuditService } from '../audit.service';
 import { TimelineEvent, TimelineEventKind } from '../models/timeline';
 
 /** The project detail tab each kind of event opens. */
 const TAB_OF: Record<TimelineEventKind, string | null> = {
     Created: 'general',
-    Step: 'process',
+    Status: 'general',
     Meeting: 'meetings',
     Decision: 'open-issues',
     RequirementApproved: 'requirements',
     RiskClosed: 'risks',
+    WorkItemCompleted: 'work-items',
 };
 
 interface TimelineDay {
@@ -65,11 +66,8 @@ export class ProjectTimelineComponent {
         switch (event.kind) {
             case 'Created':
                 return `Kayıt açıldı · ${event.recordCode}`;
-            case 'Step': {
-                const action = event.stepAction ? STEP_ACTION_LABELS[event.stepAction] : '';
-                const jump = event.jumpedToStepCode ? ` → ${event.jumpedToStepCode}. adıma dönüldü` : '';
-                return `Adım ${event.recordCode} · ${action}${jump}`;
-            }
+            case 'Status':
+                return `Durum: ${event.status ? PROJECT_STATUS_LABELS[event.status] : ''}`;
             case 'Meeting':
                 return `Tutanak ${event.recordCode} · ${event.meetingType ? MEETING_TYPE_LABELS[event.meetingType] : ''}`;
             case 'Decision':
@@ -78,6 +76,8 @@ export class ProjectTimelineComponent {
                 return `Gereksinim ${event.recordCode} onaylandı`;
             case 'RiskClosed':
                 return `Risk ${event.recordCode} kapandı`;
+            case 'WorkItemCompleted':
+                return `Görev ${event.recordCode} tamamlandı`;
         }
     }
 

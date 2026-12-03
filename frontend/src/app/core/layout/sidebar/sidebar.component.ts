@@ -9,7 +9,6 @@ const WORK_GROUPS: NavGroup[] = [
   {
     title: 'Çalışma', items: [
       { path: '/dashboard', label: 'Gösterge Paneli' },
-      { path: '/requests', label: 'Talepler' },
       { path: '/projects', label: 'Projeler' },
       { path: '/process-improvements', label: 'Süreç İyileştirme' },
     ]
@@ -21,11 +20,6 @@ const WORK_GROUPS: NavGroup[] = [
       { path: '/risks', label: 'Risk Yönetimi' },
       { path: '/open-issues', label: 'Açık Konular' },
       { path: '/meetings', label: 'Toplantı Tutanakları' },
-    ]
-  },
-  {
-    title: 'Kütüphane', items: [
-      { path: '/process-library', label: 'Süreç Kütüphanesi' },
     ]
   },
 ];

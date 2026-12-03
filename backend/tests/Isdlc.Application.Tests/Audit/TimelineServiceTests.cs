@@ -14,16 +14,20 @@ using Isdlc.Application.Risks.Dtos;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Domain.Meetings;
 using Isdlc.Domain.OpenIssues;
-using Isdlc.Domain.Process;
+using Isdlc.Domain.Projects;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
+using Isdlc.Domain.WorkItems;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Isdlc.Application.Tests.Audit;
 
 /// <summary>
 /// A project's timeline on a real database. Records are made through the real services (so the audit log rows the
-/// timeline reads are real), except step records, which are added directly. Expectations: docs/audit-api.md → Zaman çizelgesi.
+/// timeline reads are real); a status change is saved through EF, so it is in the audit log too.
+/// Expectations: docs/audit-api.md → Zaman çizelgesi; Faz 8 (statuses and completed work items in place of steps):
+/// docs/work-items.md → 8.
 /// The tests under "Cross tests" are the cross test (PLANNING.md): Dide → Erva's modules.
 /// </summary>
 [Collection("Database")]
@@ -45,21 +49,18 @@ public class TimelineServiceTests(DatabaseFixture database)
         return await action(scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(), analystId);
     }
 
-    private Task<int> AddStepRecordAsync(int projectId, string stepCode, StepAction action, DateTime performedAt, string? note = null) =>
-        InScopeAsync(async (db, userId) =>
+    private Task<int> SetProjectStatusAsync(int projectId, ProjectStatus status) =>
+        InScopeAsync(async (db, _) =>
         {
-            var record = new StepRecord
-            {
-                ProjectId = projectId,
-                ProcessStepId = await TestProjects.StepIdAsync(database, stepCode),
-                Action = action,
-                Note = note,
-                PerformedById = userId,
-                PerformedAt = performedAt,
-            };
-            db.StepRecords.Add(record);
-            await db.SaveChangesAsync(CancellationToken.None);
-            return record.Id;
+            (await db.Projects.SingleAsync(p => p.Id == projectId)).Status = status;
+            return await db.SaveChangesAsync(CancellationToken.None);
+        });
+
+    private Task<int> SetWorkItemStatusAsync(int workItemId, WorkItemStatus status) =>
+        InScopeAsync(async (db, _) =>
+        {
+            (await db.WorkItems.SingleAsync(w => w.Id == workItemId)).Status = status;
+            return await db.SaveChangesAsync(CancellationToken.None);
         });
 
     [Fact]
@@ -71,37 +72,50 @@ public class TimelineServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_NewProject_HasOnlyTheCreatedEvent()
     {
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var result = await ListAsync(projectId);
 
         var created = Assert.Single(result.Items);
         Assert.Equal(TimelineEventKind.Created, created.Kind);
-        Assert.Equal("Test projesi (1)", created.Title);
+        Assert.Equal("Test projesi (Active)", created.Title);
         Assert.Equal(1, result.TotalCount);
     }
 
     [Fact]
-    public async Task List_StepRecords_NewestFirstWithStepTitleAndNote()
+    public async Task List_StatusChanges_NewestFirstWithTheNewStatus()
     {
-        var projectId = await TestProjects.CreateAsync(database, "3");
-        var now = DateTime.UtcNow;
-        await AddStepRecordAsync(projectId, "1", StepAction.Completed, now.AddHours(-2));
-        await AddStepRecordAsync(projectId, "2", StepAction.Completed, now.AddHours(-1), "Klasör açıldı.");
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.UnderReview);
+        await SetProjectStatusAsync(projectId, ProjectStatus.Planned);
+        await SetProjectStatusAsync(projectId, ProjectStatus.Active);
 
-        var steps = (await ListAsync(projectId)).Items.Where(e => e.Kind == TimelineEventKind.Step).ToList();
+        var changes = (await ListAsync(projectId)).Items.Where(e => e.Kind == TimelineEventKind.Status).ToList();
 
-        Assert.Equal(["2", "1"], steps.Select(s => s.RecordCode));
-        Assert.Equal("Teklif / proje klasörü açılır", steps[0].Title);
-        Assert.Equal("Klasör açıldı.", steps[0].Note);
-        Assert.Equal(StepAction.Completed, steps[0].StepAction);
-        Assert.Equal("Elif Yılmaz", steps[0].PerformedBy.FullName);
+        Assert.Equal([ProjectStatus.Active, ProjectStatus.Planned], changes.Select(s => s.Status));
+        var project = await TestProjects.GetAsync(database, projectId);
+        Assert.All(changes, c => Assert.Equal((project.Code, project.Name), (c.RecordCode, c.Title)));
+        Assert.Equal("Elif Yılmaz", changes[0].PerformedBy.FullName);
+    }
+
+    [Fact]
+    public async Task List_WorkItemCompleted_IsAnEventButOtherStatusChangesAreNot()
+    {
+        var projectId = await TestProjects.CreateAsync(database);
+        var itemId = await TestWorkItems.CreateAsync(database, projectId, "Kapsam onaylanır");
+        await SetWorkItemStatusAsync(itemId, WorkItemStatus.InProgress);
+        await SetWorkItemStatusAsync(itemId, WorkItemStatus.Done);
+
+        var completed = Assert.Single((await ListAsync(projectId)).Items, e => e.Kind == TimelineEventKind.WorkItemCompleted);
+
+        Assert.Equal(itemId, completed.RecordId);
+        Assert.Equal("GRV-001", completed.RecordCode);
+        Assert.Equal("Kapsam onaylanır", completed.Title);
     }
 
     [Fact]
     public async Task List_MeetingWithADecision_ShowsTheMeetingOnItsDateAndTheDecision()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         await InScopeAsync((db, userId) =>
             new MeetingService(db, new TestUser(userId), new RecordingNotificationService(), TimeProvider.System)
                 .CreateAsync(projectId, new CreateMeetingDto
@@ -133,7 +147,7 @@ public class TimelineServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_RequirementApproved_IsAnEventButOtherStatusChangesAreNot()
     {
-        var projectId = await TestProjects.CreateAsync(database, "7");
+        var projectId = await TestProjects.CreateAsync(database);
         var requirement = await InScopeAsync((db, userId) =>
             new RequirementService(db, new TestUser(userId)).CreateAsync(projectId, new CreateRequirementDto
             {
@@ -158,16 +172,14 @@ public class TimelineServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_Paging_CountsEveryEventAndReturnsThePage()
     {
-        var projectId = await TestProjects.CreateAsync(database, "4");
-        var now = DateTime.UtcNow;
-        for (var i = 0; i < 3; i++)
-        {
-            await AddStepRecordAsync(projectId, "1", StepAction.Completed, now.AddMinutes(1 + i));
-        }
+        var projectId = await TestProjects.CreateAsync(database);
+        await SetProjectStatusAsync(projectId, ProjectStatus.Planned);
+        await SetProjectStatusAsync(projectId, ProjectStatus.Active);
+        await SetProjectStatusAsync(projectId, ProjectStatus.Planned);
 
         var page = await ListAsync(projectId, new PageRequest { Page = 2, PageSize = 2 });
 
-        Assert.Equal(4, page.TotalCount); // three steps and the project's creation
+        Assert.Equal(4, page.TotalCount); // three status changes and the project's creation
         Assert.Equal(2, page.Items.Count);
         Assert.Equal(TimelineEventKind.Created, page.Items[^1].Kind);
     }
@@ -210,7 +222,7 @@ public class TimelineServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_RiskClosed_IsAnEventButMonitoringIsNot()
     {
-        var projectId = await TestProjects.CreateAsync(database, "7");
+        var projectId = await TestProjects.CreateAsync(database);
         var risk = await CreateRiskAsync(projectId);
 
         await UpdateRiskAsync(projectId, risk.Id, RiskStatus.Monitoring);
@@ -229,7 +241,7 @@ public class TimelineServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_RiskClosedTwice_ShowsBothClosingsWithTheCurrentTitle()
     {
-        var projectId = await TestProjects.CreateAsync(database, "7");
+        var projectId = await TestProjects.CreateAsync(database);
         var risk = await CreateRiskAsync(projectId);
 
         await UpdateRiskAsync(projectId, risk.Id, RiskStatus.Closed);
@@ -248,7 +260,7 @@ public class TimelineServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_RequirementApprovedAgainAfterReview_ShowsTwoApprovals()
     {
-        var projectId = await TestProjects.CreateAsync(database, "7");
+        var projectId = await TestProjects.CreateAsync(database);
         var requirement = await InScopeAsync((db, userId) =>
             new RequirementService(db, new TestUser(userId)).CreateAsync(projectId, new CreateRequirementDto
             {
@@ -269,7 +281,7 @@ public class TimelineServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_OnlyDecisionOpenIssuesAreEvents()
     {
-        var projectId = await TestProjects.CreateAsync(database, "7");
+        var projectId = await TestProjects.CreateAsync(database);
         await CreateOpenIssueAsync(projectId, OpenIssueType.Question, "Raporlar hangi formatta?");
         await CreateOpenIssueAsync(projectId, OpenIssueType.Action, "Örnek rapor gönderilecek");
         var decision = await CreateOpenIssueAsync(projectId, OpenIssueType.Decision, "Raporlar Excel olarak alınacak");
@@ -284,53 +296,14 @@ public class TimelineServiceTests(DatabaseFixture database)
     }
 
     [Fact]
-    public async Task List_AnswerNo_ShowsTheStepJumpedTo()
-    {
-        var projectId = await TestProjects.CreateAsync(database, "4");
-        await InScopeAsync(async (db, userId) =>
-        {
-            db.StepRecords.Add(new StepRecord
-            {
-                ProjectId = projectId,
-                ProcessStepId = await TestProjects.StepIdAsync(database, "4"),
-                JumpedToStepId = await TestProjects.StepIdAsync(database, "3"),
-                Action = StepAction.No,
-                Note = "Eksik bilgi var.",
-                PerformedById = userId,
-                PerformedAt = DateTime.UtcNow,
-            });
-            return await db.SaveChangesAsync(CancellationToken.None);
-        });
-
-        var step = Assert.Single((await ListAsync(projectId)).Items, e => e.Kind == TimelineEventKind.Step);
-
-        Assert.Equal(StepAction.No, step.StepAction);
-        Assert.Equal("4", step.RecordCode);
-        Assert.Equal("3", step.JumpedToStepCode);
-        Assert.Equal("Eksik bilgi var.", step.Note);
-    }
-
-    [Fact]
-    public async Task List_SameMoment_LaterKindFirstAndCreatedLast()
-    {
-        var projectId = await TestProjects.CreateAsync(database, "1");
-        var createdAt = (await TestProjects.GetAsync(database, projectId)).CreatedAt;
-        await AddStepRecordAsync(projectId, "1", StepAction.Completed, createdAt);
-
-        var items = (await ListAsync(projectId)).Items;
-
-        Assert.Equal([TimelineEventKind.Step, TimelineEventKind.Created], items.Select(e => e.Kind));
-    }
-
-    [Fact]
     public async Task List_AnotherProjectsRecords_AreNotShown()
     {
-        var projectId = await TestProjects.CreateAsync(database, "7");
-        var otherId = await TestProjects.CreateAsync(database, "7");
+        var projectId = await TestProjects.CreateAsync(database);
+        var otherId = await TestProjects.CreateAsync(database);
         var otherRisk = await CreateRiskAsync(otherId);
         await UpdateRiskAsync(otherId, otherRisk.Id, RiskStatus.Closed);
         await CreateOpenIssueAsync(otherId, OpenIssueType.Decision, "Başka projenin kararı");
-        await AddStepRecordAsync(otherId, "1", StepAction.Completed, DateTime.UtcNow);
+        await SetProjectStatusAsync(otherId, ProjectStatus.Planned);
 
         var created = Assert.Single((await ListAsync(projectId)).Items);
 

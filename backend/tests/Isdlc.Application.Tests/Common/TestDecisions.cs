@@ -1,4 +1,4 @@
-using Isdlc.Application.Process.Dtos;
+using Isdlc.Application.Projects.Dtos;
 using Isdlc.Domain.Projects;
 
 namespace Isdlc.Application.Tests.Common;

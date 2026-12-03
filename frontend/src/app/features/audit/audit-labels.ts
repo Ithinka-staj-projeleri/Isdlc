@@ -1,5 +1,4 @@
 import { PROJECT_STATUS_LABELS } from '../../shared/models/project-status';
-import { DOCUMENT_STATUS_LABELS } from '../documents/models/document';
 import { MEETING_TYPE_LABELS } from '../meetings/models/meeting';
 import { OPEN_ISSUE_STATUS_LABELS, OPEN_ISSUE_TYPE_LABELS } from '../open-issues/models/open-issue';
 import {
@@ -12,12 +11,18 @@ import { RISK_CATEGORY_LABELS, RISK_STATUS_LABELS } from '../risks/models/risk';
 import {
     IMPROVEMENT_SOURCE_LABELS, PILOT_RESULT_LABELS,
 } from '../process-improvements/models/process-improvement';
-import { DECISION_REASON_LABELS, REQUEST_DECISION_LABELS } from '../process/models/request-decision';
+import { DECISION_REASON_LABELS, REQUEST_DECISION_LABELS } from '../projects/request-decisions/request-decision';
 import { WORK_ITEM_PRIORITY_LABELS, WORK_ITEM_STATUS_LABELS } from '../work-items/models/work-item';
 import { AuditAction, AuditEntityType } from './models/audit-log';
 
 // Turkish text for the audit log. The API sends C# names (entity, field, enum value); the screen shows these.
 // When a module adds a field, its label goes here; an unknown field is shown with its C# name.
+
+/** The Documents module was removed in Faz 8 (B8); its old records still appear in the history. */
+const DOCUMENT_STATUS_LABELS: Record<string, string> = {
+    NotStarted: 'Başlanmadı', InProgress: 'Hazırlanıyor', InReview: 'İncelemede', Approved: 'Onaylandı',
+    NotRequired: 'Gerekmiyor',
+};
 
 export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
     Project: 'Proje',
@@ -110,6 +115,7 @@ const FIELD_LABELS: Record<AuditEntityType, Record<string, string>> = {
         RequesterName: 'Talebi ileten kişi',
         RequesterContact: 'İletişim',
         Notes: 'Notlar',
+        // Removed in Faz 8 (B8, the flow); kept so the history of older projects still reads in Turkish.
         RequiresOffer: 'Teklif hazırlanacak',
         // Removed in Faz 8 (karar 15e); kept so the history of older projects still reads in Turkish.
         RequiresNda: 'Gizlilik sözleşmesi (NDA)',

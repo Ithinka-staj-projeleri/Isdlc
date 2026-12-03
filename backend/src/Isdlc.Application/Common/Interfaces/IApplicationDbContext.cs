@@ -1,11 +1,9 @@
 using Isdlc.Domain.Agents;
 using Isdlc.Domain.Audit;
-using Isdlc.Domain.Documents;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.Meetings;
 using Isdlc.Domain.Notifications;
 using Isdlc.Domain.OpenIssues;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.ProcessImprovements;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.QuestionBank;
@@ -29,18 +27,11 @@ public interface IApplicationDbContext
     DbSet<User> Users { get; }
     DbSet<UserPermission> UserPermissions { get; }
     DbSet<Project> Projects { get; }
-    DbSet<ProcessFlow> ProcessFlows { get; }
-    DbSet<ProcessStage> ProcessStages { get; }
-    DbSet<ProcessStep> ProcessSteps { get; }
-    DbSet<ProcessStepJump> ProcessStepJumps { get; }
-    DbSet<StepRecord> StepRecords { get; }
     DbSet<RequestDecision> RequestDecisions { get; }
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<OpenIssue> OpenIssues { get; }
     DbSet<Meeting> Meetings { get; }
     DbSet<Requirement> Requirements { get; }
-    DbSet<DocumentType> DocumentTypes { get; }
-    DbSet<ProjectDocument> ProjectDocuments { get; }
     DbSet<Risk> Risks { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<QuestionSet> QuestionSets { get; }

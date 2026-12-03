@@ -7,17 +7,23 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { PROJECT_STATUSES } from '../../../shared/models/project-status';
 import { PROJECT_STATUS_LABELS, PROJECT_STATUS_TONES, REQUEST_TYPE_LABELS } from '../project-labels';
 import { PagedResult } from '../../../shared/models/paged-result';
 import { ProjectFilter, ProjectListItem, ProjectStatus } from '../project.model';
 import { ProjectService } from '../project.service';
 
-/** Which menu opened the list: "Talepler" (before the project stage) or "Projeler" (from it on, and closed ones). */
-export type ProjectListMode = 'requests' | 'projects';
+/**
+ * Faz 8 (karar 17c): requests and projects are one list. The tabs are Talepler (Değerlendirmede), Aktif (Planlandı and
+ * Devam Ediyor) and Tümü; the "Durum" choice narrows it to one status.
+ */
+type ProjectTab = 'requests' | 'active' | 'all';
+type ProjectView = ProjectTab | ProjectStatus;
 
-/** The "Durum" choice on the Projeler page: active projects, everything, or one closed status. */
-// A postponed request is a waiting request, so it is on the Talepler page, not here.
-type ProjectView = 'active' | 'all' | Exclude<ProjectStatus, 'Active' | 'Postponed'>;
+const TAB_STATUSES: Record<Exclude<ProjectTab, 'all'>, ProjectStatus[]> = {
+  requests: ['UnderReview'],
+  active: ['Planned', 'Active'],
+};
 
 const PAGE_SIZE = 20;
 
@@ -42,18 +48,14 @@ export class ProjectListComponent {
   readonly requestTypeLabels = REQUEST_TYPE_LABELS;
   readonly pageSize = PAGE_SIZE;
 
-  readonly viewOptions: { value: ProjectView; label: string }[] = [
-    { value: 'active', label: 'Aktif projeler' },
-    { value: 'all', label: 'Tüm kayıtlar' },
-    { value: 'Closed', label: 'Kapandı' },
-    { value: 'Rejected', label: 'Reddedildi' },
-    { value: 'Lost', label: 'Kaybedildi' },
-    { value: 'Redirected', label: 'Yönlendirildi' },
+  readonly tabs: { value: ProjectTab; label: string }[] = [
+    { value: 'requests', label: 'Talepler' },
+    { value: 'active', label: 'Aktif' },
+    { value: 'all', label: 'Tümü' },
   ];
 
-  readonly mode = toSignal(this._route.data.pipe(map((data) => data['mode'] as ProjectListMode)), {
-    initialValue: 'projects' as ProjectListMode,
-  });
+  readonly statusOptions = PROJECT_STATUSES;
+
   private readonly _query = toSignal(this._route.queryParamMap, { requireSync: true });
 
   /**
@@ -62,8 +64,16 @@ export class ProjectListComponent {
    */
   readonly canOpenRequest = computed(() => !!this._auth.user());
 
-  readonly title = computed(() => (this.mode() === 'requests' ? 'Talepler' : 'Projeler'));
+  readonly emptyMessage = computed(() => (this.view() === 'requests' ? 'Değerlendirmede talep yok.' : 'Bu filtreye uyan proje yok.'));
+
   readonly view = computed(() => (this._query().get('view') as ProjectView | null) ?? 'active');
+  /** The highlighted tab; a single status is shown under Tümü. */
+  readonly tab = computed<ProjectTab>(() => {
+    const view = this.view();
+    return view === 'requests' || view === 'active' ? view : 'all';
+  });
+  /** The status chosen in the "Durum" list, or '' for the whole tab. */
+  readonly statusChoice = computed(() => (this.tabs.some((t) => t.value === this.view()) ? '' : this.view()));
   readonly search = computed(() => this._query().get('search') ?? '');
   readonly analystId = computed(() => this._query().get('analyst') ?? '');
   readonly page = computed(() => Number(this._query().get('page')) || 1);
@@ -77,16 +87,11 @@ export class ProjectListComponent {
       pageSize: PAGE_SIZE,
     };
 
-    if (this.mode() === 'requests') {
-      return { ...filter, phase: 'Request' };
-    }
-
-    // The Projeler page never shows waiting requests: they are on the Talepler page.
     const view = this.view();
-    if (view === 'active') {
-      return { ...filter, phase: 'Project', status: 'Active' };
+    if (view === 'all') {
+      return filter;
     }
-    return view === 'all' ? { ...filter, phase: 'Project' } : { ...filter, phase: 'Project', status: view };
+    return { ...filter, status: view === 'requests' || view === 'active' ? TAB_STATUSES[view] : [view] };
   });
 
   /** Reloads whenever the filter changes; a newer request cancels the older one. */
@@ -127,6 +132,20 @@ export class ProjectListComponent {
 
   onViewChange(view: string): void {
     this.setFilter({ view: view === 'active' ? null : view });
+  }
+
+  /** "Tüm durumlar" goes back to the Tümü tab. */
+  onStatusChange(status: string): void {
+    this.onViewChange(status || 'all');
+  }
+
+  /** "3 / 5 görev": completed among those not canceled; nothing when the project has no work items. */
+  progressText(project: ProjectListItem): string | null {
+    return project.workItems.total > 0 ? `${project.workItems.completed} / ${project.workItems.total}` : null;
+  }
+
+  progressPercent(project: ProjectListItem): number {
+    return project.workItems.total > 0 ? Math.round((project.workItems.completed / project.workItems.total) * 100) : 0;
   }
 
   onAnalystChange(analystId: string): void {

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Isdlc.Domain.Identity;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 
 namespace Isdlc.Infrastructure.Persistence.Seeding;
@@ -27,60 +26,17 @@ internal static class SeedFiles
             ?? throw new InvalidOperationException($"Seed file '{fileName}' is empty.");
     }
 
-    /// <summary>Every flow file in Seed/flows, one flow per file.</summary>
-    public static IReadOnlyList<ProcessFlowFile> ReadFlows()
-    {
-        const string prefix = "Isdlc.Infrastructure.Seed.flows.";
-        return typeof(SeedFiles).Assembly.GetManifestResourceNames()
-            .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal)
-            .Select(name => Read<ProcessFlowFile>("flows." + name[prefix.Length..]))
-            .ToList();
-    }
-
-    public record ProcessFlowFile(
-        string Code,
-        int Order,
-        string Name,
-        ProcessFlowKind Kind,
-        int? ProjectStageOrder,
-        List<StageSeed> Stages,
-        List<StepSeed> Steps,
-        ProcessFlowUse? UsedFor = null);
-
-    public record StageSeed(int Order, string Title, string ShortTitle);
-
-    public record StepSeed(
-        string Code,
-        int StageOrder,
-        int Order,
-        string Text,
-        bool IsDecision,
-        string? NoBranchText,
-        Permission ResponsiblePermission,
-        Permission? ApproverPermission,
-        ProjectStatus? NoOutcome,
-        List<JumpSeed> NoJumps,
-        List<StepConditionRule>? Conditions = null,
-        List<StepPrerequisite>? Prerequisites = null);
-
-    public record JumpSeed(string TargetStepCode, string Label);
-
     public record UsersFile(List<UserSeed> Users);
 
     /// <summary>
-    /// Permissions: what the user can do in the flow (Faz 7 · A2). IsTenantAdmin: Ithinka's company administrator
+    /// Permissions: the user's permissions (Faz 7 · A2; Faz 8 meanings). IsTenantAdmin: Ithinka's company administrator
     /// (Faz 6 · T4); optional in the file.
     /// </summary>
     public record UserSeed(string FullName, string Email, List<Permission> Permissions, bool IsTenantAdmin = false);
 
-    public record DocumentTypesFile(List<DocumentTypeSeed> DocumentTypes);
-
-    public record DocumentTypeSeed(string Code, string Name, string? Description, int StageOrder, int Order);
-
     public record SampleProjectsFile(List<ProjectSeed> Projects);
 
-    /// <summary>A sample record. With ParentCode it is an add-on of that project (listed before it) on the add-on flow.</summary>
+    /// <summary>A sample record in its status. With ParentCode it is an add-on of that project (listed before it).</summary>
     public record ProjectSeed(
         string Code,
         string? ParentCode,
@@ -94,21 +50,17 @@ internal static class SeedFiles
         string RequesterName,
         string? RequesterContact,
         string? Notes,
-        bool RequiresOffer,
         string? BusinessAnalystEmail,
         string? ProjectManagerEmail,
         int? Level,
         ProjectPriority? Priority,
         ProjectStatus Status,
-        string? CurrentStepCode,
-        string? ClosedAtStepCode,
         DateOnly RequestDate,
         DateOnly? DueDate,
         DecisionSeed? Decision);
 
     /// <summary>
-    /// The Talep Ret / Erteleme Formu of a rejected, lost or postponed sample project; it belongs to the record that
-    /// closed or postponed the project.
+    /// The Talep Ret / Erteleme Formu of a rejected, lost or postponed sample project.
     /// </summary>
     public record DecisionSeed(
         RequestDecisionKind Decision,

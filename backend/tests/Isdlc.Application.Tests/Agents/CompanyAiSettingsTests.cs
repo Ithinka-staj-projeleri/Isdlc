@@ -41,10 +41,6 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
             tenantId = tenant.Id;
         }
 
-        await using (var scope = database.CreateScope(tenantId))
-        {
-            await scope.ServiceProvider.GetRequiredService<ITenantTemplates>().ApplyAsync();
-        }
 
         var analyst = await TestUsers.CreateAsync(database, null, permission: Permission.Analysis, tenantId: tenantId);
         await TestUsers.CreateAsync(database, null, permission: Permission.ProjectManagement, tenantId: tenantId);
@@ -120,7 +116,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
     public async Task TextAssistants_NotAllowed_Are503AndTheServiceIsNotCalled(bool aiEnabled, bool dataSharing)
     {
         var company = await CreateCompanyAsync(aiEnabled, dataSharing);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         var agent = new FakeAgentClient();
 
         var meeting = await Assert.ThrowsAsync<ServiceUnavailableException>(() => AsCompanyAsync(company, agent,
@@ -138,7 +134,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
     public async Task TextAssistants_BothSwitchesOn_CallTheService()
     {
         var company = await CreateCompanyAsync(aiEnabled: true, dataSharing: true);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         var agent = new FakeAgentClient();
 
         await AsCompanyAsync(company, agent, s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
@@ -153,7 +149,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
     {
         // The recording stays on the AI service's machine: the permission to send data out is not needed.
         var company = await CreateCompanyAsync(aiEnabled: true, dataSharing: false);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         var agent = new FakeAgentClient();
 
         var transcript = await AsCompanyAsync(company, agent, async s =>
@@ -170,7 +166,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
     public async Task Transcribe_AiOff_Is503AndTheServiceIsNotCalled()
     {
         var company = await CreateCompanyAsync(aiEnabled: false, dataSharing: false);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         var agent = new FakeAgentClient();
 
         var error = await Assert.ThrowsAsync<ServiceUnavailableException>(() => AsCompanyAsync(company, agent, async s =>
@@ -219,7 +215,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
     {
         // The fourth assistant that sends text: scoring one risk the person typed.
         var company = await CreateCompanyAsync(aiEnabled, dataSharing);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         var agent = new FakeAgentClient();
 
         var error = await Assert.ThrowsAsync<ServiceUnavailableException>(() => AsCompanyAsync(company, agent,
@@ -235,7 +231,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
     {
         // Order (docs/multi-tenancy.md): sign-in and the project are checked before the company's switches.
         var company = await CreateCompanyAsync(aiEnabled: false, dataSharing: false);
-        var projectId = await TestProjects.CreateAsync(database, null, ProjectStatus.Closed, tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Closed, tenantId: company.TenantId);
         var agent = new FakeAgentClient();
 
         await Assert.ThrowsAsync<ConflictException>(() => AsCompanyAsync(company, agent,

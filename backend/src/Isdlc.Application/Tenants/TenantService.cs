@@ -14,7 +14,6 @@ public class TenantService(
     IApplicationDbContext db,
     ICurrentUserService currentUser,
     ITenantContext tenantContext,
-    ITenantTemplates templates,
     IPasswordHasher passwordHasher,
     TimeProvider timeProvider) : ITenantService
 {
@@ -63,19 +62,18 @@ public class TenantService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var tenant = new Tenant { Code = code, Name = request.Name.Trim(), IsActive = true, CreatedAt = now };
 
-        // The company, its template copy and its first administrator are saved together or not at all.
+        // The company and its first administrator are saved together or not at all. Nothing else is copied: a new
+        // company starts empty and sets up its own work (Faz 8, karar 15).
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync(cancellationToken);
 
         // Opening a company is the one place a service works as another company (docs/multi-tenancy.md → Seed ve şablon):
-        // the template copy and the administrator are written to the new company, then the request goes back to its own.
+        // the administrator is written to the new company, then the request goes back to its own.
         var previous = tenantContext.TenantId;
         tenantContext.Use(tenant.Id);
         try
         {
-            await templates.ApplyAsync(cancellationToken);
-
             db.Users.Add(new User
             {
                 FullName = admin.FullName.Trim(),

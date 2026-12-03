@@ -136,7 +136,7 @@ public class WorkItemServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_OnClosedProject_IsAConflict()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, ProjectStatus.Closed);
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Closed);
 
         await Assert.ThrowsAsync<ConflictException>(() => AsAsync(TestProjects.Developer,
             s => s.CreateAsync(projectId, new SaveWorkItemDto { Title = "X" }, CancellationToken.None)));

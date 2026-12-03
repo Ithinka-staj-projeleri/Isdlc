@@ -1,3 +1,4 @@
+using Isdlc.Application.Common;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Common.Models;
@@ -5,8 +6,8 @@ using Isdlc.Application.Projects;
 using Isdlc.Application.Projects.Dtos;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Domain.Identity;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -67,11 +68,9 @@ public class ProjectServiceTests(DatabaseFixture database)
 
     /// <summary>A project written straight to the database, for list and code tests that need a given state.</summary>
     private async Task<int> InsertProjectAsync(
-        int analystId, string? stepCode, ProjectStatus status = ProjectStatus.Active, string? code = null,
-        string name = "Liste testi", RequestSource source = RequestSource.Internal, bool requiresOffer = true)
+        int analystId, ProjectStatus status = ProjectStatus.Active, string? code = null,
+        string name = "Liste testi", RequestSource source = RequestSource.Internal, ProjectKind kind = ProjectKind.Request)
     {
-        int? stepId = stepCode is null ? null : await TestProjects.StepIdAsync(database, stepCode);
-        var flowId = await TestProjects.FlowIdAsync(database);
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         var project = new Project
@@ -79,6 +78,7 @@ public class ProjectServiceTests(DatabaseFixture database)
             Code = code ?? $"T-{Guid.NewGuid():N}"[..14],
             Name = name,
             Description = "Test için oluşturuldu.",
+            Kind = kind,
             Source = source,
             RequestChannel = RequestChannel.Email,
             RequestType = RequestType.NewProject,
@@ -86,9 +86,6 @@ public class ProjectServiceTests(DatabaseFixture database)
             RequesterName = "Test",
             BusinessAnalystId = analystId,
             Status = status,
-            ProcessFlowId = flowId,
-            RequiresOffer = requiresOffer,
-            CurrentStepId = stepId,
             RequestDate = new DateOnly(2026, 11, 1),
         };
         db.Projects.Add(project);
@@ -99,16 +96,15 @@ public class ProjectServiceTests(DatabaseFixture database)
     // ---- Create ----
 
     [Fact]
-    public async Task Create_AsBusinessAnalyst_StartsActiveAtFirstStepWithoutPriorityOrLevel()
+    public async Task Create_AsAnalyst_StartsUnderReviewWithoutPriorityOrLevel()
     {
         var analyst = await NewUserAsync(Permission.Analysis, fullName: "Test Analist");
 
         var project = await CreateAsync(analyst, Request(analyst));
 
-        Assert.Equal(ProjectStatus.Active, project.Status);
-        Assert.NotNull(project.CurrentStep);
-        Assert.Equal("1", project.CurrentStep.Code);
-        Assert.Equal(1, project.CurrentStep.StageOrder);
+        // Faz 8, karar 17a: a new request is Değerlendirmede; there is no flow step any more.
+        Assert.Equal((ProjectStatus.UnderReview, ProjectStatusCategory.Waiting), (project.Status, project.StatusCategory));
+        Assert.Equal(ProjectKind.Request, project.Kind);
         Assert.Null(project.Priority);
         Assert.Null(project.Level);
         Assert.Matches("^[1-9][0-9]*$", project.Code);
@@ -199,7 +195,6 @@ public class ProjectServiceTests(DatabaseFixture database)
             RequestChannel = RequestChannel.Phone,
             RequesterContact = "bilgi@ornek.com",
             Notes = "Toplantıda iletildi.",
-            RequiresOffer = false,
             RequestDate = new DateOnly(2026, 11, 3),
         });
 
@@ -207,7 +202,6 @@ public class ProjectServiceTests(DatabaseFixture database)
         Assert.Equal(RequestChannel.Phone, project.RequestChannel);
         Assert.Equal("bilgi@ornek.com", project.RequesterContact);
         Assert.Equal("Toplantıda iletildi.", project.Notes);
-        Assert.False(project.RequiresOffer);
         Assert.Equal(new DateOnly(2026, 11, 3), project.RequestDate);
     }
 
@@ -245,8 +239,8 @@ public class ProjectServiceTests(DatabaseFixture database)
         var digits = (await CreateAsync(analyst, Request(analyst))).Code.Length + 1;
         var nines = new string('9', digits);            // e.g. "999"
         var power = "1" + new string('0', digits);      // e.g. "1000"
-        await InsertProjectAsync(analyst, "1", code: nines);
-        await InsertProjectAsync(analyst, "1", code: power);
+        await InsertProjectAsync(analyst, code: nines);
+        await InsertProjectAsync(analyst, code: power);
 
         var project = await CreateAsync(analyst, Request(analyst));
 
@@ -259,7 +253,7 @@ public class ProjectServiceTests(DatabaseFixture database)
         // Test records written straight to the database have codes like "T-…"; they are not Proje No values.
         var analyst = await NewUserAsync(Permission.Analysis);
         var before = await CreateAsync(analyst, Request(analyst));
-        await InsertProjectAsync(analyst, "1", code: $"ZZ-{Guid.NewGuid():N}"[..19]);
+        await InsertProjectAsync(analyst, code: $"ZZ-{Guid.NewGuid():N}"[..19]);
 
         var after = await CreateAsync(analyst, Request(analyst));
 
@@ -386,40 +380,31 @@ public class ProjectServiceTests(DatabaseFixture database)
     }
 
     [Fact]
-    public async Task Get_ClosedProject_HasNoCurrentStep()
+    public async Task Get_LostProject_ShowsItsStatusAndCategory()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await InsertProjectAsync(analyst, stepCode: null, ProjectStatus.Lost);
+        var projectId = await InsertProjectAsync(analyst, ProjectStatus.Lost);
 
         var project = (await AsAsync(null, s => s.GetAsync(projectId, CancellationToken.None))).Result;
 
-        Assert.Equal(ProjectStatus.Lost, project.Status);
-        Assert.Null(project.CurrentStep);
+        Assert.Equal((ProjectStatus.Lost, ProjectStatusCategory.Canceled), (project.Status, project.StatusCategory));
     }
 
     // ---- Add-ons (ek geliştirme, D3) ----
 
-    /// <summary>A project an add-on can be opened on: a new software project in a project stage (step 12, stage 3).</summary>
-    private async Task<(int Id, string Code)> AcceptedProjectAsync(
-        int analystId, string? stepCode = "12", ProjectStatus status = ProjectStatus.Active)
+    /// <summary>A project an add-on can be opened on by default: an accepted request (Devam Ediyor).</summary>
+    private async Task<(int Id, string Code)> AcceptedProjectAsync(int analystId, ProjectStatus status = ProjectStatus.Active)
     {
         // Short codes: an add-on adds " / EG-01" and codes are at most 20 characters.
         var code = $"A{Guid.NewGuid():N}"[..8];
-        return (await InsertProjectAsync(analystId, stepCode, status, code), code);
+        return (await InsertProjectAsync(analystId, status, code), code);
     }
 
     private static CreateProjectDto AddOnRequest(int analystId, int parentId) =>
         Request(analystId, "Butona yeni alan") with { RequestType = RequestType.AdditionalModule, ParentProjectId = parentId };
 
-    private async Task<string> FlowCodeOfAsync(int projectId)
-    {
-        await using var scope = database.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        return await db.Projects.Where(p => p.Id == projectId).Select(p => p.ProcessFlow.Code).SingleAsync();
-    }
-
     [Fact]
-    public async Task Create_AddOn_FollowsTheAddOnFlowUnderItsProjectsNumber()
+    public async Task Create_AddOn_IsARequestUnderItsProjectsNumber()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
         var parent = await AcceptedProjectAsync(analyst);
@@ -429,8 +414,7 @@ public class ProjectServiceTests(DatabaseFixture database)
         Assert.Equal($"{parent.Code} / EG-01", addOn.Code);
         Assert.Equal(new ParentProjectDto(parent.Id, parent.Code, "Liste testi"), addOn.ParentProject);
         Assert.Equal(RequestType.AdditionalModule, addOn.RequestType);
-        Assert.Equal(ProcessFlowCodes.AddOn, await FlowCodeOfAsync(addOn.Id));
-        Assert.Equal("1", addOn.CurrentStep?.Code);
+        Assert.Equal((ProjectKind.Request, ProjectStatus.UnderReview), (addOn.Kind, addOn.Status));
     }
 
     [Fact]
@@ -465,7 +449,7 @@ public class ProjectServiceTests(DatabaseFixture database)
     {
         // A delivered project still gets add-ons.
         var analyst = await NewUserAsync(Permission.Analysis);
-        var parent = await AcceptedProjectAsync(analyst, stepCode: null, ProjectStatus.Closed);
+        var parent = await AcceptedProjectAsync(analyst, ProjectStatus.Closed);
 
         var addOn = await CreateAsync(analyst, AddOnRequest(analyst, parent.Id));
 
@@ -473,20 +457,20 @@ public class ProjectServiceTests(DatabaseFixture database)
     }
 
     [Theory]
-    [InlineData("1", ProjectStatus.Active)]   // still a waiting request
-    [InlineData("10", ProjectStatus.Active)]  // offer stage: not accepted yet
-    [InlineData(null, ProjectStatus.Rejected)]
-    [InlineData(null, ProjectStatus.Lost)]
-    [InlineData(null, ProjectStatus.Redirected)]
-    public async Task Create_AddOnOfAProjectNotAcceptedOrClosed_Throws400(string? stepCode, ProjectStatus status)
+    [InlineData(ProjectStatus.UnderReview)] // still a request
+    [InlineData(ProjectStatus.Postponed)]
+    [InlineData(ProjectStatus.Rejected)]
+    [InlineData(ProjectStatus.Lost)]
+    [InlineData(ProjectStatus.Redirected)]
+    public async Task Create_AddOnOfAProjectNotAcceptedOrClosed_Throws400(ProjectStatus status)
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var parent = await AcceptedProjectAsync(analyst, stepCode, status);
+        var parent = await AcceptedProjectAsync(analyst, status);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(
             () => CreateAsync(analyst, AddOnRequest(analyst, parent.Id)));
 
-        Assert.Equal("Ek geliştirme yalnızca kabul edilmiş (Projeler'deki) ya da tamamlanmış bir projeye açılabilir.", error.Message);
+        Assert.Equal("Ek geliştirme yalnızca kabul edilmiş (Planlandı, Devam Ediyor) ya da tamamlanmış bir projeye açılabilir.", error.Message);
     }
 
     [Fact]
@@ -575,14 +559,15 @@ public class ProjectServiceTests(DatabaseFixture database)
     {
         var analyst = await NewUserAsync(Permission.Analysis);
         var accepted = await AcceptedProjectAsync(analyst);
-        var closed = await AcceptedProjectAsync(analyst, stepCode: null, ProjectStatus.Closed);
-        await AcceptedProjectAsync(analyst, "1");                               // waiting request
-        await AcceptedProjectAsync(analyst, stepCode: null, ProjectStatus.Rejected);
+        var planned = await AcceptedProjectAsync(analyst, ProjectStatus.Planned);
+        var closed = await AcceptedProjectAsync(analyst, ProjectStatus.Closed);
+        await AcceptedProjectAsync(analyst, ProjectStatus.UnderReview);        // still a request
+        await AcceptedProjectAsync(analyst, ProjectStatus.Rejected);
         await CreateAsync(analyst, AddOnRequest(analyst, accepted.Id));         // an add-on itself
 
         var result = await ListAsync(new ProjectFilter { AcceptsAddOns = true, BusinessAnalystId = analyst });
 
-        Assert.Equal(new[] { accepted.Id, closed.Id }.Order(), result.Items.Select(p => p.Id).Order());
+        Assert.Equal(new[] { accepted.Id, planned.Id, closed.Id }.Order(), result.Items.Select(p => p.Id).Order());
     }
 
     [Fact]
@@ -613,7 +598,6 @@ public class ProjectServiceTests(DatabaseFixture database)
         RequesterName = request.RequesterName,
         RequesterContact = request.RequesterContact,
         Notes = request.Notes,
-        RequiresOffer = request.RequiresOffer,
         BusinessAnalystId = request.BusinessAnalystId,
         ProjectManagerId = request.ProjectManagerId,
         RequestDate = request.RequestDate,
@@ -621,7 +605,7 @@ public class ProjectServiceTests(DatabaseFixture database)
     };
 
     [Fact]
-    public async Task Update_AnyActiveUser_ChangesTheInformationButNotCodeStatusOrStep()
+    public async Task Update_AnyActiveUser_ChangesTheInformationButNotCodeOrStatus()
     {
         // Decision 1: editing is open to every active user, not only analysts.
         var analyst = await NewUserAsync(Permission.Analysis);
@@ -643,83 +627,42 @@ public class ProjectServiceTests(DatabaseFixture database)
         Assert.Equal(new DateOnly(2027, 6, 1), updated.DueDate);
         Assert.Equal(created.Code, updated.Code);
         Assert.Equal(created.Status, updated.Status);
-        Assert.Equal(created.CurrentStep, updated.CurrentStep);
         Assert.Equal(created.CreatedBy, updated.CreatedBy);
         Assert.NotNull(updated.UpdatedAt);
     }
 
-    // ---- Source and offer (decision D1-3) ----
-
-    /// <summary>The update of a record written straight to the database, with only source and offer changed.</summary>
-    private async Task<ProjectDto> UpdateSourceAndOfferAsync(
-        int analystId, int projectId, RequestSource source, bool requiresOffer) =>
-        (await AsAsync(analystId, s => s.UpdateAsync(projectId, UpdateOf(Request(analystId)) with
-        {
-            Source = source,
-            RequiresOffer = requiresOffer,
-        }, CancellationToken.None))).Result;
+    // ---- Statuses that take records (docs/work-items.md → 3.5) ----
 
     [Theory]
-    [InlineData("1")]
-    [InlineData("3")]
-    public async Task Update_SourceAndOffer_BeforeStep4_Change(string stepCode)
-    {
-        var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await InsertProjectAsync(analyst, stepCode, source: RequestSource.Internal, requiresOffer: true);
-
-        var updated = await UpdateSourceAndOfferAsync(analyst, projectId, RequestSource.External, requiresOffer: false);
-
-        Assert.Equal(RequestSource.External, updated.Source);
-        Assert.False(updated.RequiresOffer);
-    }
-
-    [Theory]
-    [InlineData("4", RequestSource.Internal, true)]  // the step itself: source changes
-    [InlineData("4", RequestSource.External, false)] // the step itself: offer changes
-    [InlineData("10", RequestSource.External, false)]
-    [InlineData("14", RequestSource.Internal, true)]
-    public async Task Update_SourceOrOffer_FromStep4On_Throws409(string stepCode, RequestSource source, bool requiresOffer)
-    {
-        var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await InsertProjectAsync(analyst, stepCode, source: RequestSource.External, requiresOffer: true);
-
-        var error = await Assert.ThrowsAsync<ConflictException>(
-            () => UpdateSourceAndOfferAsync(analyst, projectId, source, requiresOffer));
-
-        Assert.Equal("Talep kaynağı ve teklif bilgisi 4. adıma gelindikten sonra değiştirilemez.", error.Message);
-    }
-
-    [Fact]
-    public async Task Update_SameSourceAndOfferAfterStep4_OtherFieldsStillChange()
-    {
-        // Sending the same values again is not a change, so the rest of the form can still be saved.
-        var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await InsertProjectAsync(analyst, "10", source: RequestSource.External, requiresOffer: true);
-
-        var updated = (await AsAsync(analyst, s => s.UpdateAsync(projectId, UpdateOf(Request(analyst)) with
-        {
-            Source = RequestSource.External,
-            RequiresOffer = true,
-            Notes = "Teklif görüşmesi yapıldı.",
-        }, CancellationToken.None))).Result;
-
-        Assert.Equal("Teklif görüşmesi yapıldı.", updated.Notes);
-    }
-
-    [Theory]
+    [InlineData(ProjectStatus.Postponed)]
     [InlineData(ProjectStatus.Closed)]
     [InlineData(ProjectStatus.Rejected)]
     [InlineData(ProjectStatus.Lost)]
     [InlineData(ProjectStatus.Redirected)]
-    public async Task Update_ProjectNotActive_Throws409(ProjectStatus status)
+    public async Task Update_ProjectThatTakesNoRecords_Throws409(ProjectStatus status)
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        var projectId = await InsertProjectAsync(analyst, stepCode: null, status);
+        var projectId = await InsertProjectAsync(analyst, status);
 
         var error = await Assert.ThrowsAsync<ConflictException>(() => AsAsync(analyst,
             s => s.UpdateAsync(projectId, UpdateOf(Request(analyst)), CancellationToken.None)));
 
-        Assert.Equal("Proje aktif değil; bilgileri değiştirilemez.", error.Message);
+        Assert.Equal(ProjectAccess.NotWritableMessage, error.Message);
+    }
+
+    [Theory]
+    [InlineData(ProjectStatus.UnderReview)]
+    [InlineData(ProjectStatus.Planned)]
+    [InlineData(ProjectStatus.Active)]
+    public async Task Update_ProjectThatTakesRecords_ChangesTheInformation(ProjectStatus status)
+    {
+        var analyst = await NewUserAsync(Permission.Analysis);
+        var projectId = await InsertProjectAsync(analyst, status);
+
+        var updated = (await AsAsync(analyst, s => s.UpdateAsync(
+            projectId, UpdateOf(Request(analyst)) with { Name = "Yeni ad" }, CancellationToken.None))).Result;
+
+        Assert.Equal(("Yeni ad", status), (updated.Name, updated.Status));
     }
 
     [Fact]
@@ -786,36 +729,33 @@ public class ProjectServiceTests(DatabaseFixture database)
     // ---- List ----
 
     [Fact]
-    public async Task List_Phases_SplitEveryRecordInTwo()
+    public async Task List_Tabs_TaleplerIsUnderReview_AktifIsPlannedAndActive()
     {
+        // Karar 17: one list; the screen's tabs are status filters (docs/work-items.md → 4.7).
         var analyst = await NewUserAsync(Permission.Analysis);
-        var stage1 = await InsertProjectAsync(analyst, "1");
-        var stage3 = await InsertProjectAsync(analyst, "4");
-        var stage4 = await InsertProjectAsync(analyst, "12");
-        var redirectedEarly = await InsertProjectAsync(analyst, stepCode: null, ProjectStatus.Redirected);
-        var closed = await InsertProjectAsync(analyst, stepCode: null, ProjectStatus.Closed);
+        var request = await InsertProjectAsync(analyst, ProjectStatus.UnderReview);
+        var planned = await InsertProjectAsync(analyst, ProjectStatus.Planned);
+        var active = await InsertProjectAsync(analyst, ProjectStatus.Active);
+        await InsertProjectAsync(analyst, ProjectStatus.Redirected);
+        await InsertProjectAsync(analyst, ProjectStatus.Closed);
 
-        var requests = await ListAsync(new ProjectFilter { BusinessAnalystId = analyst, Phase = ProjectPhase.Request });
-        var projects = await ListAsync(new ProjectFilter { BusinessAnalystId = analyst, Phase = ProjectPhase.Project });
-        var activeProjects = await ListAsync(new ProjectFilter
+        var requests = await ListAsync(new ProjectFilter { BusinessAnalystId = analyst, Status = [ProjectStatus.UnderReview] });
+        var actives = await ListAsync(new ProjectFilter
         {
-            BusinessAnalystId = analyst, Phase = ProjectPhase.Project, Status = ProjectStatus.Active,
+            BusinessAnalystId = analyst, Status = [ProjectStatus.Planned, ProjectStatus.Active],
         });
 
-        Assert.Equal([stage1, stage3], requests.Items.Select(p => p.Id).Order());
-        Assert.Equal([stage4, redirectedEarly, closed], projects.Items.Select(p => p.Id).Order());
-        Assert.Equal([stage4], activeProjects.Items.Select(p => p.Id));
-        // Every record is on exactly one of the two lists.
-        Assert.Equal(5, requests.TotalCount + projects.TotalCount);
+        Assert.Equal([request], requests.Items.Select(p => p.Id));
+        Assert.Equal(new[] { planned, active }.Order(), actives.Items.Select(p => p.Id).Order());
     }
 
     [Fact]
-    public async Task List_NoPhase_ShowsEverything()
+    public async Task List_NoStatus_ShowsEverything()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        await InsertProjectAsync(analyst, "1");
-        await InsertProjectAsync(analyst, "12");
-        await InsertProjectAsync(analyst, stepCode: null, ProjectStatus.Rejected);
+        await InsertProjectAsync(analyst, ProjectStatus.UnderReview);
+        await InsertProjectAsync(analyst);
+        await InsertProjectAsync(analyst, ProjectStatus.Rejected);
 
         Assert.Equal(3, (await ListAsync(new ProjectFilter { BusinessAnalystId = analyst })).TotalCount);
     }
@@ -824,12 +764,25 @@ public class ProjectServiceTests(DatabaseFixture database)
     public async Task List_Status_KeepsOnlyThatStatus()
     {
         var analyst = await NewUserAsync(Permission.Analysis);
-        await InsertProjectAsync(analyst, "12");
-        var lost = await InsertProjectAsync(analyst, stepCode: null, ProjectStatus.Lost);
+        await InsertProjectAsync(analyst);
+        var lost = await InsertProjectAsync(analyst, ProjectStatus.Lost);
 
-        var result = await ListAsync(new ProjectFilter { BusinessAnalystId = analyst, Status = ProjectStatus.Lost });
+        var result = await ListAsync(new ProjectFilter { BusinessAnalystId = analyst, Status = [ProjectStatus.Lost] });
 
         Assert.Equal([lost], result.Items.Select(p => p.Id));
+    }
+
+    [Fact]
+    public async Task List_ImprovementProposals_AreNotListed()
+    {
+        // They have their own menu (Süreç İyileştirme).
+        var analyst = await NewUserAsync(Permission.Analysis);
+        var request = await InsertProjectAsync(analyst);
+        await InsertProjectAsync(analyst, kind: ProjectKind.Improvement);
+
+        var result = await ListAsync(new ProjectFilter { BusinessAnalystId = analyst });
+
+        Assert.Equal([request], result.Items.Select(p => p.Id));
     }
 
     [Fact]
@@ -858,7 +811,7 @@ public class ProjectServiceTests(DatabaseFixture database)
         // "14" finds Proje No 14, not 114 or 140. (Names may still contain the digits; those match by name.)
         var analyst = await NewUserAsync(Permission.Analysis);
         var created = await CreateAsync(analyst, Request(analyst, "Numara araması"));
-        var longer = await InsertProjectAsync(analyst, "1", code: created.Code + "0", name: "Başka proje");
+        var longer = await InsertProjectAsync(analyst, code: created.Code + "0", name: "Başka proje");
 
         var result = await ListAsync(new ProjectFilter { Search = created.Code, BusinessAnalystId = analyst });
 
@@ -884,9 +837,9 @@ public class ProjectServiceTests(DatabaseFixture database)
         // Not plain numbers, so the Proje No sequence of the other tests is not affected; the order rule is the same.
         var analyst = await NewUserAsync(Permission.Analysis);
         var prefix = $"L{Guid.NewGuid():N}"[..8];
-        var code998 = await InsertProjectAsync(analyst, "1", code: $"{prefix}998");
-        var code1000 = await InsertProjectAsync(analyst, "1", code: $"{prefix}1000");
-        var code999 = await InsertProjectAsync(analyst, "1", code: $"{prefix}999");
+        var code998 = await InsertProjectAsync(analyst, code: $"{prefix}998");
+        var code1000 = await InsertProjectAsync(analyst, code: $"{prefix}1000");
+        var code999 = await InsertProjectAsync(analyst, code: $"{prefix}999");
 
         var result = await ListAsync(new ProjectFilter { BusinessAnalystId = analyst });
 
@@ -900,7 +853,7 @@ public class ProjectServiceTests(DatabaseFixture database)
         var prefix = $"P{Guid.NewGuid():N}"[..8];
         for (var i = 1; i <= 5; i++)
         {
-            await InsertProjectAsync(analyst, "1", code: $"{prefix}{i:D3}");
+            await InsertProjectAsync(analyst, code: $"{prefix}{i:D3}");
         }
 
         var page2 = (await AsAsync(null, s => s.ListAsync(
@@ -912,15 +865,18 @@ public class ProjectServiceTests(DatabaseFixture database)
     }
 
     [Fact]
-    public async Task List_Row_ShowsCurrentStepAndAnalyst()
+    public async Task List_Row_ShowsWorkItemProgressStatusCategoryAndAnalyst()
     {
         var analyst = await NewUserAsync(Permission.Analysis, fullName: "Liste Analisti");
-        await InsertProjectAsync(analyst, "12");
+        var projectId = await InsertProjectAsync(analyst);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.Done);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.Todo);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.Canceled); // not counted
 
         var row = Assert.Single((await ListAsync(new ProjectFilter { BusinessAnalystId = analyst })).Items);
 
-        Assert.Equal("12", row.CurrentStep?.Code);
-        Assert.Equal(3, row.CurrentStep?.StageOrder);
+        Assert.Equal(new WorkItemProgressDto(2, 1), row.WorkItems);
+        Assert.Equal(ProjectStatusCategory.Started, row.StatusCategory);
         Assert.Equal(new UserSummaryDto(analyst, "Liste Analisti"), row.BusinessAnalyst);
     }
 }

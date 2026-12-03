@@ -29,6 +29,54 @@
   }
 }
 
+// The same segmented control as the dashboard's scope.
+.tabs {
+  display: inline-flex;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+
+  button {
+    padding: 6px 16px;
+    border: 0;
+    background: var(--panel);
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+
+    & + button {
+      border-left: 1px solid var(--line);
+    }
+
+    &.on {
+      background: var(--accent);
+      color: #fff;
+    }
+  }
+}
+
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+
+  .bar {
+    width: 56px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--line);
+    overflow: hidden;
+
+    span {
+      display: block;
+      height: 100%;
+      background: var(--ok);
+    }
+  }
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -109,11 +157,6 @@ tbody tr {
     color: var(--accent);
     text-decoration: underline;
   }
-}
-
-.step {
-  font-weight: 600;
-  color: var(--accent);
 }
 
 .muted {

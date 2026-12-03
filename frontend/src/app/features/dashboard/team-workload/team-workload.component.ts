@@ -4,8 +4,8 @@ import { permissionNames } from '../../../shared/models/permission';
 import { TeamMemberWorkload } from '../models/dashboard';
 
 /**
- * Ekip iş yükü (Faz 5 · F2): every active user's open issues and waiting steps on active records, the busiest first.
- * The bar shows open issues and waiting steps together, relative to the busiest person.
+ * Ekip iş yükü (Faz 5 · F2): every active user's open issues and work items on open records, the busiest first.
+ * The bar shows open issues and work items together, relative to the busiest person.
  * Contract: docs/dashboard-api.md → "Ekip iş yükü".
  */
 @Component({
@@ -21,7 +21,7 @@ export class TeamWorkloadComponent {
 
   /** The busiest person fills the bar. */
   protected readonly max = computed(() =>
-    Math.max(1, ...this.members().map(m => m.openIssues + m.waitingSteps)));
+    Math.max(1, ...this.members().map(m => m.openIssues + m.openWorkItems)));
 
   protected percent(value: number): number {
     return (value / this.max()) * 100;

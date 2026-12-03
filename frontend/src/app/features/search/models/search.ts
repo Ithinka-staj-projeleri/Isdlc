@@ -1,7 +1,8 @@
 import { OPEN_ISSUE_STATUS_LABELS, OpenIssueStatus } from '../../open-issues/models/open-issue';
 import { REQUIREMENT_STATUS_LABELS, RequirementStatus } from '../../requirements/models/requirement';
 import { RISK_STATUS_LABELS, RiskStatus } from '../../risks/models/risk';
-import { PROJECT_STATUS_LABELS, ProjectStatus } from '../../../shared/models/project-status';
+import { PROJECT_STATUS_LABELS, ProjectStatus, takesRecords } from '../../../shared/models/project-status';
+import { WORK_ITEM_STATUS_LABELS, WorkItemStatus } from '../../work-items/models/work-item';
 import {
   RecordLink, RecordTab, improvementLink, projectLink, projectRecordLink,
 } from '../../../shared/models/record-link';
@@ -31,7 +32,7 @@ export interface SearchImprovement {
   status: ProjectStatus;
 }
 
-/** An open issue, a risk or a requirement; status is that record's own status. */
+/** An open issue, a risk, a requirement or a work item; status is that record's own status. */
 export interface SearchRecord {
   id: number;
   code: string;
@@ -59,6 +60,8 @@ export interface SearchResult {
   meetings: SearchGroup<SearchMeeting>;
   risks: SearchGroup<SearchRecord>;
   requirements: SearchGroup<SearchRecord>;
+  /** Faz 8. */
+  workItems: SearchGroup<SearchRecord>;
 }
 
 /** One line in the results panel, ready to show and open. */
@@ -87,11 +90,12 @@ export function searchText(input: string): string | null {
   return text.length >= SEARCH_MIN_LENGTH ? text : null;
 }
 
-const OPEN_PROJECT: ProjectStatus[] = ['Active', 'Postponed'];
-
+/** A project that takes no records (Ertelendi, Tamamlandı, Reddedildi…) shows its status. */
 function projectClosedLabel(status: ProjectStatus): string | null {
-  return OPEN_PROJECT.includes(status) ? null : PROJECT_STATUS_LABELS[status];
+  return takesRecords(status) ? null : PROJECT_STATUS_LABELS[status];
 }
+
+const FINISHED_WORK_ITEM: WorkItemStatus[] = ['Done', 'Canceled', 'Duplicate'];
 
 function inProject(record: { projectCode: string; projectName: string }): string {
   return `${record.projectCode} · ${record.projectName}`;
@@ -165,6 +169,12 @@ export function toRowGroups(result: SearchResult): SearchRowGroup[] {
       totalCount: result.requirements.totalCount,
       rows: result.requirements.items.map(r => recordRow('requirement', 'requirements', r,
         r.status === 'Cancelled' ? REQUIREMENT_STATUS_LABELS[r.status as RequirementStatus] : null)),
+    },
+    {
+      label: 'Görevler',
+      totalCount: result.workItems.totalCount,
+      rows: result.workItems.items.map(r => recordRow('work-item', 'work-items', r,
+        FINISHED_WORK_ITEM.includes(r.status as WorkItemStatus) ? WORK_ITEM_STATUS_LABELS[r.status as WorkItemStatus] : null)),
     },
   ];
 

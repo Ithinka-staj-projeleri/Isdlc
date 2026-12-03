@@ -5,15 +5,15 @@ import { Router, RouterLink } from '@angular/router';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
-import { PROJECT_STATUS_LABELS, ProjectStatus } from '../../../shared/models/project-status';
+import { OPEN_PROJECT_STATUSES, PROJECT_STATUSES, PROJECT_STATUS_LABELS, ProjectStatus } from '../../../shared/models/project-status';
 import { PROJECT_STATUS_TONES } from '../../projects/project-labels';
 import { ImprovementFormComponent } from '../improvement-form/improvement-form.component';
 import {
     IMPROVEMENT_PRIORITY_LABELS,
     IMPROVEMENT_PRIORITY_TONES,
     IMPROVEMENT_SOURCE_LABELS,
-    IMPROVEMENT_STAGES,
     Improvement,
+    ImprovementListItem,
 } from '../models/process-improvement';
 import { ProcessImprovementService } from '../process-improvement.service';
 
@@ -35,40 +35,37 @@ export class ImprovementListComponent {
     protected readonly priorityTones = IMPROVEMENT_PRIORITY_TONES;
     protected readonly statusLabels = PROJECT_STATUS_LABELS;
     protected readonly statusTones = PROJECT_STATUS_TONES;
-    protected readonly stages = IMPROVEMENT_STAGES;
     protected readonly pageSize = PAGE_SIZE;
 
-    /** Proposals end as Closed (standardized) or Rejected; the others do not happen on this flow. */
-    protected readonly statusOptions: { value: ProjectStatus | ''; label: string }[] = [
-        { value: 'Active', label: 'Devam edenler' },
+    /** "Açık öneriler" is every status that takes records (Değerlendirmede, Planlandı, Devam Ediyor). */
+    protected readonly statusOptions: { value: string; label: string }[] = [
+        { value: 'open', label: 'Açık öneriler' },
         { value: '', label: 'Tüm öneriler' },
-        { value: 'Closed', label: 'Kapandı' },
-        { value: 'Rejected', label: 'Reddedildi' },
+        ...PROJECT_STATUSES.map(s => ({ value: s, label: PROJECT_STATUS_LABELS[s] })),
     ];
 
-    protected readonly status = signal<ProjectStatus | ''>('Active');
-    protected readonly stageOrder = signal<number | null>(null);
+    protected readonly status = signal('open');
     protected readonly page = signal(1);
     protected readonly creating = signal(false);
 
     protected readonly improvements = rxResource({
-        params: () => ({ status: this.status(), stageOrder: this.stageOrder(), page: this.page() }),
+        params: () => ({ status: this.status(), page: this.page() }),
         stream: ({ params }) => this.service.list({
-            status: params.status || undefined,
-            stageOrder: params.stageOrder ?? undefined,
+            status: params.status === 'open' ? OPEN_PROJECT_STATUSES
+                : params.status ? [params.status as ProjectStatus] : undefined,
             page: params.page,
             pageSize: PAGE_SIZE,
         }),
     });
 
     protected onStatusChange(value: string): void {
-        this.status.set(value as ProjectStatus | '');
+        this.status.set(value);
         this.page.set(1);
     }
 
-    protected onStageChange(value: string): void {
-        this.stageOrder.set(value ? Number(value) : null);
-        this.page.set(1);
+    /** "3 / 5": completed among the work items that are not canceled; null without work items. */
+    protected progressText(item: ImprovementListItem): string | null {
+        return item.workItems.total > 0 ? `${item.workItems.completed} / ${item.workItems.total}` : null;
     }
 
     protected open(id: number): void {

@@ -6,7 +6,7 @@ export interface ProjectSummary {
   openIssues: OpenIssueSummary;
   risks: RiskSummary;
   requirements: RequirementSummary;
-  documents: DocumentSummary;
+  workItems: WorkItemSummary;
   /** Not-closed open issues per owner, busiest first. */
   workload: OwnerWorkload[];
 }
@@ -37,10 +37,14 @@ export interface RequirementSummary {
   cancelled: number;
 }
 
-/** Document types followed on the project (not "Gerekli değil") and how many are approved. */
-export interface DocumentSummary {
-  approved: number;
-  tracked: number;
+/** The project's work items by status category (Faz 8, in place of the documents), and the overdue open ones. */
+export interface WorkItemSummary {
+  waiting: number;
+  notStarted: number;
+  started: number;
+  completed: number;
+  canceled: number;
+  overdue: number;
 }
 
 /** A team member has a user id; someone outside the system has none. */

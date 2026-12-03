@@ -4,8 +4,8 @@ using Isdlc.Application.Dashboard.Dtos;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.OpenIssues;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,8 +14,8 @@ namespace Isdlc.Application.Tests.Dashboard;
 /// <summary>
 /// Ekip iş yükü and "Termini bu hafta dolan açık konularım" (Faz 5 · F2) against the contract
 /// (docs/dashboard-api.md → "Faz 5: bu hafta ve ekip iş yükü", F2-1…F2-5) on a real database.
-/// All tests share one database and other tests leave projects at many steps, so waiting steps are checked as the change a
-/// test's own project makes (tests of one collection run one after another). Every test creates its own users and projects.
+/// Faz 8: work items in place of waiting steps. Every test creates its own users and projects, so only their own
+/// records are counted for them.
 /// Cross test (PLANNING.md): Baran → Dide's modules.
 /// </summary>
 [Collection("Database")]
@@ -59,12 +59,12 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
         return user.Id;
     }
 
-    /// <summary>A project at the step, with the analyst and project manager given (null: nobody assigned).</summary>
+    /// <summary>A project in the status, with the analyst and project manager given (null: nobody assigned).</summary>
     private async Task<int> NewProjectAsync(
-        string? stepCode, int? analystId = null, int? managerId = null, ProjectStatus status = ProjectStatus.Active,
-        string flowCode = ProcessFlowCodes.NewRequest)
+        int? analystId = null, int? managerId = null, ProjectStatus status = ProjectStatus.Active,
+        ProjectKind kind = ProjectKind.Request)
     {
-        var projectId = await TestProjects.CreateAsync(database, stepCode, status, flowCode: flowCode);
+        var projectId = await TestProjects.CreateAsync(database, status, kind: kind);
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         var project = await db.Projects.SingleAsync(p => p.Id == projectId);
@@ -90,79 +90,46 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
         return issue.Id;
     }
 
-    /// <summary>A step of the new software project flow that every request reaches (no condition), picked by its roles.</summary>
-    private async Task<ProcessStep> StepAsync(Func<ProcessStep, bool> pick)
-    {
-        await using var scope = database.CreateScope();
-        var steps = await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>().ProcessSteps
-            .AsNoTracking()
-            .Where(s => s.ProcessFlow.Code == ProcessFlowCodes.NewRequest)
-            .OrderBy(s => s.Order)
-            .ToListAsync();
-        // The rules are a JSON column: steps done on every request (no source or level rule) are picked here.
-        return steps
-            .Where(s => !s.Conditions.Any(r => r.Field is StepConditionRule.Source or StepConditionRule.Level))
-            .First(pick);
-    }
-
-    // ---- Waiting steps (F2-3) ----
+    // ---- Work items (Faz 8, in place of waiting steps) ----
 
     [Fact]
-    public async Task WaitingSteps_AnalystStep_OnlyTheAssignedAnalyst_UnassignedForEveryAnalyst()
+    public async Task WorkItems_CountForEveryAssignee_OnlyUntilFinished()
     {
-        var step = await StepAsync(s => s.ApproverPermission == null && s.ResponsiblePermission == Permission.Analysis);
-        var mine = await NewUserAsync(Permission.Analysis);
-        var other = await NewUserAsync(Permission.Analysis);
-        var before = (Mine: (await RowAsync(mine)).WaitingSteps, Other: (await RowAsync(other)).WaitingSteps);
+        var first = await NewUserAsync(Permission.Analysis);
+        var second = await NewUserAsync(Permission.Analysis);
+        var projectId = await NewProjectAsync();
+        await TestWorkItems.CreateAsync(database, projectId, assigneeIds: [first, second]);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.InReview, assigneeIds: [first]);
+        await TestWorkItems.CreateAsync(database, projectId, status: WorkItemStatus.Done, assigneeIds: [first, second]);
 
-        await NewProjectAsync(step.Code, analystId: mine);      // only mine
-        await NewProjectAsync(step.Code, analystId: null);      // nobody assigned: every analyst
-
-        Assert.Equal(before.Mine + 2, (await RowAsync(mine)).WaitingSteps);
-        Assert.Equal(before.Other + 1, (await RowAsync(other)).WaitingSteps);
+        Assert.Equal((2, 0), ((await RowAsync(first)).OpenWorkItems, (await RowAsync(first)).OverdueWorkItems));
+        Assert.Equal(1, (await RowAsync(second)).OpenWorkItems);
     }
 
-    [Fact]
-    public async Task WaitingSteps_ApprovalStep_CountsForTheApproverPermissionNotTheResponsible()
-    {
-        // Step 10: done by Sales, approved by the department manager.
-        var step = await StepAsync(s => s.ApproverPermission == Permission.Approval
-            && s.ResponsiblePermission == Permission.Sales);
-        var approver = await NewUserAsync(Permission.Approval);
-        // The seed's Sales user: a new one would change UserServiceTests' "exactly one Sales Representative".
-        var responsible = await TestProjects.UserIdAsync(database, TestProjects.Sales);
-        var before = (Approver: (await RowAsync(approver)).WaitingSteps, Responsible: (await RowAsync(responsible)).WaitingSteps);
-
-        await NewProjectAsync(step.Code);
-
-        Assert.Equal(before.Approver + 1, (await RowAsync(approver)).WaitingSteps);
-        Assert.Equal(before.Responsible, (await RowAsync(responsible)).WaitingSteps);
-    }
-
-    // ---- Only active records (F2-2) ----
+    // ---- Only open records (F2-2) ----
 
     [Theory]
     [InlineData(ProjectStatus.Postponed)]
     [InlineData(ProjectStatus.Rejected)]
-    public async Task Workload_RecordNotActive_CountsNothing(ProjectStatus status)
+    public async Task Workload_RecordThatTakesNoRecords_CountsNothing(ProjectStatus status)
     {
-        var step = await StepAsync(s => s.ApproverPermission == null && s.ResponsiblePermission == Permission.Analysis);
         var analyst = await NewUserAsync(Permission.Analysis);
-        var before = (await RowAsync(analyst)).WaitingSteps;
-
-        // A postponed request keeps its current step; it still waits for nobody.
-        var projectId = await NewProjectAsync(step.Code, analystId: analyst, status: status);
+        var projectId = await NewProjectAsync(analystId: analyst);
         await AddIssueAsync(projectId, "AK-001", analyst, Today.AddDays(-3));
+        await TestWorkItems.CreateAsync(database, projectId, assigneeIds: [analyst]);
+
+        // A postponed or rejected record waits for nobody (docs/work-items.md → 3.5).
+        await TestProjects.SetStatusAsync(database, projectId, status);
 
         var row = await RowAsync(analyst);
-        Assert.Equal((0, 0, before), (row.OpenIssues, row.OverdueOpenIssues, row.WaitingSteps));
+        Assert.Equal((0, 0, 0), (row.OpenIssues, row.OverdueOpenIssues, row.OpenWorkItems));
     }
 
     [Fact]
-    public async Task Workload_EveryFlowCounts_ProcessImprovementToo()
+    public async Task Workload_EveryKindCounts_ProcessImprovementToo()
     {
         var developer = await NewUserAsync(Permission.Development);
-        var proposalId = await NewProjectAsync(null, flowCode: ProcessFlowCodes.ProcessImprovement);
+        var proposalId = await NewProjectAsync(kind: ProjectKind.Improvement);
         await AddIssueAsync(proposalId, "AK-001", developer);
 
         Assert.Equal(1, (await RowAsync(developer)).OpenIssues);
@@ -172,7 +139,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     public async Task Workload_OutsideOwner_IsNobodysLoad()
     {
         var developer = await NewUserAsync(Permission.Development);
-        var projectId = await NewProjectAsync("12");
+        var projectId = await NewProjectAsync();
         await AddIssueAsync(projectId, "AK-001", developer, Today.AddDays(-1));
         await AddIssueAsync(projectId, "AK-002", ownerUserId: null, Today.AddDays(-1));   // "Müşteri BT", outside the system
 
@@ -184,7 +151,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     public async Task Workload_DueToday_IsNotOverdue()
     {
         var developer = await NewUserAsync(Permission.Development);
-        var projectId = await NewProjectAsync("12");
+        var projectId = await NewProjectAsync();
         await AddIssueAsync(projectId, "AK-001", developer, Today);
 
         var row = await RowAsync(developer);
@@ -196,12 +163,12 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Workload_Order_BusiestThenMostOverdueThenTurkishName()
     {
-        // Same role, so the same waiting steps: only their open issues tell them apart.
+        // Nobody has a work item: only their open issues tell them apart.
         var tolga = await NewUserAsync(Permission.Development, "Tolga Çapraz");
         var sule = await NewUserAsync(Permission.Development, "Şule Çapraz");     // Ş comes before T in Turkish
         var busy = await NewUserAsync(Permission.Development, "Zeynep Çapraz");
         var late = await NewUserAsync(Permission.Development, "Ahmet Çapraz");
-        var projectId = await NewProjectAsync("12");
+        var projectId = await NewProjectAsync();
         await AddIssueAsync(projectId, "AK-001", busy);
         await AddIssueAsync(projectId, "AK-002", busy);
         await AddIssueAsync(projectId, "AK-003", late, Today.AddDays(-1));
@@ -218,7 +185,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     public async Task Dashboard_TeamWorkload_IsTheSharedServicesRows_ForEveryScope()
     {
         var me = await NewUserAsync(Permission.Development);
-        var projectId = await NewProjectAsync("12");
+        var projectId = await NewProjectAsync();
         await AddIssueAsync(projectId, "AK-001", me, Today.AddDays(-2));
 
         var shared = await WorkloadAsync();
@@ -228,7 +195,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
         // The dashboard, the person profile and the owner suggestion (F9) show the same numbers.
         // Rows are compared by value: the permission lists are new lists on each read.
         static object Row(TeamMemberWorkloadDto w) =>
-            (w.User, string.Join(",", w.Permissions), w.OpenIssues, w.OverdueOpenIssues, w.WaitingSteps);
+            (w.User, string.Join(",", w.Permissions), w.OpenIssues, w.OverdueOpenIssues, w.OpenWorkItems, w.OverdueWorkItems);
         Assert.Equal(shared.Select(Row), mine.Select(Row));
         Assert.Equal(shared.Select(Row), all.Select(Row));
     }
@@ -239,8 +206,8 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     public async Task DueThisWeek_PostponedProject_IsLeftOut_InProgressIncluded()
     {
         var me = await NewUserAsync(Permission.Development);
-        var active = await NewProjectAsync("12");
-        var postponed = await NewProjectAsync(null, status: ProjectStatus.Postponed);
+        var active = await NewProjectAsync();
+        var postponed = await NewProjectAsync(status: ProjectStatus.Postponed);
         var inProgress = await AddIssueAsync(active, "AK-001", me, Today, OpenIssueStatus.InProgress);
         await AddIssueAsync(postponed, "AK-001", me, Today);
 
@@ -253,7 +220,7 @@ public class TeamWorkloadCrossTests(DatabaseFixture database)
     public async Task DueThisWeek_MoreThanTen_ListsTenAndCountsAll()
     {
         var me = await NewUserAsync(Permission.Development);
-        var projectId = await NewProjectAsync("12");
+        var projectId = await NewProjectAsync();
         for (var i = 1; i <= 12; i++)
         {
             await AddIssueAsync(projectId, $"AK-{i:000}", me, Today);

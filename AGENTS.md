@@ -5,11 +5,11 @@ Ajan her oturumun başında bu dosyayı okur. Bir kural değişirse önce bu dos
 
 ## 1. Proje
 
-ISDLC (Yazılım Geliştirme Yaşam Döngüsü) sürecini yöneten bir iş analizi platformu. Bir şirketin kendi akışlarıyla
-başladı; birden fazla şirketin kendi akışlarıyla kullanabileceği bir platforma dönüştürülüyor (yön ve fazlar:
-[PLANNING.md](PLANNING.md) → Yol haritası).
+Talepleri ve projeleri görevlerle yürüten bir iş analizi platformu. Bir şirketin sabit ISDLC akışıyla başladı; Faz 8'de
+akış kaldırıldı ve her şirket işini kendi aşama ve görevleriyle yürütür (yön ve fazlar: [PLANNING.md](PLANNING.md) → Yol
+haritası).
 
-**Tasarım kuralı:** Şirkete özel bilgi (rol, akış, atlama koşulu, form alanı, soru listesi, doküman türü) koda gömülmez;
+**Tasarım kuralı:** Şirkete özel bilgi (yetki, form alanı, soru listesi, etiket, proje şablonu) koda gömülmez;
 şablon ve veri olarak tutulur. Kodlama gibi büyük yetenekler çekirdeğe değil, `ai/` gibi ayrı servis olarak eklenir.
 
 Ürün adı **Specta**'dır: arayüzde (sayfa başlığı, giriş ekranı, menü, üst bar) ve belgelerde bu ad kullanılır. Kodda kök ad
@@ -38,11 +38,9 @@ Aşağıdaki liste kesin değildir; kapsam netleştikçe güncellenir.
 | Modül | Kod adı | Kısaca |
 | --- | --- | --- |
 | Giriş ve kullanıcı/rol yönetimi | `Identity` | Kullanıcı girişi, roller |
-| Talepler ve projeler | `Projects` | Talep kaydı, proje listesi ve detayı |
-| Süreç akışı | `Process` | 13 aşamalı ISDLC adımları, Evet/Hayır kararları, onaylar (Faz 8 · B8'de kalkar; yerini `WorkItems` alır) |
+| Talepler ve projeler | `Projects` | Talep kaydı, tek proje listesi, proje detayı, projenin durumu ve Talep Ret / Erteleme Formu |
 | Görevler (Faz 8) | `WorkItems` | Projede aşama ve görev, sorumlular, etiketler, bekleme bağlantıları, görev ekleri, proje şablonları (bkz. [docs/work-items.md](docs/work-items.md)) |
 | Seviye ve uygunluk | `Assessment` | Seviye belirleme formu, müşteri uygunluk anketi (Faz 4 · B2) |
-| Doküman takibi | `Documents` | Proje dokümanlarının durumu |
 | Gereksinimler | `Requirements` | Gereksinim / User Story kayıtları |
 | Risk yönetimi | `Risks` | Risk kaydı, olasılık × etki skoru |
 | Açık konular | `OpenIssues` | Soru, aksiyon, karar, değişiklik talebi kayıtları |
@@ -150,15 +148,16 @@ Aynı kavram için herkesin aynı ismi kullanması amacıyla:
 | Türkçe | Kodda |
 | --- | --- |
 | Talep / Proje | `Project` |
-| Proje özeti (açık konu, risk, gereksinim, doküman sayıları ve ekip iş yükü; saklanmaz, hesaplanır) | `ProjectSummaryDto` (`GET /projects/{id}/summary`, Faz 5 · F1) |
-| Ekip iş yükü (kişi başına açık konu ve bekleyen adım; saklanmaz, hesaplanır) | `TeamMemberWorkloadDto`, `ITeamWorkloadService` (Faz 5 · F2; F9 da kullanır) |
+| Proje özeti (açık konu, risk, gereksinim, görev sayıları ve ekip iş yükü; saklanmaz, hesaplanır) | `ProjectSummaryDto` (`GET /projects/{id}/summary`, Faz 5 · F1) |
+| Ekip iş yükü (kişi başına açık konu ve açık görev; saklanmaz, hesaplanır) | `TeamMemberWorkloadDto`, `ITeamWorkloadService` (Faz 5 · F2; F9 da kullanır) |
 | Proje No | `Project.Code` (düz sıra numarası, metin olarak: `"14"`) |
 | Talep sahibi (firma / birim) | `Project.CustomerName` |
 | Talebi ileten kişi / iletişim bilgisi | `Requester` (`Project.RequesterName`, `Project.RequesterContact`; sistem kullanıcısı değildir) |
 | Talep tarihi / talebi kayda alan | `Project.RequestDate` / `Project.CreatedById` |
 | Talep notları | `Project.Notes` |
 | Talep kaynağı / kanalı / türü | `RequestSource` (`Internal`, `External`, `Affiliated`), `RequestChannel` (`Email`, `Phone`, `Meeting`, `Other` + `Project.RequestChannelOther`), `RequestType` |
-| Proje durumu | `ProjectStatus` (`Active`, `Closed`, `Rejected`, `Lost`, `Redirected`, `Postponed` = Ertelendi) |
+| Proje durumu (Faz 8) | `ProjectStatus` (`UnderReview` Değerlendirmede, `Planned` Planlandı, `Postponed` Ertelendi, `Active` Devam Ediyor, `Closed` Tamamlandı, `Rejected` Reddedildi, `Lost` Kaybedildi, `Redirected` Yönlendirildi); kurallar `ProjectStatusRules` (kategori, kayıt alan durumlar, gereken yetki). Talep = `UnderReview` durumundaki proje; Talepler ve Projeler tek listedir |
+| Durum değiştirme / reddetme / erteleme / geri alma | `IProjectStatusService` (`PUT /projects/{id}/status`, `POST …/reject`, `…/postpone`, `…/resume`; bkz. [docs/work-items.md](docs/work-items.md) → 4.7) |
 | Talep Ret / Erteleme Formu (karar, karar tarihi, kararı veren, gerekçe kategorileri, açıklama, yeniden değerlendirme tarihi) | `RequestDecision` (`RequestDecisionKind`: `Reject`, `Postpone`; `DecisionReason`; `DecidedBy`, `ReevaluationDate`) |
 | Öncelik | `ProjectPriority` |
 | Kullanıcı | `User` |
@@ -169,31 +168,17 @@ Aynı kavram için herkesin aynı ismi kullanması amacıyla:
 | Platform Yöneticisi / Şirket Yöneticisi | `User.IsPlatformAdmin` (şirketi ve yetkisi yok, `TenantId` boş) / `User.IsTenantAdmin` (yetki değil işaret); `ICurrentUserService.IsPlatformAdmin`, `IsTenantAdmin` |
 | Geçici parola / parola değiştirme | `User.MustChangePassword`; `POST /auth/change-password` (`ChangePasswordDto`, en az 12 karakter, `PasswordRules`) |
 | Şirket içi kullanıcı yönetimi / şirket yönetimi | `IUserAdminService` (`/users/manage`, `POST`/`PUT /users`, `reset-password`; yalnızca Şirket Yöneticisi) / `ITenantService` (`/tenants`; yalnızca Platform Yöneticisi, `GET /tenants/current` herkes) |
-| Şablondan gelen kayıt (akış, doküman türü, soru seti) | `TemplateCode` (kopyalandığı `Seed/` kodu), `IsCustomized` (şirket değiştirdi mi) |
-| Yetki / kullanıcının yetkileri (Faz 7, A2; unvanın yerini aldı) | `Permission` (`Analysis`, `ProjectManagement`, `Approval`, `Sales`, `Development`, `Testing`; adları `PermissionNames.ToDisplayName()`) / `UserPermission` (kullanıcı başına sıfır ya da daha fazla). Yalnızca akış işleri için istenir; akış dışındaki işler (risk, açık konu, tutanak, gereksinim, doküman, formlar, panel, arama, yapay zekâ) yetki istemez (bkz. [docs/configurability.md](docs/configurability.md)) |
-| Adımın sorumlusu / onaylayanı | `ProcessStep.ResponsiblePermission` / `ApproverPermission` (yalnızca onay adımında) |
+| Şablondan gelen soru seti (yalnızca Ithinka) | `TemplateCode` (kopyalandığı `Seed/` kodu), `IsCustomized` (şirket değiştirdi mi) |
+| Yetki / kullanıcının yetkileri (Faz 7, A2; unvanın yerini aldı) | `Permission` (`Analysis`, `ProjectManagement`, `Approval`, `Sales`, `Development`, `Testing`; adları `PermissionNames.ToDisplayName()`) / `UserPermission` (kullanıcı başına sıfır ya da daha fazla). Faz 8 · B8'den sonra yalnızca proje durumu için istenir (`ProjectStatusRules.PermissionFor`: Tamamlandı'ya alma/çıkarma Proje Yönetimi, ret/erteleme/geri alma Onay); yeni anlamı B9'da görevlere bağlanır. Diğer işler (görev, risk, açık konu, tutanak, gereksinim, formlar, panel, arama, yapay zekâ) yetki istemez (bkz. [docs/configurability.md](docs/configurability.md)) |
 | Hazır yetki seti / eksik yetki mesajı | `PermissionPresets` (bugünkü unvanlar; kaydedilmez) / `PermissionMessages` (yetkinin adı ve şirket yöneticilerinin adları; ekran ve 403 aynı metni kullanır) |
-| Adım ön koşulu (Faz 7, A4) | `ProcessStep.Prerequisites` (`RequestFormComplete`, `QuestionnaireComplete`, `LevelApplied`, `MeetingExists`, `RiskExists`, `RequirementsApproved`, `DocumentApproved`) |
-| Atlama kuralı (Faz 7, A5) | `ProcessStep.Conditions` (`StepConditionRule`: `field`, `op`, `value`, `whenEmpty`); değerlendirme `StepConditions`. Faz 4'teki `RequiresExternalRequest`, `RequiresOffer`, `MinLevel` migration ile kurala çevrildi |
 | Şirkete özel alan (Faz 7, A6) | `CustomField` / değeri `Project.CustomValues` |
-| Akışın kullanımı (Faz 7, A7) | `ProcessFlow.UsedFor` (`NewRequest`, `AdditionalModule`, `Improvement`, `ResourcePlanning`, `Billing`); `ProcessFlowCodes`'un yerini alır |
 | Yapay zekâ kullanım kaydı (Faz 7, A9) | `AiUsage`; şirketin modeli `Tenant.AiModel` |
 | Ek geliştirme (devam eden projeye ek modül / geliştirme) ve ait olduğu proje | `Project` (`RequestType.AdditionalModule`, `Project.ParentProjectId`; kodu `14 / EG-01`) |
-| İş akışı (yeni yazılım projesi, ek geliştirme, süreç iyileştirme, kaynak planlama, faturalama) | `ProcessFlow` (`Project.ProcessFlowId`; türü `ProcessFlowKind`: `Request`, `Improvement`, `ResourcePlanning`, `Billing`) |
-| Aşama (akıştaki "bölüm") | `ProcessStage` |
-| Adım | `ProcessStep` |
-| Atlanan adım (yalnızca dış talepte / teklif hazırlanacaksa / seviye ≥ N) | Adımın atlama kuralları sağlanmıyor (`ProcessStep.Conditions`, yukarıda) |
-| Teklif hazırlanacak mı | `Project.RequiresOffer` |
-| "Hayır" cevabında dönülecek adım | `ProcessStepJump` |
-| Adımda yapılan işlem | `StepRecord` |
-| İşlem türü (Tamamlandı, Evet, Hayır, Reddedildi, Ertelendi, Değerlendirmeye geri alındı) | `StepAction` (`Postponed`, `Resumed` dahil) |
 | Oluşturan / güncelleyen bilgisi | `AuditableEntity` (`CreatedAt`, `CreatedById`, `UpdatedAt`, `UpdatedById`) |
 | Seviye | `Level` (`Project.Level`, 1–3; yalnızca `Assessment` uygular) |
 | Seviye belirleme formu / sonucu | Soru seti `level` (`Questionnaire`); `LevelResultDto` (doküman seviyesi 1–3 ve araştırma süresi; saklanmaz, hesaplanır). Uygulanınca `Project.Level`, `Project.ResearchDays` |
 | Müşteri uygunluk anketi / sonucu | Soru seti `customer-fit` (yalnızca dış talep); `CustomerFitRating` (`Fit`, `ConditionallyFit`, `Risky`, `NotFit`; saklanmaz, hesaplanır) |
 | Formun eşikleri | `QuestionSet.Bands` (seed dosyasındaki `bands`), `ScoreBands`; eşikler koda yazılmaz |
-| Doküman durumu | `DocumentStatus` (`NotStarted`, `InProgress`, `InReview`, `Approved`, `NotRequired`) |
-| Doküman türü (takip edilen doküman) / projedeki dokümanı | `DocumentType` / `ProjectDocument` |
 | Gereksinim (User Story dahil) | `Requirement` |
 | Gereksinim türü / önceliği / durumu | `RequirementType` (`Business`, `Functional`, `NonFunctional`), `RequirementPriority` (`MustHave`, `ShouldHave`, `CouldHave`, `WontHave`), `RequirementStatus` (`Draft`, `InReview`, `Approved`, `Cancelled`) |
 | Kabul ölçütleri | `AcceptanceCriteria` |
@@ -216,11 +201,11 @@ Aynı kavram için herkesin aynı ismi kullanması amacıyla:
 | Bildirim | `Notification` (alıcı başına bir satır; `ReadAt` okunma zamanı). Modüller yalnızca `INotificationService` ile gönderir |
 | Denetim kaydı | `AuditLog` |
 | Soru bankası: soru seti / soru / seçenek | `QuestionSet` (`level`, `request-analysis`, `risk-analysis`, `internal-approval`) / `Question` / `QuestionOption` |
-| İş tipi / alt kategori (soru listesi seçimi) | `WorkType` (akış anahtarı, ör. `new-software-project`) / `Subcategory` (= `RequestSource`) |
+| İş tipi / alt kategori (soru listesi seçimi) | `WorkType` (projenin türünden: `new-software-project`, `process-improvement`; `QuestionnaireRules.WorkTypeFor`) / `Subcategory` (= `RequestSource`) |
 | Projede doldurulan form / cevap | `Questionnaire` / `QuestionAnswer` |
 | Zorunlu / duruma bağlı soru | `QuestionRequirement` (`Required`, `Conditional`) |
 | Seçeneğin anlamı | `OptionMeaning` (`Complete`, `Partial`, `Open`, `Negative`, `NotApplicable`) |
-| Süreç iyileştirme önerisi | `process-improvement` akışındaki `Project` kaydı (kod `SI-001`) + 1'e 1 `ProcessImprovement` (modül `ProcessImprovements`) |
+| Süreç iyileştirme önerisi | `Kind = ProjectKind.Improvement` olan `Project` kaydı (kod `SI-001`) + 1'e 1 `ProcessImprovement` (modül `ProcessImprovements`) |
 | Önerinin kaynağı / önceliği | `ImprovementSource` (`Retrospective`, `DefectOrComplaint`, `EmployeeSuggestion`, `ManagementGoal`), `ImprovementPriority` (`High`, `Medium`, `Low`; saklanmaz, etki + sıklık + kolaylıktan hesaplanır) |
 | Etkilediği süreç / öneriyi getiren | `ProcessImprovement.AffectedProcess`, `SuggestedBy` |
 | Çalışma dokümanı (mevcut durum, kök neden, çözüm, pilot planı, fayda / maliyet) | `CurrentState`, `RootCause`, `Solution`, `PilotPlan`, `CostBenefit` |
@@ -235,7 +220,7 @@ Aynı kavram için herkesin aynı ismi kullanması amacıyla:
 | Onay gerekir | `WorkItem.RequiresApproval` |
 | Görev eki (belge) / dosya depolama | `Attachment` / `IFileStorage`, `LocalFileStorage` |
 | Proje şablonu | `ProjectTemplate` (`Content`: aşamalar, görevler, bağlantılar; JSON) |
-| Projenin türü (Faz 8) | `ProjectKind` (`Request`, `Improvement`); `ProcessFlow.UsedFor`'un yerini alır |
+| Projenin türü (Faz 8) | `ProjectKind` (`Request`, `Improvement`; ek geliştirme `Request` + `ParentProjectId`) |
 | Yapay zekâ yardımcısı / önerisi | `Agents` modülü; tutanak önerileri `MeetingSuggestionsDto`, risk önerileri `RiskSuggestionsDto` ve `RiskAssessmentSuggestionDto`, e-postadan talep taslağı `RequestDraftDto`, ses kaydının metni `MeetingTranscriptDto` (kaydedilmez, formu doldurur) |
 
 Yeni bir kavram gerektiğinde önce bu tabloya eklenir.
@@ -268,7 +253,7 @@ Controller'lar `try/catch` yazmaz; hatayı servis fırlatır, `GlobalExceptionHa
 
 ```json
 { "title": "Girilen bilgiler geçersiz.", "status": 400,
-  "errors": { "expectedStepId": ["Mevcut adım belirtilmelidir."], "note": ["En fazla 1000 karakter olabilir."] } }
+  "errors": { "name": ["Proje adı zorunludur."], "note": ["En fazla 1000 karakter olabilir."] } }
 ```
 
 - `errors` anahtarları JSON alan adıdır (camelCase); frontend hatayı aynı adlı form alanının altında gösterir.
@@ -305,7 +290,7 @@ Veri modeli: [docs/data-model.md](docs/data-model.md).
   çağrılır. Alanları `AuditableEntityInterceptor` kaydederken doldurur; kodda elle atanmaz.
 - **Denetim kaydı (`AuditLog`):** Proje verisi tutan entity'ler `IAudited` arayüzünü taşır; projeye ait kayıtlar
   (Risk, Requirement vb.) ayrıca `IProjectRecord` taşır. Bu entity'lerdeki her değişiklik, alan bazında eski/yeni
-  değerleriyle `AuditLogs` tablosuna otomatik yazılır (`AuditLogInterceptor`). Seed tabloları, `StepRecord` ve `User` loglanmaz.
+  değerleriyle `AuditLogs` tablosuna otomatik yazılır (`AuditLogInterceptor`). Seed tabloları ve `User` loglanmaz.
 - **Giriş yapan kullanıcı:** `ICurrentUserService.UserId` ve şirketi `ICurrentUserService.TenantId`. API'de JWT'nin
   `sub` ve `tenant` claim'lerinden okunur (`HttpCurrentUserService`). Faz 6'dan önce alınmış token'da `tenant` yoktur;
   o kullanıcı yeniden giriş yapana kadar hiçbir kayıt görmez. Giriş: `POST /api/v1/auth/login` (`{ email, password }`), cevap
@@ -339,48 +324,42 @@ Veri modeli: [docs/data-model.md](docs/data-model.md).
   `App_Data/files`; git dışında). Diskteki ad uygulamanın ürettiği anahtardır, kullanıcının dosya adı yola girmez. Dosya yalnızca API
   üzerinden, kayıt şirket filtresinden geçerek indirilir; kaldırılan ekin kaydı ve dosyası saklanır (bkz. [docs/work-items.md](docs/work-items.md) → 6).
 - **Eşzamanlılık:** `Project.RowVersion` aynı kaydın aynı anda güncellenmesini yakalar ve 409 döner.
-- **Seed:** `Isdlc.Infrastructure/Seed/` altındaki akış, doküman türü ve soru seti dosyaları **şablondur**. Uygulama her
-  açılışta **her aktif şirket** için sırayla çalışır (`DatabaseInitializer`): şirketin henüz almadığı şablonları ona kopyalar,
-  şirketin değiştirmediği kopyaları (`IsCustomized = false`) dosyayla eşitler; kopyalar `TemplateCode` ile eşleşir. Yeni şirket
-  açılırken de aynı kod çalışır: `ITenantContext.Use(yeniŞirket)` ve `ITenantTemplates.ApplyAsync()` (çağıran transaction açar).
-  `Seed/users.json` ve örnek projeler yalnızca Ithinka'nındır (örnek projeler yalnızca geliştirme ortamında).
-  Metin, rol ve dönüş değişiklikleri için yalnızca dosya değiştirilir; şablona adım eklemek, çıkarmak veya sıralamak migration
-  ister ve migration yalnızca şirketlerin değiştirmediği kopyaları değiştirmelidir (bkz. data-model.md → Seed verisi).
-  Şirket kendi akışını ekrandan düzenler (Faz 7 · A7, `IProcessFlowEditService`); düzenlenen akış `IsCustomized` olur.
-  Servisler akışı koduyla değil `ProcessFlow.UsedFor` ile bulur (`ProcessFlowQueries.FlowIdForAsync`); `ProcessFlowCodes`
-  yalnızca şablon kodlarıdır. Akışın adımlarını yürüyen kod pasif adımları atlar (`ConditionalStepsAsync`).
+- **Seed (Faz 8 · B8):** Şirketlere şablon kopyalanmaz; yeni şirket boş başlar (soru setlerini, etiketlerini ve proje
+  şablonlarını kendisi girer). `Isdlc.Infrastructure/Seed/` yalnızca Ithinka'nındır ve her açılışta yalnızca ona uygulanır
+  (`DatabaseInitializer`): `Seed/question-sets` (Ithinka'nın değiştirmediği kopyalar, `IsCustomized = false`, dosyayla eşitlenir;
+  `TemplateCode` ile eşleşir), `Seed/users.json` ve örnek projeler (yalnızca geliştirme ortamında).
+- **Kayıt alan proje:** Yalnızca `Değerlendirmede`, `Planlandı` ve `Devam Ediyor` durumundaki proje kayıt alır (görev, risk, açık
+  konu, tutanak, gereksinim, form); diğerlerinde 409 `ProjectAccess.NotWritableMessage` (`ProjectStatusRules.TakesRecords`;
+  bkz. [docs/work-items.md](docs/work-items.md) → 3.5).
 - **Migration:** Geliştirme ortamında API açılırken otomatik uygulanır. Üretmek için (repo kökünde):
   `dotnet ef migrations add <Ad> --project backend/src/Isdlc.Infrastructure --startup-project backend/src/Isdlc.Api --output-dir Persistence/Migrations`
 
 ## 9. Backend testleri
 
-- Testler `backend/tests/Isdlc.Application.Tests` içinde, test edilen modülün klasöründe durur (`Process/ProcessServiceTests.cs`).
+- Testler `backend/tests/Isdlc.Application.Tests` içinde, test edilen modülün klasöründe durur (`Projects/ProjectStatusServiceTests.cs`).
 - Çapraz test kuralı için: PLANNING.md → Birlikte çalışma kuralları.
 - **Veritabanı kullanan testler** gerçek SQL Server ile çalışır (Testcontainers). Test sınıfına `[Collection("Database")]`
   yazılır ve kurucuda `DatabaseFixture` alınır. Servis, `database.CreateScope()` ile açılan kapsamdan alınır.
 - Fixture test çalışması başına bir kez Docker'da SQL Server açar, gerçek migration'ları ve seed'i yükler
-  (süreç akışı, kullanıcılar, örnek projeler). Bu yüzden `dotnet test` için **Docker açık olmalıdır**.
+  (Ithinka'nın soru setleri, kullanıcılar, örnek projeler). Bu yüzden `dotnet test` için **Docker açık olmalıdır**.
 - Bütün testler aynı veritabanını paylaşır. Veri değiştiren bir test, başka testlerin kullandığı seed kayıtlarını
   değiştirmez; kendi kaydını oluşturup onunla çalışır.
 - Ortak yardımcılar (`tests/Isdlc.Application.Tests/Common/`):
-  - `TestProjects.CreateAsync(database)`: hiçbir adımda beklemeyen yeni, aktif bir proje (Faz 8). Akışa ihtiyacı olmayan
-    yeni testler bunu kullanır; başka şirkette `TestProjects.CreateAsync(database, database.DenemeId)`.
+  - `TestProjects.CreateAsync(database)`: yeni, `Devam Ediyor` durumunda bir proje; seed kullanıcılarının e-postaları da burada.
+    İsteğe bağlı olarak durum, kaynak, seviye, tür (`ProjectKind`) ve şirket verilir:
+    `TestProjects.CreateAsync(database, ProjectStatus.UnderReview, tenantId: database.DenemeId)`. Durumu sonradan değiştirmek
+    için `TestProjects.SetStatusAsync`.
   - `TestWorkItems`: görev (`CreateAsync`, kodu `GRV-001`'den sırayla), bekleme bağlantısı (`LinkAsync`), aşama
     (`CreateMilestoneAsync`) ve etiket (`CreateLabelAsync`, her seferinde benzersiz adla) doğrudan veritabanına yazılır.
-  - `TestProjects.CreateAsync(database, "4.7")`: istenen adımda bekleyen yeni bir proje; seed kullanıcılarının e-postaları da burada.
-    Başka şirkette: `TestProjects.CreateAsync(database, "5", tenantId: database.DenemeId)` (şirketin akış kopyası ve kullanıcıları).
-    B8'de kalkar.
-  - `TestUser`: servisi belirli bir kullanıcı giriş yapmış gibi kurmak için (`new ProcessService(db, new TestUser(id), ...)`).
+  - `TestUser`: servisi belirli bir kullanıcı giriş yapmış gibi kurmak için (`new ProjectStatusService(db, new TestUser(id), ...)`).
     Şirketi Ithinka'dır; başka şirket için `new TestUser(id, tenantId)`.
   - **Şirket:** `database.CreateScope()` Ithinka olarak çalışır. Başka şirket için `database.CreateScope(tenantId)`:
     o kapsamdaki DbContext yalnızca o şirketi görür ve yeni kaydı ona yazar. Filtre `TestUser`'a değil kapsama bakar.
     Kapsam, kayıtları (oluşturan, güncelleyen, denetim kaydı) o şirketin ilk aktif kullanıcısı olarak kaydeder.
     `TestUsers.CreateAsync(…, tenantId: …)` başka şirkete kullanıcı açar. Şirketler arası ayrım testleri `Tenants/` altındadır.
-  - **İkinci şirket:** fixture Ithinka'nın yanında **Deneme A.Ş.**'yi açar (`database.DenemeId`); açılış seed'i ona şablonları
-    verir, kullanıcıları `TestTenants`'tadır (`TestTenants.DenemeAnalyst` vb.). Ayrıca seed'in atlaması gereken pasif bir şirket
-    vardır (`database.InactiveTenantId`). Şablonları değiştiren testler kendi şirketini açar.
+  - **İkinci şirket:** fixture Ithinka'nın yanında **Deneme A.Ş.**'yi açar (`database.DenemeId`); fixture ona test verisi olarak
+    soru setlerinin bir kopyasını yazar (gerçek yeni şirket boş başlar), kullanıcıları `TestTenants`'tadır
+    (`TestTenants.DenemeAnalyst` vb.). Ayrıca seed'in atlaması gereken pasif bir şirket vardır (`database.InactiveTenantId`).
   - `RecordingNotificationService`: gönderilen bildirimleri listede tutar; test ne gönderildiğini kontrol eder.
-  - **Adım ön koşulları (Faz 7 · A4):** bir adımı tamamlayan test, adımın ön koşulunu önce sağlar:
-    `TestProjects.SatisfyAsync(database, projectId, PrerequisiteKind.MeetingExists)` (seviye, tutanak, risk).
-- Saf kural sınıfları (`ProcessProgress`, `ProcessTransitions` gibi) veritabanısız test edilir; bütün kombinasyonlar burada denenir.
-- Test adı neyi kontrol ettiğini söyler: `Metot_Durum_Beklenen` (ör. `GetStages_Returns13StagesInOrder`).
+- Saf kural sınıfları (`ProjectStatusRules`, `WorkItemRules` gibi) veritabanısız test edilir; bütün kombinasyonlar burada denenir.
+- Test adı neyi kontrol ettiğini söyler: `Metot_Durum_Beklenen` (ör. `ChangeStatus_Closing_NeedsProjectManagement`).

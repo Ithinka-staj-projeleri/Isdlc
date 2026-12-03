@@ -2,10 +2,10 @@ using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Search.Dtos;
 using Isdlc.Domain.OpenIssues;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 
 namespace Isdlc.Application.Search;
@@ -24,6 +24,12 @@ public class SearchService(IApplicationDbContext dbContext) : ISearchService
 
     /// <summary>A meeting's title is the start of its agenda.</summary>
     public const int MeetingTitleLength = 200;
+
+    /// <summary>Projects still going on come first: the open statuses and a postponed one (it comes back).</summary>
+    private static readonly ProjectStatus[] OpenFirst =
+        [ProjectStatus.UnderReview, ProjectStatus.Planned, ProjectStatus.Active, ProjectStatus.Postponed];
+
+    private static readonly WorkItemStatus[] FinishedItems = [WorkItemStatus.Done, WorkItemStatus.Canceled, WorkItemStatus.Duplicate];
 
     public async Task<SearchResultDto> SearchAsync(string? text, CancellationToken cancellationToken)
     {
@@ -44,7 +50,8 @@ public class SearchService(IApplicationDbContext dbContext) : ISearchService
             await OpenIssuesAsync(search, cancellationToken),
             await MeetingsAsync(search, cancellationToken),
             await RisksAsync(search, cancellationToken),
-            await RequirementsAsync(search, cancellationToken));
+            await RequirementsAsync(search, cancellationToken),
+            await WorkItemsAsync(search, cancellationToken));
     }
 
     private async Task<SearchGroupDto<SearchProjectDto>> ProjectsAsync(string search, CancellationToken cancellationToken)
@@ -52,14 +59,14 @@ public class SearchService(IApplicationDbContext dbContext) : ISearchService
         // Proje No as in the project list: exact ("14" does not find 114), and it also finds the project's add-ons.
         var query = dbContext.Projects
             .AsNoTracking()
-            .Where(p => p.ProcessFlow.Kind == ProcessFlowKind.Request)
+            .Where(p => p.Kind == ProjectKind.Request)
             .Where(p => p.Code == search
                 || (p.ParentProject != null && p.ParentProject.Code == search)
                 || p.Name.Contains(search)
                 || p.CustomerName.Contains(search));
 
         var items = await query
-            .OrderBy(p => p.Status == ProjectStatus.Active || p.Status == ProjectStatus.Postponed ? 0 : 1)
+            .OrderBy(p => OpenFirst.Contains(p.Status) ? 0 : 1)
             .ThenByDescending(p => p.Id)
             .Take(GroupSize)
             .Select(p => new SearchProjectDto(p.Id, p.Code, p.Name, p.CustomerName, p.Status))
@@ -73,11 +80,11 @@ public class SearchService(IApplicationDbContext dbContext) : ISearchService
     {
         var query = dbContext.Projects
             .AsNoTracking()
-            .Where(p => p.ProcessFlow.Kind == ProcessFlowKind.Improvement)
+            .Where(p => p.Kind == ProjectKind.Improvement)
             .Where(p => p.Code.Contains(search) || p.Name.Contains(search));
 
         var items = await query
-            .OrderBy(p => p.Status == ProjectStatus.Active || p.Status == ProjectStatus.Postponed ? 0 : 1)
+            .OrderBy(p => OpenFirst.Contains(p.Status) ? 0 : 1)
             .ThenByDescending(p => p.Id)
             .Take(GroupSize)
             .Select(p => new SearchImprovementDto(p.Id, p.Code, p.Name, p.Status))
@@ -157,6 +164,24 @@ public class SearchService(IApplicationDbContext dbContext) : ISearchService
             .ThenByDescending(x => x.Id)
             .Take(GroupSize)
             .Select(x => new RecordRow<RequirementStatus>(
+                x.Id, x.Code, x.Title, x.Status, x.ProjectId, x.Project.Code, x.Project.Name))
+            .ToListAsync(cancellationToken);
+
+        return new SearchGroupDto<SearchRecordDto>(ToDtos(rows), await query.CountAsync(cancellationToken));
+    }
+
+    /// <summary>Work items by code or title (Faz 8); open ones first.</summary>
+    private async Task<SearchGroupDto<SearchRecordDto>> WorkItemsAsync(string search, CancellationToken cancellationToken)
+    {
+        var query = dbContext.WorkItems
+            .AsNoTracking()
+            .Where(x => x.Code.Contains(search) || x.Title.Contains(search));
+
+        var rows = await query
+            .OrderBy(x => FinishedItems.Contains(x.Status) ? 1 : 0)
+            .ThenByDescending(x => x.Id)
+            .Take(GroupSize)
+            .Select(x => new RecordRow<WorkItemStatus>(
                 x.Id, x.Code, x.Title, x.Status, x.ProjectId, x.Project.Code, x.Project.Name))
             .ToListAsync(cancellationToken);
 

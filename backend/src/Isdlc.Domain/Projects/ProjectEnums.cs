@@ -47,19 +47,26 @@ public enum ProjectStatus
     Redirected,
 
     /// <summary>
-    /// Ertelendi: a request put on hold by the Software Department Manager (Talep Ret / Erteleme Formu). It keeps its
-    /// current step and continues from there when it is taken back; nothing can be done on it meanwhile.
+    /// Ertelendi: put on hold with the Talep Ret / Erteleme Formu (Onay). Takes no records until it is taken back
+    /// (ProjectStatusRules).
     /// </summary>
     Postponed,
 
-    /// <summary>
-    /// Değerlendirmede (Faz 8, karar 17): the request is being evaluated; a new record will start here once the flow is
-    /// removed (B8). Until then it is not given to any record.
-    /// </summary>
+    /// <summary>Değerlendirmede (Faz 8, karar 17): the request is being evaluated; a new record starts here.</summary>
     UnderReview,
 
     /// <summary>Planlandı (Faz 8, karar 17a): accepted, work has not started.</summary>
     Planned,
+}
+
+/// <summary>What the record is (Faz 8, karar 16); replaces the flow's use. An add-on is a Request with a parent project.</summary>
+public enum ProjectKind
+{
+    /// <summary>Talep / proje (ek geliştirme dahil).</summary>
+    Request,
+
+    /// <summary>Süreç iyileştirme önerisi (SI-001), with its ProcessImprovement.</summary>
+    Improvement,
 }
 
 /// <summary>

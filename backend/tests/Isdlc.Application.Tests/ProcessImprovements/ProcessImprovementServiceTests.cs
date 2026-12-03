@@ -4,11 +4,12 @@ using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Common.Models;
 using Isdlc.Application.ProcessImprovements;
 using Isdlc.Application.ProcessImprovements.Dtos;
+using Isdlc.Application.Projects.Dtos;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Application.Tests.Identity;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.ProcessImprovements;
 using Isdlc.Domain.Projects;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -62,7 +63,6 @@ public class ProcessImprovementServiceTests(DatabaseFixture database)
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         var project = await db.Projects.SingleAsync(p => p.Id == id);
         project.Status = status;
-        project.CurrentStepId = null;
         await db.SaveChangesAsync();
     }
 
@@ -71,13 +71,14 @@ public class ProcessImprovementServiceTests(DatabaseFixture database)
     // ---- Create ----
 
     [Fact]
-    public async Task Create_StartsAtTheFlowsFirstStep_WithTrimmedFields()
+    public async Task Create_StartsUnderReviewWithoutWorkItems_WithTrimmedFields()
     {
         var proposal = await CreateAsync();
 
         Assert.Matches(@"^SI-\d{3,}$", proposal.Code);
-        Assert.Equal(ProjectStatus.Active, proposal.Status);
-        Assert.Equal(("1", 1, "Planla"), (proposal.CurrentStep!.Code, proposal.CurrentStep.StageOrder, proposal.CurrentStep.StageShortTitle));
+        // Faz 8, karar 15f: like a request, a proposal starts Değerlendirmede and its work is its work items.
+        Assert.Equal(ProjectStatus.UnderReview, proposal.Status);
+        Assert.Equal(new WorkItemProgressDto(0, 0), proposal.WorkItems);
         Assert.Equal("Talep kaydında mükerrer alanlar", proposal.Title);
         Assert.Equal("Talep formunda müşteri bilgisi iki kez giriliyor.", proposal.Problem);
         Assert.Equal("Talep kaydı", proposal.AffectedProcess);
@@ -91,15 +92,13 @@ public class ProcessImprovementServiceTests(DatabaseFixture database)
     }
 
     [Fact]
-    public async Task Create_IsAProjectOnTheImprovementFlow_NotARequest()
+    public async Task Create_IsAnImprovementProject_NotARequest()
     {
         var proposal = await CreateAsync();
 
         await using var scope = database.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        var flow = await db.Projects.Where(p => p.Id == proposal.Id).Select(p => p.ProcessFlow).SingleAsync();
-        Assert.Equal(ProcessFlowCodes.ProcessImprovement, flow.Code);
-        Assert.Equal(ProcessFlowKind.Improvement, flow.Kind);
+        Assert.Equal(ProjectKind.Improvement, await db.Projects.Where(p => p.Id == proposal.Id).Select(p => p.Kind).SingleAsync());
     }
 
     [Fact]
@@ -156,14 +155,14 @@ public class ProcessImprovementServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Get_RequestProject_IsNotAProposal_404()
     {
-        var requestId = await TestProjects.CreateAsync(database, "5");
+        var requestId = await TestProjects.CreateAsync(database);
 
         var ex = await Assert.ThrowsAsync<NotFoundException>(() => AsAnalystAsync(s => s.GetAsync(requestId, default)));
         Assert.Equal("Süreç iyileştirme önerisi bulunamadı.", ex.Message);
     }
 
     [Fact]
-    public async Task List_FiltersByStatusAndStage_AndShowsPriority()
+    public async Task List_FiltersByStatus_AndShowsPriorityAndWorkItems()
     {
         var active = await CreateAsync();
         var rejected = await CreateAsync();
@@ -171,25 +170,26 @@ public class ProcessImprovementServiceTests(DatabaseFixture database)
         await AsAnalystAsync(s => s.SavePrioritizationAsync(active.Id,
             new SavePrioritizationDto { Impact = 5, Frequency = 4, Ease = 4 }, default));
 
-        var activeAtPlan = await AsAnalystAsync(s => s.ListAsync(
-            new ImprovementFilter { Status = ProjectStatus.Active, StageOrder = 1 }, new PageRequest { PageSize = 100 }, default));
-        var rejectedOnes = await AsAnalystAsync(s => s.ListAsync(
-            new ImprovementFilter { Status = ProjectStatus.Rejected }, new PageRequest { PageSize = 100 }, default));
-        var atPilot = await AsAnalystAsync(s => s.ListAsync(
-            new ImprovementFilter { StageOrder = 2 }, new PageRequest { PageSize = 100 }, default));
+        await TestWorkItems.CreateAsync(database, active.Id, status: WorkItemStatus.Done);
+        await TestWorkItems.CreateAsync(database, active.Id);
 
-        var row = Assert.Single(activeAtPlan.Items, x => x.Id == active.Id);
+        var open = await AsAnalystAsync(s => s.ListAsync(
+            new ImprovementFilter { Status = [ProjectStatus.UnderReview, ProjectStatus.Active] }, new PageRequest { PageSize = 100 }, default));
+        var rejectedOnes = await AsAnalystAsync(s => s.ListAsync(
+            new ImprovementFilter { Status = [ProjectStatus.Rejected] }, new PageRequest { PageSize = 100 }, default));
+
+        var row = Assert.Single(open.Items, x => x.Id == active.Id);
         Assert.Equal((13, ImprovementPriority.High), (row.PriorityScore!.Value, row.Priority!.Value));
+        Assert.Equal(new WorkItemProgressDto(2, 1), row.WorkItems);
         Assert.Equal("Elif Yılmaz", row.Owner!.FullName);
-        Assert.DoesNotContain(activeAtPlan.Items, x => x.Id == rejected.Id);
-        Assert.Contains(rejectedOnes.Items, x => x.Id == rejected.Id && x.CurrentStep is null);
-        Assert.DoesNotContain(atPilot.Items, x => x.Id == active.Id);
+        Assert.DoesNotContain(open.Items, x => x.Id == rejected.Id);
+        Assert.Contains(rejectedOnes.Items, x => x.Id == rejected.Id);
     }
 
     [Fact]
     public async Task List_NewestFirst_AndNoRequestProjects()
     {
-        var requestId = await TestProjects.CreateAsync(database, "5");
+        var requestId = await TestProjects.CreateAsync(database);
         var older = await CreateAsync();
         var newer = await CreateAsync();
 
@@ -292,13 +292,13 @@ public class ProcessImprovementServiceTests(DatabaseFixture database)
         await Assert.ThrowsAsync<ConflictException>(async () =>
             await AsAnalystAsync(async s => await s.UpdateAsync(proposal.Id, AsUpdate(await NewProposalAsync()), default)));
 
-        Assert.Equal("Öneri aktif değil; değiştirilemez.", ex.Message);
+        Assert.Equal("Öneri bu durumda değiştirilemez.", ex.Message);
     }
 
     [Fact]
     public async Task Save_RequestProjectId_Throws404()
     {
-        var requestId = await TestProjects.CreateAsync(database, "5");
+        var requestId = await TestProjects.CreateAsync(database);
 
         await Assert.ThrowsAsync<NotFoundException>(() => AsAnalystAsync(s =>
             s.SaveStudyAsync(requestId, new SaveStudyDto { Solution = "Yanlış kayıt" }, default)));

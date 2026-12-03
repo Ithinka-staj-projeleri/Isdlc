@@ -43,7 +43,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task LevelForm_NothingAnswered_ShowsZeroAndNoResult()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var result = Assert.IsType<LevelResultDto>((await FormAsync(projectId, LevelRules.SetCode)).Result);
 
@@ -56,7 +56,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task LevelForm_AllHighest_IsLevelThreeAndThirtyDays()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         await AnswerLevelAsync(projectId, TestQuestionnaires.Highest);
 
         var result = Assert.IsType<LevelResultDto>((await FormAsync(projectId, LevelRules.SetCode)).Result);
@@ -68,7 +68,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task LevelForm_OnlyFirstSectionAnswered_HasLevelButNoDays()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         await AnswerLevelAsync(projectId, TestQuestionnaires.Lowest, LevelRules.DocumentLevelSection);
 
         var result = Assert.IsType<LevelResultDto>((await FormAsync(projectId, LevelRules.SetCode)).Result);
@@ -82,7 +82,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task CustomerFit_ExternalRequestAllAnswered_GivesTheRating()
     {
-        var projectId = await TestProjects.CreateAsync(database, "4", source: RequestSource.External);
+        var projectId = await TestProjects.CreateAsync(database, source: RequestSource.External);
         var points = new Queue<int>([8, 8, 8, 7, 7, 7, 7, 7, 8, 8]); // 75
         await TestQuestionnaires.AnswerAsync(database, projectId, CustomerFitRules.SetCode, RequestSource.External,
             q => TestQuestionnaires.Points(q, points.Dequeue()));
@@ -95,7 +95,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task CustomerFit_InternalRequest_ListsNoQuestionsAndHasNoRating()
     {
-        var projectId = await TestProjects.CreateAsync(database, "4");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var form = await FormAsync(projectId, CustomerFitRules.SetCode);
 
@@ -108,7 +108,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task ApplyLevel_BothSectionsAnswered_WritesLevelAndResearchDays()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         await AnswerLevelAsync(projectId, TestQuestionnaires.Highest, LevelRules.DocumentLevelSection);
         await AnswerLevelAsync(projectId, TestQuestionnaires.Lowest, LevelRules.ResearchSection);
 
@@ -124,7 +124,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task ApplyLevel_AnswersChangeLater_ProjectKeepsTheAppliedLevel()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         await AnswerLevelAsync(projectId, TestQuestionnaires.Lowest);
         await ApplyAsync(projectId);
 
@@ -148,7 +148,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task ApplyLevel_SectionNotComplete_ThrowsBusinessRule()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         await AnswerLevelAsync(projectId, TestQuestionnaires.Highest, LevelRules.DocumentLevelSection);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => ApplyAsync(projectId));
@@ -160,7 +160,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task ApplyLevel_ClosedProject_ThrowsConflict()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, ProjectStatus.Closed);
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Closed);
 
         await Assert.ThrowsAsync<ConflictException>(() => ApplyAsync(projectId));
     }
@@ -174,7 +174,7 @@ public class AssessmentServiceTests(DatabaseFixture database)
     [Fact]
     public async Task ApplyLevel_NotSignedIn_ThrowsForbidden()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
 
         await Assert.ThrowsAsync<ForbiddenException>(() => ApplyAsync(projectId, email: null));
     }

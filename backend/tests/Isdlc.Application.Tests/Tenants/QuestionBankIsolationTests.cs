@@ -45,7 +45,7 @@ public class QuestionBankIsolationTests(DatabaseFixture database)
     [Fact]
     public async Task ProjectForm_OtherCompanysProject_IsNotFound()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var denemeAnalystId = await DenemeAnalystAsync();
 
         await Assert.ThrowsAsync<NotFoundException>(() => AsAsync(database.DenemeId, denemeAnalystId,
@@ -55,7 +55,7 @@ public class QuestionBankIsolationTests(DatabaseFixture database)
     [Fact]
     public async Task RequestAnalysis_OtherCompanysProject_IsNotFound()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var denemeAnalystId = await DenemeAnalystAsync();
 
         await Assert.ThrowsAsync<NotFoundException>(() => AsAsync(database.DenemeId, denemeAnalystId, (db, user) =>
@@ -68,7 +68,7 @@ public class QuestionBankIsolationTests(DatabaseFixture database)
     [Fact]
     public async Task ApplyLevel_OtherCompanysProject_IsNotFound()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5");
+        var projectId = await TestProjects.CreateAsync(database);
         var denemeAnalystId = await DenemeAnalystAsync();
 
         await Assert.ThrowsAsync<NotFoundException>(() => AsAsync(database.DenemeId, denemeAnalystId,
@@ -80,7 +80,7 @@ public class QuestionBankIsolationTests(DatabaseFixture database)
     {
         // Deneme opens the level form of its own project; the form is built from Deneme's copy of the set.
         var denemeAnalystId = await DenemeAnalystAsync();
-        var projectId = await TestProjects.CreateAsync(database, "5", tenantId: database.DenemeId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
 
         var form = await AsAsync(database.DenemeId, denemeAnalystId,
             (db, user) => new QuestionnaireService(db, user).GetAsync(projectId, "level", CancellationToken.None));

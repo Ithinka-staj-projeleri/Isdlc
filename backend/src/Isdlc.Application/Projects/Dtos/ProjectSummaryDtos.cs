@@ -1,7 +1,7 @@
-using Isdlc.Domain.Documents;
 using Isdlc.Domain.OpenIssues;
 using Isdlc.Domain.Requirements;
 using Isdlc.Domain.Risks;
+using Isdlc.Domain.WorkItems;
 
 namespace Isdlc.Application.Projects.Dtos;
 
@@ -13,7 +13,7 @@ public record ProjectSummaryDto(
     OpenIssueSummaryDto OpenIssues,
     RiskSummaryDto Risks,
     RequirementSummaryDto Requirements,
-    DocumentSummaryDto Documents,
+    WorkItemSummaryDto WorkItems,
     IReadOnlyList<OwnerWorkloadDto> Workload);
 
 /// <summary>Open issues by status; the not-closed ones also by type.</summary>
@@ -33,8 +33,8 @@ public record RiskSummaryDto(int High, int Medium, int Low, int Closed);
 /// <summary>Requirements by status.</summary>
 public record RequirementSummaryDto(int Draft, int InReview, int Approved, int Cancelled);
 
-/// <summary>Document types followed on the project (not marked "Gerekli değil") and how many of them are approved.</summary>
-public record DocumentSummaryDto(int Approved, int Tracked);
+/// <summary>The project's work items by status category (Faz 8, in place of the documents), and the overdue open ones.</summary>
+public record WorkItemSummaryDto(int Waiting, int NotStarted, int Started, int Completed, int Canceled, int Overdue);
 
 /// <summary>
 /// Ekip iş yükü: not-closed open issues per owner, most first. A team member has a user id; someone outside the system
@@ -49,4 +49,4 @@ public record SummaryOpenIssueRow(
 
 public record SummaryRiskRow(int Probability, int Impact, RiskStatus Status);
 
-public record SummaryDocumentRow(DocumentStatus Status);
+public record SummaryWorkItemRow(WorkItemStatus Status, DateOnly? DueDate);

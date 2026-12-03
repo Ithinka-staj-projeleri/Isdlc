@@ -15,10 +15,10 @@ public record UserProfileDto(
     string? WorkingNote,
     UserWorkloadCountsDto? Workload,                      // null for an inactive user (P4)
     DashboardListDto<DashboardOpenIssueDto> OpenIssues,   // the dashboard's row shape (P5)
-    DashboardListDto<WaitingStepDto> WaitingSteps);       // empty for an inactive user (P6)
+    DashboardListDto<DashboardWorkItemDto> WorkItems);    // open work items assigned to them (Faz 8); empty for an inactive user (P6)
 
 /// <summary>The person's row of the team workload (ITeamWorkloadService), without the name and permissions.</summary>
-public record UserWorkloadCountsDto(int OpenIssues, int OverdueOpenIssues, int WaitingSteps);
+public record UserWorkloadCountsDto(int OpenIssues, int OverdueOpenIssues, int OpenWorkItems, int OverdueWorkItems);
 
 /// <summary>PUT /api/v1/users/me/profile: the signed-in user's own expertise and note (P2). Empty text is saved as null.</summary>
 public class UpdateMyProfileDto
@@ -38,4 +38,4 @@ public record UserWorkloadDto(
     string? Expertise,
     int OpenIssues,
     int OverdueOpenIssues,
-    int WaitingSteps);
+    int OpenWorkItems); // not finished work items they are assigned to (Faz 8)

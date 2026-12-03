@@ -8,8 +8,8 @@ namespace Isdlc.Application.Projects.Dtos;
 /// <summary>The project an add-on belongs to.</summary>
 public record ParentProjectDto(int Id, string Code, string Name);
 
-/// <summary>Where an active project stands: the current step and its stage.</summary>
-public record CurrentStepSummaryDto(int Id, string Code, int StageOrder, string StageShortTitle);
+/// <summary>How far the project's work items are: completed among those not canceled (Faz 8).</summary>
+public record WorkItemProgressDto(int Total, int Completed);
 
 /// <summary>One row of GET /api/v1/projects: only what the list screen shows.</summary>
 public record ProjectListItemDto(
@@ -19,35 +19,24 @@ public record ProjectListItemDto(
     string CustomerName,
     RequestType RequestType,
     ProjectStatus Status,
-    CurrentStepSummaryDto? CurrentStep, // null when the project is not active
+    WorkItemProgressDto WorkItems,
     UserSummaryDto? BusinessAnalyst,
     int? Level,
     ProjectPriority? Priority,
     DateOnly RequestDate,
-    DateOnly? DueDate);
-
-/// <summary>
-/// Splits every record in two. The "Talepler" and "Projeler" menus are the same list with this filter;
-/// every record appears on exactly one of them.
-/// </summary>
-public enum ProjectPhase
+    DateOnly? DueDate)
 {
-    /// <summary>A waiting request: active, current step before the flow's project stage (docs/process-api.md).</summary>
-    Request,
-
-    /// <summary>
-    /// Everything that has left the request phase: active records in the project stages and all closed records
-    /// (closed, rejected, lost, redirected). Combine with status=Active for active projects only.
-    /// </summary>
-    Project,
+    /// <summary>Derived from the status; never stored (karar 17a).</summary>
+    public ProjectStatusCategory StatusCategory => ProjectStatusRules.CategoryOf(Status);
 }
 
-/// <summary>List filters, all optional: ?status=Active&amp;phase=Request&amp;search=portal&amp;businessAnalystId=1</summary>
+/// <summary>
+/// List filters, all optional: ?status=UnderReview&amp;status=Active&amp;search=portal&amp;businessAnalystId=1.
+/// The screen's Talepler tab asks for UnderReview, Aktif for Planned and Active (docs/work-items.md → 4.7).
+/// </summary>
 public record ProjectFilter
 {
-    public ProjectStatus? Status { get; init; }
-
-    public ProjectPhase? Phase { get; init; }
+    public ProjectStatus[]? Status { get; init; }
 
     /// <summary>The exact Proje No, or text found in the project name or customer name.</summary>
     public string? Search { get; init; }
@@ -58,8 +47,8 @@ public record ProjectFilter
     public int? ParentProjectId { get; init; }
 
     /// <summary>
-    /// true: only projects an add-on can be opened on (the request form's project list): new software projects that
-    /// have been accepted (active in a project stage) or are closed.
+    /// true: only projects an add-on can be opened on (the request form's project list): requests that have been
+    /// accepted (Planned, Active) or are closed, and are not add-ons themselves.
     /// </summary>
     public bool? AcceptsAddOns { get; init; }
 }
@@ -79,9 +68,8 @@ public record ProjectDto(
     string RequesterName,
     string? RequesterContact,
     string? Notes,
-    bool RequiresOffer,
+    ProjectKind Kind,
     ProjectStatus Status,
-    CurrentStepSummaryDto? CurrentStep, // null when the project is not active
     UserSummaryDto? BusinessAnalyst,
     UserSummaryDto? ProjectManager,
     int? Level,
@@ -91,11 +79,15 @@ public record ProjectDto(
     UserSummaryDto CreatedBy, // talebi kayda alan
     DateTime CreatedAt,
     DateTime? UpdatedAt,
-    IReadOnlyDictionary<string, JsonElement> CustomValues); // the company's own fields by key (Faz 7 · A6); inactive ones too
+    IReadOnlyDictionary<string, JsonElement> CustomValues) // the company's own fields by key (Faz 7 · A6); inactive ones too
+{
+    /// <summary>Derived from the status; never stored (karar 17a).</summary>
+    public ProjectStatusCategory StatusCategory => ProjectStatusRules.CategoryOf(Status);
+}
 
 /// <summary>
-/// POST /api/v1/projects — a new request always starts Active at the first step of its flow.
-/// Status, current step, priority and level are not here: Process and Assessment own them.
+/// POST /api/v1/projects — a new request always starts UnderReview (Değerlendirmede).
+/// Status, priority and level are not here: the status endpoints and Assessment own them.
 /// </summary>
 public record CreateProjectDto : IValidatableObject
 {
@@ -147,10 +139,6 @@ public record CreateProjectDto : IValidatableObject
 
     [MaxLength(2000, ErrorMessage = "Notlar en fazla 2000 karakter olabilir.")]
     public string? Notes { get; init; }
-
-    /// <summary>Nullable so a missing answer is an error instead of silently becoming false.</summary>
-    [Required(ErrorMessage = "Teklif hazırlanıp hazırlanmayacağı belirtilmelidir.")]
-    public bool? RequiresOffer { get; init; }
 
     /// <summary>Optional; must be an active Business Analyst.</summary>
     public int? BusinessAnalystId { get; init; }

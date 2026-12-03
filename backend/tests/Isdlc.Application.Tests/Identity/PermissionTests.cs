@@ -1,13 +1,14 @@
+using Isdlc.Application.Common;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Identity;
 using Isdlc.Application.Identity.Dtos;
-using Isdlc.Application.Process;
-using Isdlc.Application.Process.Dtos;
-using Isdlc.Application.QuestionBank;
+using Isdlc.Application.Projects;
+using Isdlc.Application.Projects.Dtos;
 using Isdlc.Application.Tenants;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Domain.Identity;
+using Isdlc.Domain.Projects;
 using Isdlc.Domain.Tenants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -104,50 +105,30 @@ public class PermissionTests(DatabaseFixture database)
         Assert.Equal([expected], permissions);
     }
 
-    [Fact]
-    public async Task Seed_EveryCompanysStepsHaveTheSamePermissionsAsTheTemplate()
-    {
-        // The migration and the seed gave every company's copy the same permissions (Ithinka's and Deneme's).
-        await using var scope = database.CreateScope();
-        var steps = await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>().ProcessSteps
-            .IgnoreQueryFilters() // tenant: every company's copy is compared
-            .Where(s => s.TenantId == Tenant.IthinkaId || s.TenantId == database.DenemeId)
-            .Select(s => new { s.TenantId, Flow = s.ProcessFlow.TemplateCode, s.Code, s.ResponsiblePermission, s.ApproverPermission })
-            .ToListAsync();
-
-        List<string> Keys(int tenantId) => steps
-            .Where(s => s.TenantId == tenantId)
-            .Select(s => $"{s.Flow}/{s.Code}:{s.ResponsiblePermission}/{s.ApproverPermission}")
-            .Order()
-            .ToList();
-        var ithinka = Keys(Tenant.IthinkaId);
-        var deneme = Keys(database.DenemeId);
-        Assert.NotEmpty(ithinka);
-        Assert.Equal(ithinka, deneme);
-    }
-
-    // ---- Acting in the flow ----
+    // ---- Acting with a permission (Faz 8: closing a project needs Project Management, karar 17b) ----
 
     [Fact]
-    public async Task Complete_WithoutThePermission_Is403NamingTheAdministrators()
+    public async Task Close_WithoutThePermission_Is403NamingTheAdministrators()
     {
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         var tester = await TestUsers.CreateAsync(database, password: null, permission: Permission.Testing);
 
-        var error = await Assert.ThrowsAsync<ForbiddenException>(() => CompleteAsync(tester.Id, projectId));
+        var error = await Assert.ThrowsAsync<ForbiddenException>(() => CloseAsync(tester.Id, projectId));
 
-        Assert.StartsWith("Bu adım için «Analiz adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: ", error.Message);
+        Assert.StartsWith(
+            $"Projeyi «Devam Ediyor» durumundan «Tamamlandı» durumuna almak için «{Permission.ProjectManagement.ToDisplayName()}» " +
+            "yetkisi gerekir. Şirket yöneticinizden isteyin: ", error.Message);
         Assert.Contains("Mert Kaya", error.Message);
     }
 
     [Fact]
-    public async Task Complete_PermissionGivenByTheAdministrator_CountsFromTheNextRequest()
+    public async Task Close_PermissionGivenByTheAdministrator_CountsFromTheNextRequest()
     {
         // Permissions are not in the token: the administrator's change counts without signing in again.
-        var projectId = await TestProjects.CreateAsync(database, "1");
+        var projectId = await TestProjects.CreateAsync(database);
         var user = await TestUsers.CreateAsync(database, password: null, permission: null);
         var admin = await TestUsers.CreateAsync(database, password: null, permission: null, isTenantAdmin: true);
-        await Assert.ThrowsAsync<ForbiddenException>(() => CompleteAsync(user.Id, projectId));
+        await Assert.ThrowsAsync<ForbiddenException>(() => CloseAsync(user.Id, projectId));
 
         await using (var scope = database.CreateScope())
         {
@@ -159,33 +140,13 @@ public class PermissionTests(DatabaseFixture database)
                 TimeProvider.System);
             await service.UpdateAsync(user.Id, new UpdateUserDto
             {
-                FullName = user.FullName, Permissions = [Permission.Analysis], IsActive = true,
+                FullName = user.FullName, Permissions = [Permission.ProjectManagement], IsActive = true,
             }, default);
         }
 
-        var result = await CompleteAsync(user.Id, projectId);
+        var result = await CloseAsync(user.Id, projectId);
 
-        Assert.NotEqual(await TestProjects.StepIdAsync(database, "1"), result.CurrentStep?.Id);
-    }
-
-    [Fact]
-    public async Task GetProcess_WithoutThePermission_TellsWhichOneIsMissing()
-    {
-        var projectId = await TestProjects.CreateAsync(database, "1");
-        var developer = await TestUsers.CreateAsync(database, password: null, permission: Permission.Development);
-
-        await using var scope = database.CreateScope();
-        var process = await new ProcessService(
-                scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
-                new TestUser(developer.Id),
-                new RecordingNotificationService(),
-                TimeProvider.System,
-                scope.ServiceProvider.GetRequiredService<IQuestionnaireService>())
-            .GetProjectProcessAsync(projectId, default);
-
-        Assert.False(process.AvailableActions.CanComplete);
-        Assert.Equal(Permission.Analysis, process.AvailableActions.MissingPermission);
-        Assert.Contains("Mert Kaya", process.AvailableActions.BlockedReason);
+        Assert.Equal(ProjectStatus.Closed, result.Status);
     }
 
     // ---- The signed-in user and the company ----
@@ -237,17 +198,14 @@ public class PermissionTests(DatabaseFixture database)
         Assert.DoesNotContain(inactive.FullName, current.Admins);
     }
 
-    private async Task<ProjectProcessDto> CompleteAsync(int userId, int projectId)
+    private async Task<ProjectDto> CloseAsync(int userId, int projectId)
     {
         await using var scope = database.CreateScope();
-        var service = new ProcessService(
-            scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
-            new TestUser(userId),
-            new RecordingNotificationService(),
-            TimeProvider.System,
-            scope.ServiceProvider.GetRequiredService<IQuestionnaireService>());
-        return await service.CompleteStepAsync(
-            projectId, new CompleteStepDto { ExpectedStepId = await TestProjects.StepIdAsync(database, "1") }, default);
+        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        var user = new TestUser(userId);
+        var service = new ProjectStatusService(
+            db, user, new RecordingNotificationService(), new ProjectService(db, user, new RecordingNotificationService()));
+        return await service.ChangeStatusAsync(projectId, new ChangeProjectStatusDto { Status = ProjectStatus.Closed }, default);
     }
 
     private sealed class NoAccountStatusCache : IAccountStatusCache

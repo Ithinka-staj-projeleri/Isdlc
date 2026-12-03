@@ -1,3 +1,4 @@
+using Isdlc.Application.Common;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.QuestionBank;
@@ -25,8 +26,6 @@ public class QuestionnaireCrossTests(DatabaseFixture database)
     private const string InternalApproval = "internal-approval";
 
     /// <summary>Any step the project can wait at; the forms do not depend on the step.</summary>
-    private const string Step = "5";
-
     // ---- Helpers ----
 
     private async Task<T> AsAsync<T>(string? email, Func<IQuestionnaireService, Task<T>> action)
@@ -67,7 +66,7 @@ public class QuestionnaireCrossTests(DatabaseFixture database)
     /// <summary>A new active project whose request source (the forms' subcategory) is the given one.</summary>
     private async Task<int> CreateProjectAsync(RequestSource source = RequestSource.Internal)
     {
-        var projectId = await TestProjects.CreateAsync(database, Step);
+        var projectId = await TestProjects.CreateAsync(database);
         if (source != RequestSource.Internal)
         {
             await using var scope = database.CreateScope();
@@ -179,7 +178,7 @@ public class QuestionnaireCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Get_ClosedProject_CanStillBeRead_EvenWithoutSignIn()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, ProjectStatus.Closed);
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Closed);
 
         var form = await AsAsync(null, s => s.GetAsync(projectId, RequestAnalysis, default));
 
@@ -341,12 +340,12 @@ public class QuestionnaireCrossTests(DatabaseFixture database)
     [InlineData(ProjectStatus.Redirected)]
     public async Task SaveAnswer_ProjectNotActive_Throws409(ProjectStatus status)
     {
-        var projectId = await TestProjects.CreateAsync(database, null, status);
+        var projectId = await TestProjects.CreateAsync(database, status);
         var question = (await GetAsync(projectId, Level)).Questions[0].Question;
 
         var ex = await Assert.ThrowsAsync<ConflictException>(() =>
             AnswerAsync(projectId, Level, question.Id, new SaveAnswerDto { OptionId = question.Options[0].Id }));
-        Assert.Equal("Proje aktif değil; kayıt eklenemez veya değiştirilemez.", ex.Message);
+        Assert.Equal(ProjectAccess.NotWritableMessage, ex.Message);
     }
 
     [Fact]
@@ -364,7 +363,7 @@ public class QuestionnaireCrossTests(DatabaseFixture database)
     [Fact]
     public async Task Save_ClosedProject_Throws409()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, ProjectStatus.Closed);
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Closed);
 
         await Assert.ThrowsAsync<ConflictException>(() =>
             SaveHeaderAsync(projectId, Level, new SaveQuestionnaireDto { Subcategory = RequestSource.Internal }));

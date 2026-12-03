@@ -1,20 +1,26 @@
 using Isdlc.Application.Assessment;
+using Isdlc.Application.Audit;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Common.Models;
 using Isdlc.Application.Dashboard.Dtos;
 using Isdlc.Application.OpenIssues.Dtos;
+using Isdlc.Application.Projects;
 using Isdlc.Application.QuestionBank;
 using Isdlc.Application.Risks;
-using Isdlc.Domain.Identity;
+using Isdlc.Application.WorkItems;
 using Isdlc.Domain.OpenIssues;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.Risks;
+using Isdlc.Domain.WorkItems;
 using Microsoft.EntityFrameworkCore;
 
 namespace Isdlc.Application.Dashboard;
 
+/// <summary>
+/// The dashboard (docs/dashboard-api.md). Faz 8: the flow is gone, so the sections count statuses and work items
+/// instead of steps and stages (docs/work-items.md → 9). "Open" projects are the ones that take records.
+/// </summary>
 public class DashboardService(
     IApplicationDbContext dbContext,
     ICurrentUserService currentUser,
@@ -24,11 +30,13 @@ public class DashboardService(
     /// <summary>Each list shows its first rows; the rest is on the module's own page.</summary>
     public const int ListSize = 10;
 
-    /// <summary>
-    /// Acceptance: the customer suitability decision, step 4 of the new software project flow.
-    /// (The scoring itself is redone with the company's survey in Faz 4, B2.)
-    /// </summary>
-    private const string AcceptanceStepCode = "4";
+    private const string WorkItemEntity = "WorkItem";
+    private const string StatusField = "Status";
+
+    private static readonly ProjectStatus[] OpenStatuses = ProjectStatusRules.OpenStatuses;
+    private static readonly ProjectStatus[] FinishedStatuses = ProjectStatusRules.FinishedStatuses;
+    private static readonly ProjectStatus[] AcceptedStatuses = [ProjectStatus.Planned, ProjectStatus.Active];
+    private static readonly WorkItemStatus[] FinishedItems = [WorkItemStatus.Done, WorkItemStatus.Canceled, WorkItemStatus.Duplicate];
 
     public async Task<DashboardDto> GetAsync(DashboardScope scope, CancellationToken cancellationToken)
     {
@@ -39,40 +47,31 @@ public class DashboardService(
             throw new ForbiddenException("İşlem yapmak için giriş yapılmalıdır.");
         }
 
-        var permissions = await PermissionsOfAsync(dbContext, userId, cancellationToken);
-
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var today = DateOnly.FromDateTime(now);
         var endOfWeek = TeamWorkloadRules.EndOfWeek(today);
 
-        // The general sections count these projects: requests and projects only (not improvement, planning or billing).
-        var projects = dbContext.Projects.AsNoTracking().Where(p => p.ProcessFlow.Kind == ProcessFlowKind.Request);
+        // The general sections count requests and projects only (not improvement proposals).
+        var projects = dbContext.Projects.AsNoTracking().Where(p => p.Kind == ProjectKind.Request);
         if (scope == DashboardScope.Mine)
         {
             projects = projects.Where(p => p.BusinessAnalystId == userId || p.ProjectManagerId == userId);
         }
 
-        var myWaitingSteps = await WaitingStepsAsync(dbContext, userId, permissions, now, cancellationToken);
+        var myWorkItems = await MyWorkItemsAsync(dbContext, userId, today, cancellationToken);
         var overdueOpenIssues = await OpenIssueListAsync(
             dbContext.OpenIssues.Where(x =>
-                projects.Any(p => p.Id == x.ProjectId && p.Status == ProjectStatus.Active)
+                projects.Any(p => p.Id == x.ProjectId && OpenStatuses.Contains(p.Status))
                 && x.Status != OpenIssueStatus.Closed && x.DueDate != null && x.DueDate < today),
             today, cancellationToken);
         var highRisks = await HighRisksAsync(projects, cancellationToken);
 
         var summary = new DashboardSummaryDto(
-            // The same request / project rule as the Projects list (docs/process-api.md → "Talep mi, proje mi").
-            WaitingRequests: await projects.CountAsync(p => p.Status == ProjectStatus.Active
-                && p.CurrentStep != null
-                && (p.ProcessFlow.ProjectStageOrder == null
-                    || p.CurrentStep.ProcessStage.Order < p.ProcessFlow.ProjectStageOrder), cancellationToken),
-            ActiveProjects: await projects.CountAsync(p => p.Status == ProjectStatus.Active
-                && p.CurrentStep != null
-                && p.ProcessFlow.ProjectStageOrder != null
-                && p.CurrentStep.ProcessStage.Order >= p.ProcessFlow.ProjectStageOrder, cancellationToken),
-            MyWaitingSteps: myWaitingSteps.TotalCount,
+            WaitingRequests: await projects.CountAsync(p => p.Status == ProjectStatus.UnderReview, cancellationToken),
+            ActiveProjects: await projects.CountAsync(p => AcceptedStatuses.Contains(p.Status), cancellationToken),
+            MyOpenWorkItems: myWorkItems.TotalCount,
             OverdueOpenIssues: overdueOpenIssues.TotalCount,
-            OverdueProjects: await projects.CountAsync(p => p.Status == ProjectStatus.Active
+            OverdueProjects: await projects.CountAsync(p => OpenStatuses.Contains(p.Status)
                 && p.DueDate != null && p.DueDate < today, cancellationToken),
             FinishedThisYear: await FinishedThisYearAsync(projects, now, cancellationToken),
             HighRisks: highRisks.TotalCount);
@@ -80,15 +79,16 @@ public class DashboardService(
         return new DashboardDto(
             scope,
             summary,
-            await StagesAsync(projects, cancellationToken),
-            myWaitingSteps,
+            await StatusesAsync(projects, cancellationToken),
+            await WorkItemCountsAsync(projects, cancellationToken),
+            myWorkItems,
             await OpenIssueListAsync(
                 dbContext.OpenIssues.Where(x => x.OwnerUserId == userId && x.Status != OpenIssueStatus.Closed
-                    && x.Project.Status == ProjectStatus.Active),
+                    && OpenStatuses.Contains(x.Project.Status)),
                 today, cancellationToken),
             await OpenIssueListAsync(
                 dbContext.OpenIssues.Where(x => x.OwnerUserId == userId && x.Status != OpenIssueStatus.Closed
-                    && x.Project.Status == ProjectStatus.Active
+                    && OpenStatuses.Contains(x.Project.Status)
                     && x.DueDate != null && x.DueDate >= today && x.DueDate <= endOfWeek),
                 today, cancellationToken),
             overdueOpenIssues,
@@ -101,7 +101,7 @@ public class DashboardService(
     }
 
     /// <summary>
-    /// Risks that are not closed and whose score is high, on active projects (docs/dashboard-api.md, decisions 10–11).
+    /// Risks that are not closed and whose score is high, on open projects (docs/dashboard-api.md, decisions 10–11).
     /// The threshold comes from RiskRules, so the dashboard and the Risks tab always agree. Highest score first.
     /// </summary>
     private async Task<DashboardListDto<HighRiskDto>> HighRisksAsync(
@@ -111,7 +111,7 @@ public class DashboardService(
 
         var risks = dbContext.Risks
             .AsNoTracking()
-            .Where(r => projects.Any(p => p.Id == r.ProjectId && p.Status == ProjectStatus.Active)
+            .Where(r => projects.Any(p => p.Id == r.ProjectId && OpenStatuses.Contains(p.Status))
                 && r.Status != RiskStatus.Closed
                 && r.Probability * r.Impact >= highMin);
 
@@ -139,11 +139,11 @@ public class DashboardService(
         return new DashboardListDto<HighRiskDto>(totalCount, items);
     }
 
-    /// <summary>Active records by applied level; a record without a level is "not set" (decision 12).</summary>
+    /// <summary>Open records by applied level; a record without a level is "not set" (decision 12).</summary>
     private static async Task<LevelCountsDto> LevelsAsync(IQueryable<Project> projects, CancellationToken cancellationToken)
     {
         var counts = await projects
-            .Where(p => p.Status == ProjectStatus.Active && p.CurrentStep != null)
+            .Where(p => OpenStatuses.Contains(p.Status))
             .GroupBy(p => p.Level)
             .Select(g => new { Level = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
@@ -155,51 +155,46 @@ public class DashboardService(
     }
 
     /// <summary>
-    /// Active requests at the customer fit step (AcceptanceStepCode; only external requests reach it) with their customer fit
-    /// survey (decision 13, docs/assessment-api.md → Gösterge paneli). The rating comes from CustomerFitRules and the form's bands,
-    /// so it matches the Seviye &amp; Uygunluk tab. Longest waiting first.
+    /// External requests under review with their customer fit survey (decision 13, docs/assessment-api.md → Gösterge
+    /// paneli). The rating comes from CustomerFitRules and the form's bands, so it matches the Seviye &amp; Uygunluk tab.
+    /// Longest waiting (oldest) first. Empty when the company has no customer fit survey.
     /// </summary>
     private async Task<DashboardListDto<AcceptanceQueueItemDto>> AcceptanceQueueAsync(
         IQueryable<Project> projects, CancellationToken cancellationToken)
     {
-        var requests = projects.Where(p => p.Status == ProjectStatus.Active
-            && p.CurrentStep != null && p.CurrentStep.Code == AcceptanceStepCode
-            && p.ProcessFlow.UsedFor == ProcessFlowUse.NewRequest);
-
-        var totalCount = await requests.CountAsync(cancellationToken);
-
-        // The survey's questions for external requests of the new software project flow, and its thresholds.
         var survey = await dbContext.QuestionSets
             .AsNoTracking()
             .Where(s => s.Code == CustomerFitRules.SetCode)
             .Select(s => new { s.Id, s.Bands })
-            .SingleAsync(cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
+        if (survey is null)
+        {
+            return new DashboardListDto<AcceptanceQueueItemDto>(0, []);
+        }
+
+        var requests = projects.Where(p => p.Status == ProjectStatus.UnderReview
+            && p.Source == RequestSource.External && p.ParentProjectId == null);
+        var totalCount = await requests.CountAsync(cancellationToken);
+
         var listed = await dbContext.Questions
             .Where(q => q.QuestionSetId == survey.Id)
             .Where(QuestionnaireRules.ListedIn(QuestionnaireRules.DefaultWorkType, RequestSource.External))
             .CountAsync(cancellationToken);
         var bands = ScoreBands.Parse(survey.Bands);
 
-        // Sorted before Select: EF cannot sort on the projected DTOs.
         var rows = await requests
+            .OrderBy(p => p.CreatedAt)
+            // Proje No is a plain number kept as text: shorter first, so 9 comes before 14.
+            .ThenBy(p => p.Code.Length)
+            .ThenBy(p => p.Code)
+            .Take(ListSize)
             .Select(p => new
             {
-                Project = p,
-                WaitingSince = p.StepRecords.Max(r => (DateTime?)r.PerformedAt) ?? p.CreatedAt,
-            })
-            .OrderBy(x => x.WaitingSince)
-            // Proje No is a plain number kept as text: shorter first, so 9 comes before 14.
-            .ThenBy(x => x.Project.Code.Length)
-            .ThenBy(x => x.Project.Code)
-            .Take(ListSize)
-            .Select(x => new
-            {
-                Project = new DashboardProjectDto(x.Project.Id, x.Project.Code, x.Project.Name),
-                StepCode = x.Project.CurrentStep!.Code,
-                x.WaitingSince,
+                Project = new DashboardProjectDto(p.Id, p.Code, p.Name),
+                p.CreatedAt,
                 // Answered questions of the survey and the points of their chosen options.
                 Points = dbContext.QuestionAnswers
-                    .Where(a => a.ProjectId == x.Project.Id && a.Questionnaire.QuestionSetId == survey.Id && a.Option != null)
+                    .Where(a => a.ProjectId == p.Id && a.Questionnaire.QuestionSetId == survey.Id && a.Option != null)
                     .Where(a => a.Question.IsActive && a.Question.Subcategory == RequestSource.External)
                     .Select(a => a.Option!.Points ?? 0)
                     .ToList(),
@@ -210,78 +205,48 @@ public class DashboardService(
         {
             var score = x.Points.Sum();
             var rating = listed > 0 && x.Points.Count == listed ? CustomerFitRules.RatingOf(bands, score) : null;
-            return new AcceptanceQueueItemDto(x.Project, x.StepCode, score, rating, x.Points.Count, listed, x.WaitingSince);
+            return new AcceptanceQueueItemDto(x.Project, score, rating, x.Points.Count, listed, x.CreatedAt);
         }).ToList();
 
         return new DashboardListDto<AcceptanceQueueItemDto>(totalCount, items);
     }
 
-    /// <summary>The user's permissions, for the waiting steps (also the person profile's).</summary>
-    internal static async Task<IReadOnlyCollection<Permission>> PermissionsOfAsync(
-        IApplicationDbContext dbContext, int userId, CancellationToken cancellationToken) =>
-        await dbContext.UserPermissions
-            .AsNoTracking()
-            .Where(p => p.UserId == userId)
-            .Select(p => p.Permission)
-            .ToListAsync(cancellationToken);
-
     /// <summary>
-    /// Active projects whose current step this user can act on: the step's approver role, or its responsible role
-    /// when it has no approver (ProcessProgress.CanActOnStep, written so the database can run it).
-    /// An analyst or project manager sees only the projects they are assigned to, or nobody is (docs/dashboard-api.md, decision 3).
-    /// Longest waiting first. Also the person profile's list (docs/users-api.md, P5).
+    /// Work items the user is assigned to that are not finished, on open projects. Overdue first, then by due date
+    /// (none last), then by project and code. Also the person profile's list (docs/users-api.md).
     /// </summary>
-    internal static async Task<DashboardListDto<WaitingStepDto>> WaitingStepsAsync(
-        IApplicationDbContext dbContext, int userId, IReadOnlyCollection<Permission> permissions, DateTime now,
-        CancellationToken cancellationToken)
+    internal static async Task<DashboardListDto<DashboardWorkItemDto>> MyWorkItemsAsync(
+        IApplicationDbContext dbContext, int userId, DateOnly today, CancellationToken cancellationToken)
     {
-        // The step's needed permission is one of the user's; with several permissions the list is their union.
-        // An analysis or project management step waits only for the project's assigned person (or anyone, if nobody is).
-        var query = dbContext.Projects
+        var items = dbContext.WorkItems
             .AsNoTracking()
-            .Where(p => p.Status == ProjectStatus.Active && p.CurrentStep != null
-                && permissions.Contains(p.CurrentStep.ApproverPermission ?? p.CurrentStep.ResponsiblePermission))
-            .Where(p => (p.CurrentStep!.ApproverPermission ?? p.CurrentStep.ResponsiblePermission) != Permission.Analysis
-                || p.BusinessAnalystId == null || p.BusinessAnalystId == userId)
-            .Where(p => (p.CurrentStep!.ApproverPermission ?? p.CurrentStep.ResponsiblePermission) != Permission.ProjectManagement
-                || p.ProjectManagerId == null || p.ProjectManagerId == userId);
+            .Where(w => w.Assignees.Any(a => a.UserId == userId)
+                && !FinishedItems.Contains(w.Status)
+                && OpenStatuses.Contains(w.Project.Status));
 
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        // Sorted before Select: EF cannot sort on the projected DTOs.
-        var items = await query
-            .Select(p => new
-            {
-                Project = p,
-                // Since the last process record; a new request waits since it was opened.
-                WaitingSince = p.StepRecords.Max(r => (DateTime?)r.PerformedAt) ?? p.CreatedAt,
-            })
-            .OrderBy(x => x.WaitingSince)
-            // Proje No is a plain number kept as text: shorter first, so 9 comes before 14.
-            .ThenBy(x => x.Project.Code.Length)
-            .ThenBy(x => x.Project.Code)
+        var totalCount = await items.CountAsync(cancellationToken);
+        var rows = await items
+            .OrderBy(w => w.DueDate != null && w.DueDate < today ? 0 : 1)
+            .ThenBy(w => w.DueDate == null ? 1 : 0)
+            .ThenBy(w => w.DueDate)
+            .ThenBy(w => w.Project.Code.Length)
+            .ThenBy(w => w.Project.Code)
+            .ThenBy(w => w.Code.Length)
+            .ThenBy(w => w.Code)
             .Take(ListSize)
-            .Select(x => new
-            {
-                Project = new DashboardProjectDto(x.Project.Id, x.Project.Code, x.Project.Name),
-                Step = new WaitingStepRefDto(
-                    x.Project.CurrentStep!.Id,
-                    x.Project.CurrentStep.Code,
-                    x.Project.CurrentStep.ProcessStage.Order,
-                    x.Project.CurrentStep.ProcessStage.ShortTitle),
-                IsApproval = x.Project.CurrentStep.ApproverPermission != null,
-                x.Project.CurrentStep.IsDecision,
-                x.WaitingSince,
-            })
+            .Select(w => new DashboardWorkItemDto(
+                new DashboardProjectDto(w.Project.Id, w.Project.Code, w.Project.Name),
+                w.Id,
+                w.Code,
+                w.Title,
+                w.Status,
+                w.Priority,
+                w.DueDate,
+                w.DueDate != null && w.DueDate < today,
+                w.WaitsFor.Any(d => !FinishedItems.Contains(d.WaitsFor.Status))))
             .ToListAsync(cancellationToken);
 
-        var today = DateOnly.FromDateTime(now);
-        return new DashboardListDto<WaitingStepDto>(
-            totalCount,
-            items.Select(x => new WaitingStepDto(
-                    x.Project, x.Step, x.IsApproval, x.IsDecision, x.WaitingSince,
-                    Math.Max(0, today.DayNumber - DateOnly.FromDateTime(x.WaitingSince).DayNumber)))
-                .ToList());
+        return new DashboardListDto<DashboardWorkItemDto>(totalCount, rows);
     }
 
     /// <summary>Overdue first, then by due date (none last), then by code. Also the person profile's list (docs/users-api.md, P5).</summary>
@@ -316,8 +281,8 @@ public class DashboardService(
     }
 
     /// <summary>
-    /// Records that are no longer active and finished this year. A project has no closing date of its own:
-    /// its last process record is used (docs/dashboard-api.md, decision 5).
+    /// Records that finished this year (Tamamlandı, Kaybedildi, Reddedildi, Yönlendirildi). A project has no closing
+    /// date of its own: its last change is used (docs/dashboard-api.md, decision 5).
     /// </summary>
     private static async Task<FinishedThisYearDto> FinishedThisYearAsync(
         IQueryable<Project> projects, DateTime now, CancellationToken cancellationToken)
@@ -325,14 +290,8 @@ public class DashboardService(
         var yearStart = new DateTime(now.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
         var counts = await projects
-            .Where(p => p.Status != ProjectStatus.Active)
-            .Select(p => new
-            {
-                p.Status,
-                FinishedAt = p.StepRecords.Max(r => (DateTime?)r.PerformedAt) ?? p.UpdatedAt ?? p.CreatedAt,
-            })
-            .Where(x => x.FinishedAt >= yearStart)
-            .GroupBy(x => x.Status)
+            .Where(p => FinishedStatuses.Contains(p.Status) && (p.UpdatedAt ?? p.CreatedAt) >= yearStart)
+            .GroupBy(p => p.Status)
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
 
@@ -343,44 +302,97 @@ public class DashboardService(
             counts.GetValueOrDefault(ProjectStatus.Redirected));
     }
 
-    /// <summary>
-    /// Active records of the new-request flow by the stage of their current step; all its stages, empty ones too.
-    /// Stage orders repeat across flows, so only one flow is counted (Faz 4, D9 decides how other flows are shown).
-    /// </summary>
-    private async Task<IReadOnlyList<StageCountDto>> StagesAsync(
+    /// <summary>The counted projects by status; every status, empty ones too, in the order of the enum.</summary>
+    private static async Task<IReadOnlyList<ProjectStatusCountDto>> StatusesAsync(
         IQueryable<Project> projects, CancellationToken cancellationToken)
     {
         var counts = await projects
-            .Where(p => p.Status == ProjectStatus.Active && p.CurrentStep != null
-                && p.ProcessFlow.UsedFor == ProcessFlowUse.NewRequest)
-            .GroupBy(p => p.CurrentStep!.ProcessStage.Order)
-            .Select(g => new { Order = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Order, x => x.Count, cancellationToken);
+            .GroupBy(p => p.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
 
-        var stages = await dbContext.ProcessStages
-            .AsNoTracking()
-            .Where(s => s.ProcessFlow.UsedFor == ProcessFlowUse.NewRequest && s.IsActive)
-            .OrderBy(s => s.Order)
-            .Select(s => new { s.Order, s.ShortTitle })
-            .ToListAsync(cancellationToken);
-
-        return stages.Select(s => new StageCountDto(s.Order, s.ShortTitle, counts.GetValueOrDefault(s.Order))).ToList();
+        return Enum.GetValues<ProjectStatus>()
+            .OrderBy(s => ProjectStatusRules.CategoryOf(s))
+            .Select(s => new ProjectStatusCountDto(s, counts.GetValueOrDefault(s)))
+            .ToList();
     }
 
-    /// <summary>The latest process records of the counted projects, newest first.</summary>
-    private async Task<IReadOnlyList<RecentActivityDto>> RecentActivityAsync(
-        IQueryable<Project> projects, CancellationToken cancellationToken) =>
-        await dbContext.StepRecords
+    /// <summary>The work items of the counted open projects, by status category.</summary>
+    private async Task<WorkItemCategoryCountsDto> WorkItemCountsAsync(
+        IQueryable<Project> projects, CancellationToken cancellationToken)
+    {
+        var counts = await dbContext.WorkItems
             .AsNoTracking()
-            .Where(r => projects.Any(p => p.Id == r.ProjectId))
-            .OrderByDescending(r => r.PerformedAt)
-            .ThenByDescending(r => r.Id)
-            .Take(ListSize)
-            .Select(r => new RecentActivityDto(
-                new DashboardProjectDto(r.Project.Id, r.Project.Code, r.Project.Name),
-                r.ProcessStep.Code,
-                r.Action,
-                new UserSummaryDto(r.PerformedBy.Id, r.PerformedBy.FullName),
-                r.PerformedAt))
+            .Where(w => projects.Any(p => p.Id == w.ProjectId && OpenStatuses.Contains(p.Status)))
+            .GroupBy(w => w.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
+
+        int CountOf(WorkItemStatusCategory category) =>
+            counts.Where(c => WorkItemRules.CategoryOf(c.Status) == category).Sum(c => c.Count);
+
+        return new WorkItemCategoryCountsDto(
+            CountOf(WorkItemStatusCategory.Waiting),
+            CountOf(WorkItemStatusCategory.NotStarted),
+            CountOf(WorkItemStatusCategory.Started),
+            CountOf(WorkItemStatusCategory.Completed),
+            CountOf(WorkItemStatusCategory.Canceled));
+    }
+
+    /// <summary>
+    /// The latest work item status changes on the counted projects, newest first, from the audit log. A few more rows
+    /// than shown are read, since a row may change other fields too and is then checked in memory.
+    /// </summary>
+    private async Task<IReadOnlyList<RecentActivityDto>> RecentActivityAsync(
+        IQueryable<Project> projects, CancellationToken cancellationToken)
+    {
+        var logs = await dbContext.AuditLogs
+            .AsNoTracking()
+            .Where(a => a.EntityName == WorkItemEntity
+                && a.Changes.Contains("\"" + StatusField + "\"")
+                && projects.Any(p => p.Id == a.ProjectId))
+            .OrderByDescending(a => a.CreatedAt)
+            .ThenByDescending(a => a.Id)
+            .Take(ListSize * 3)
+            .Select(a => new
+            {
+                a.EntityId,
+                a.Changes,
+                PerformedBy = new UserSummaryDto(a.User.Id, a.User.FullName),
+                a.CreatedAt,
+            })
+            .ToListAsync(cancellationToken);
+
+        var changes = logs
+            .Select(log => (Log: log, Status: AuditChangeReader.Read(log.Changes).FirstOrDefault(f => f.Name == StatusField)))
+            .Where(c => c.Status is { Old: not null, New: not null } && c.Status.Old != c.Status.New
+                && Enum.TryParse<WorkItemStatus>(c.Status.New, out _))
+            .Take(ListSize)
+            .ToList();
+        if (changes.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = changes.Select(c => c.Log.EntityId).Distinct().ToList();
+        var items = await dbContext.WorkItems
+            .AsNoTracking()
+            .Where(w => ids.Contains(w.Id))
+            .Select(w => new
+            {
+                w.Id, w.Code, w.Title, Project = new DashboardProjectDto(w.Project.Id, w.Project.Code, w.Project.Name),
+            })
+            .ToDictionaryAsync(w => w.Id, cancellationToken);
+
+        return changes
+            .Where(c => items.ContainsKey(c.Log.EntityId))
+            .Select(c =>
+            {
+                var item = items[c.Log.EntityId];
+                return new RecentActivityDto(
+                    item.Project, item.Id, item.Code, item.Title, Enum.Parse<WorkItemStatus>(c.Status!.New!),
+                    c.Log.PerformedBy, c.Log.CreatedAt);
+            })
+            .ToList();
+    }
 }

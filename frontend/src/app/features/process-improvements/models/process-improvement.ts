@@ -1,5 +1,6 @@
 import { BadgeTone } from '../../../shared/components/status-badge/status-badge.component';
 import { ProjectStatus } from '../../../shared/models/project-status';
+import { WorkItemProgress } from '../../projects/project.model';
 import { UserSummary } from '../../../shared/models/user-summary';
 
 // Contract: docs/process-improvement-api.md
@@ -33,21 +34,6 @@ export const PILOT_RESULT_LABELS: Record<PilotResult, string> = {
     NotMet: 'Karşılanmadı',
 };
 
-/** The flow's stages, for the list filter (process-improvement flow). */
-export const IMPROVEMENT_STAGES: { order: number; label: string }[] = [
-    { order: 1, label: 'Planla' },
-    { order: 2, label: 'Uygula' },
-    { order: 3, label: 'Kontrol Et' },
-    { order: 4, label: 'Önlem Al' },
-];
-
-/** Where the proposal stands in its flow; null when it is closed or rejected. */
-export interface ImprovementStep {
-    id: number;
-    code: string;
-    stageOrder: number;
-    stageShortTitle: string;
-}
 
 /** A row of GET /api/v1/process-improvements (newest first). */
 export interface ImprovementListItem {
@@ -59,7 +45,8 @@ export interface ImprovementListItem {
     priority: ImprovementPriority | null;
     priorityScore: number | null;
     status: ProjectStatus;
-    currentStep: ImprovementStep | null;
+    /** Faz 8: the proposal's work items in place of its flow step. */
+    workItems: WorkItemProgress;
     owner: UserSummary | null;
     createdAt: string;
 }
@@ -93,7 +80,7 @@ export interface Improvement {
     id: number;
     code: string;
     status: ProjectStatus;
-    currentStep: ImprovementStep | null;
+    workItems: WorkItemProgress;
     title: string;
     problem: string;
     source: ImprovementSource;
@@ -128,8 +115,7 @@ export interface PrioritizationInput {
 }
 
 export interface ImprovementFilter {
-    status?: ProjectStatus;
-    stageOrder?: number;
+    status?: ProjectStatus[];
     page?: number;
     pageSize?: number;
 }

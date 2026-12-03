@@ -2,16 +2,12 @@ using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Identity;
 using Isdlc.Application.Identity.Dtos;
-using Isdlc.Application.Process;
-using Isdlc.Application.Process.Dtos;
 using Isdlc.Application.Projects;
 using Isdlc.Application.Projects.Dtos;
-using Isdlc.Application.QuestionBank;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Application.Tests.Identity;
 using Isdlc.Application.Tests.Projects;
 using Isdlc.Domain.Identity;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.Tenants;
 using Isdlc.Infrastructure.Persistence;
@@ -20,16 +16,14 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Isdlc.Application.Tests.Tenants;
 
 /// <summary>
-/// Faz 7 · A10 separation: what one company's administrator configures (flow, request fields, permissions) never reaches
-/// another company. Both companies are opened by the test with the templates, so their flows share codes and step ids
-/// differ; Ithinka's and Deneme's configuration is never changed.
+/// Faz 7 · A10 separation: what one company's administrator configures (request fields, permissions) never reaches
+/// another company. Both companies are opened by the test; Ithinka's and Deneme's configuration is never changed.
+/// Faz 8: the flow is gone, so its tests went with it.
 /// Rules: docs/configurability.md, docs/multi-tenancy.md.
 /// </summary>
 [Collection("Database")]
 public class ConfigurabilityIsolationTests(DatabaseFixture database)
 {
-    private const string Flow = ProcessFlowCodes.NewRequest;
-
     private sealed record Company(int TenantId, int AdminId, int AnalystId);
 
     private sealed class NoCache : IAccountStatusCache
@@ -49,31 +43,10 @@ public class ConfigurabilityIsolationTests(DatabaseFixture database)
             tenantId = tenant.Id;
         }
 
-        await using (var scope = database.CreateScope(tenantId))
-        {
-            var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-            await using var transaction = await db.Database.BeginTransactionAsync();
-            await scope.ServiceProvider.GetRequiredService<ITenantTemplates>().ApplyAsync();
-            await transaction.CommitAsync();
-        }
-
         var admin = await TestUsers.CreateAsync(database, null, permission: Permission.Analysis, tenantId: tenantId, isTenantAdmin: true);
         var analyst = await TestUsers.CreateAsync(database, null, permission: Permission.Analysis, tenantId: tenantId);
         return new Company(tenantId, admin.Id, analyst.Id);
     }
-
-    private async Task<T> FlowsAsync<T>(Company company, Func<IProcessFlowEditService, IProcessService, Task<T>> action)
-    {
-        await using var scope = database.CreateScope(company.TenantId);
-        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-        var user = new TestUser(company.AdminId, company.TenantId, isTenantAdmin: true);
-        var process = new ProcessService(db, user, new RecordingNotificationService(), TimeProvider.System,
-            scope.ServiceProvider.GetRequiredService<IQuestionnaireService>());
-        return await action(new ProcessFlowEditService(db, user, process), process);
-    }
-
-    private Task<ProcessFlowDto> FlowAsync(Company company) =>
-        FlowsAsync(company, (_, process) => process.GetFlowAsync(Flow, includeInactive: true, default));
 
     private async Task<T> FieldsAsync<T>(Company company, Func<ICustomFieldService, Task<T>> action)
     {
@@ -103,76 +76,10 @@ public class ConfigurabilityIsolationTests(DatabaseFixture database)
             TimeProvider.System));
     }
 
-    private static IReadOnlyList<ProcessStepDto> Steps(ProcessFlowDto flow) => flow.Stages.SelectMany(s => s.Steps).ToList();
-
     private static CreateCustomFieldDto Region() => new()
     {
         Key = "bolge", Label = "Bölge", Type = CustomFieldType.Select, Options = ["Marmara", "Ege"], IsRequired = true,
     };
-
-    // ---- Flow ----
-
-    [Fact]
-    public async Task FlowEdit_InOneCompany_TheOthersFlowWithTheSameCode_IsUnchanged()
-    {
-        var a = await OpenCompanyAsync();
-        var b = await OpenCompanyAsync();
-        var before = await FlowAsync(b);
-
-        var flow = await FlowAsync(a);
-        var second = Steps(flow).Single(s => s.Code == "2");
-        flow = await FlowsAsync(a, (edit, _) => edit.AddStepAsync(Flow, new AddStepDto
-        {
-            RowVersion = flow.RowVersion, StageId = flow.Stages[0].Id, AfterStepId = null,
-            Text = "Yalnızca A'nın adımı", ResponsiblePermission = Permission.Analysis,
-        }, default));
-        flow = await FlowsAsync(a, (edit, _) => edit.SetStepActiveAsync(
-            second.Id, false, new FlowVersionDto { RowVersion = flow.RowVersion }, default));
-        await FlowsAsync(a, (edit, _) => edit.UpdateFlowAsync(
-            Flow, new UpdateFlowDto { RowVersion = flow.RowVersion, Name = "A'nın talep akışı", UsedFor = ProcessFlowUse.NewRequest }, default));
-
-        var after = await FlowAsync(b);
-
-        Assert.Equal(before.Name, after.Name);
-        Assert.Equal(before.RowVersion, after.RowVersion);
-        Assert.False(after.IsCustomized);
-        Assert.Equal(Steps(before).Select(s => (s.Id, s.Code, s.Text, s.IsActive)), Steps(after).Select(s => (s.Id, s.Code, s.Text, s.IsActive)));
-        Assert.DoesNotContain(Steps(after), s => s.Text == "Yalnızca A'nın adımı");
-    }
-
-    [Fact]
-    public async Task FlowEdit_TheOtherCompanysStageOrStep_IsNotFound()
-    {
-        var a = await OpenCompanyAsync();
-        var b = await OpenCompanyAsync();
-        var flowA = await FlowAsync(a);
-        var flowB = await FlowAsync(b);
-        var stepB = Steps(flowB).Single(s => s.Code == "2");
-
-        await Assert.ThrowsAsync<NotFoundException>(() => FlowsAsync(a, (edit, _) => edit.SetStepActiveAsync(
-            stepB.Id, false, new FlowVersionDto { RowVersion = flowA.RowVersion }, default)));
-        await Assert.ThrowsAsync<NotFoundException>(() => FlowsAsync(a, (edit, _) => edit.UpdateStageAsync(
-            flowB.Stages[0].Id, new SaveStageDto { RowVersion = flowB.RowVersion, Title = "X", ShortTitle = "X" }, default)));
-
-        Assert.True(Steps(await FlowAsync(b)).Single(s => s.Id == stepB.Id).IsActive);
-    }
-
-    [Fact]
-    public async Task FlowEdit_ARequestOfTheOtherCompany_StartsOnItsOwnFirstStep()
-    {
-        // A deactivates its first step; B's new request still starts on step 1 of B's own flow.
-        var a = await OpenCompanyAsync();
-        var b = await OpenCompanyAsync();
-        var flowA = await FlowAsync(a);
-        await FlowsAsync(a, (edit, _) => edit.SetStepActiveAsync(
-            Steps(flowA).Single(s => s.Code == "1").Id, false, new FlowVersionDto { RowVersion = flowA.RowVersion }, default));
-        var firstOfB = Steps(await FlowAsync(b)).Single(s => s.Code == "1");
-
-        var project = await OpenRequestAsync(b);
-        var process = await FlowsAsync(b, (_, p) => p.GetProjectProcessAsync(project.Id, default));
-
-        Assert.Equal(firstOfB.Id, process.CurrentStep!.Id);
-    }
 
     // ---- Request fields ----
 

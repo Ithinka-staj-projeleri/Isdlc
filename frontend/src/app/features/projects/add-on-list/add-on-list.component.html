@@ -26,7 +26,7 @@
         <tr>
           <th>Proje No</th>
           <th>Ek geliştirme</th>
-          <th>Mevcut adım</th>
+          <th>Görevler</th>
           <th>Durum</th>
           <th>Seviye</th>
           <th>İş analisti</th>
@@ -40,8 +40,8 @@
             </td>
             <td>{{ item.name }}</td>
             <td>
-              @if (item.currentStep; as step) {
-                <span class="step">{{ step.code }}</span> {{ step.stageShortTitle }}
+              @if (item.workItems.total > 0) {
+                {{ item.workItems.completed }} / {{ item.workItems.total }}
               } @else {
                 —
               }

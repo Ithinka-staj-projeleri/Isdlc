@@ -66,9 +66,10 @@
           <div class="numbers">
             <div><b>{{ w.openIssues }}</b><span>Açık konu</span></div>
             <div [class.late]="w.overdueOpenIssues > 0"><b>{{ w.overdueOpenIssues }}</b><span>Geciken açık konu</span></div>
-            <div><b>{{ w.waitingSteps }}</b><span>Bekleyen adım</span></div>
+            <div><b>{{ w.openWorkItems }}</b><span>Açık görev</span></div>
+            <div [class.late]="w.overdueWorkItems > 0"><b>{{ w.overdueWorkItems }}</b><span>Geciken görev</span></div>
           </div>
-          <p class="muted small explain">Aktif kayıtlarda; panelin "Ekip iş yükü" sayılarıyla aynıdır.</p>
+          <p class="muted small explain">Açık kayıtlarda; panelin "Ekip iş yükü" sayılarıyla aynıdır.</p>
         } @else {
           <p class="empty">Pasif kullanıcı iş yüküne girmez.</p>
         }
@@ -112,30 +113,34 @@
       </section>
 
       <section class="card panel">
-        <h3>Bekleyen adımlar <span class="count">{{ p.waitingSteps.totalCount }}</span></h3>
-        @if (p.waitingSteps.items.length === 0) {
-          <p class="empty">Bekleyen adım yok.</p>
+        <h3>Görevler <span class="count">{{ p.workItems.totalCount }}</span></h3>
+        @if (p.workItems.items.length === 0) {
+          <p class="empty">Atanmış açık görev yok.</p>
         } @else {
           <ul class="rows">
-            @for (item of p.waitingSteps.items; track item.project.id) {
+            @for (item of p.workItems.items; track item.id) {
               <li>
-                <a [routerLink]="['/projects', item.project.id]" [queryParams]="{ tab: 'process' }">
+                <a [routerLink]="['/projects', item.project.id]" [queryParams]="{ tab: 'work-items', id: item.id }">
                   <span class="main">
-                    <span class="code">{{ item.project.code }}</span>
-                    <b>{{ item.project.name }}</b>
-                    <span class="muted small">Adım {{ item.step.code }} · {{ item.step.stageShortTitle }}</span>
+                    <span class="code">{{ item.project.code }} · {{ item.code }}</span>
+                    <b>{{ item.title }}</b>
+                    <span class="muted small">{{ item.project.name }} · {{ workItemStatusLabels[item.status] }}</span>
                   </span>
                   <span class="side">
-                    @if (item.isApproval) { <app-status-badge label="Onay" tone="warn" /> }
-                    <span class="small" [class.late]="item.waitingDays >= 7">{{ waitingText(item.waitingDays) }}</span>
+                    @if (item.isBlocked) { <app-status-badge label="Bekliyor" tone="warn" /> }
+                    @if (item.isOverdue) {
+                      <app-status-badge [label]="(item.dueDate | dateOnly) + ' · gecikti'" tone="bad" />
+                    } @else if (item.dueDate) {
+                      <span class="small">{{ item.dueDate | dateOnly }}</span>
+                    }
                   </span>
                 </a>
               </li>
             }
           </ul>
-          @if (p.waitingSteps.totalCount > p.waitingSteps.items.length) {
+          @if (p.workItems.totalCount > p.workItems.items.length) {
             <p class="more muted small">
-              İlk {{ p.waitingSteps.items.length }} adım gösteriliyor (toplam {{ p.waitingSteps.totalCount }}).
+              İlk {{ p.workItems.items.length }} görev gösteriliyor (toplam {{ p.workItems.totalCount }}).
             </p>
           }
         }

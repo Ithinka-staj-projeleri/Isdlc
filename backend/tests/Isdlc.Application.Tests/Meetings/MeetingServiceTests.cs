@@ -90,7 +90,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_FirstMeeting_GetsFirstCodeAndTrimmedText()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var meeting = await CreateAsync(projectId, NewMeeting());
 
@@ -109,7 +109,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_SecondMeeting_GetsNextCode()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         await CreateAsync(projectId, NewMeeting());
         var second = await CreateAsync(projectId, NewMeeting());
@@ -122,7 +122,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_ActionsBecomeOpenActions_DecisionsBecomeClosedDecisions()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var analystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
         var developerId = await TestProjects.UserIdAsync(database, TestProjects.Developer);
 
@@ -162,7 +162,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_IssueCodes_ContinueTheProjectList_ActionsFirstThenDecisions()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         await using (var scope = database.CreateScope())
         {
             // An open issue added directly before the meeting: AK-001.
@@ -191,7 +191,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_BlankDecisionLines_AreSkipped()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var meeting = await CreateAsync(projectId, NewMeeting(decisions: ["", "   ", null, "  Tek karar  "]));
 
@@ -203,7 +203,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_SecondActionHasNoOwner_SavesNothingAndNamesTheLine()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => CreateAsync(projectId, NewMeeting(
             decisions: ["Karar"],
@@ -217,7 +217,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_DecisionTooLong_SavesNothingAndNamesTheLine()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => CreateAsync(projectId, NewMeeting(
             decisions: ["Kısa karar", "", new string('k', 301)],
@@ -231,7 +231,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_ProjectNotActive_ThrowsConflict()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, ProjectStatus.Rejected);
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Rejected);
 
         await Assert.ThrowsAsync<ConflictException>(() => CreateAsync(projectId, NewMeeting()));
     }
@@ -239,7 +239,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_NotSignedIn_ThrowsForbidden()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         await Assert.ThrowsAsync<ForbiddenException>(() =>
             AsAsync(null, s => s.CreateAsync(projectId, NewMeeting(), CancellationToken.None)));
@@ -250,7 +250,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_ActionAssignedToTeamMember_NotifiesOnlyThem()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var analystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
         var developerId = await TestProjects.UserIdAsync(database, TestProjects.Developer);
 
@@ -272,7 +272,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Get_ShowsTheCurrentStatusOfActions()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var meeting = await CreateAsync(projectId, NewMeeting(actions: [Action("Kapanacak aksiyon")]));
         var actionId = Assert.Single(meeting.Actions).Id;
         await using (var scope = database.CreateScope())
@@ -295,8 +295,8 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Get_MeetingOfAnotherProject_ThrowsNotFound()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
-        var otherProjectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
+        var otherProjectId = await TestProjects.CreateAsync(database);
         var meeting = await CreateAsync(projectId, NewMeeting());
 
         await Assert.ThrowsAsync<NotFoundException>(() =>
@@ -306,7 +306,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_NewestFirst_WithDecisionAndActionCounts()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var older = await CreateAsync(projectId, NewMeeting(date: MeetingDate.AddDays(-7)));
         var newer = await CreateAsync(projectId, NewMeeting(
             decisions: ["Karar 1", "Karar 2"],
@@ -337,7 +337,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Update_ChangesTheMinutesOnly_KeepsDecisionsAndActions()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var meeting = await CreateAsync(projectId, NewMeeting(decisions: ["Karar"], actions: [Action("Aksiyon")]));
 
         var (updated, _) = await AsAsync(TestProjects.ProjectManager, s => s.UpdateAsync(projectId, meeting.Id,
@@ -389,7 +389,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_Visit_KeepsTheVisitAndMinutesFields_Trimmed()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var visit = await CreateAsync(projectId, NewVisit());
 
@@ -406,7 +406,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_BlankOptionalTexts_AreNotKept()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var meeting = await CreateAsync(projectId, NewMeeting() with { Summary = "  ", NextSteps = "", CompletedStages = null });
 
@@ -419,7 +419,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task List_ShowsParticipantNamesAndTheVisitsReturnDate()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         await CreateAsync(projectId, NewVisit());
 
         var (page, _) = await AsAsync(TestProjects.Analyst, s => s.ListAsync(projectId, new PageRequest(), CancellationToken.None));
@@ -432,7 +432,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_VisitFieldsOnAnotherType_Throws400_AndSavesNothing()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             CreateAsync(projectId, NewVisit() with { Type = MeetingType.Review, Actions = [Action("Aksiyon")] }));
@@ -445,7 +445,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_VisitReturningBeforeDeparture_Throws400()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             CreateAsync(projectId, NewVisit() with { ReturnDate = MeetingDate.AddDays(-1) }));
@@ -456,7 +456,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_InactiveOrUnknownRecorder_Throws400()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var inactive = await TestUsers.CreateAsync(database, password: null, isActive: false);
 
         foreach (var recorderId in new[] { inactive.Id, int.MaxValue })
@@ -470,7 +470,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Create_RecordedByAnotherTeamMember_ShowsThem()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var developerId = await TestProjects.UserIdAsync(database, TestProjects.Developer);
 
         var meeting = await CreateAsync(projectId, NewMeeting() with { RecordedByUserId = developerId });
@@ -482,7 +482,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Update_VisitChangedToReview_ClearsTheVisitFields_KeepsTheMinutesFields()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var visit = await CreateAsync(projectId, NewVisit());
 
         var review = await UpdateAsync(projectId, visit.Id, AsUpdate(NewVisit()) with
@@ -500,7 +500,7 @@ public class MeetingServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Update_ParticipantsChanged_IsLoggedAsOneField_SameListAgainIsNotLogged()
     {
-        var projectId = await TestProjects.CreateAsync(database, "14");
+        var projectId = await TestProjects.CreateAsync(database);
         var meeting = await CreateAsync(projectId, NewMeeting());
         var update = AsUpdate(NewMeeting());
 

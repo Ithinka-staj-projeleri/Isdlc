@@ -42,10 +42,6 @@ public class AiUsageTests(DatabaseFixture database)
             tenantId = tenant.Id;
         }
 
-        await using (var scope = database.CreateScope(tenantId))
-        {
-            await scope.ServiceProvider.GetRequiredService<ITenantTemplates>().ApplyAsync();
-        }
 
         // An analyst who is also the company administrator: opens requests and reads the usage.
         var admin = await TestUsers.CreateAsync(
@@ -96,7 +92,7 @@ public class AiUsageTests(DatabaseFixture database)
     public async Task Suggest_SendsTheCompanysModel_AndWritesWhatItUsed()
     {
         var company = await CreateCompanyAsync(model: "gemini-test-pro");
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         var agent = Answering(800, 200, model: "gemini-test-flash");
 
         await AgentsAsync(company, agent, s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
@@ -127,7 +123,7 @@ public class AiUsageTests(DatabaseFixture database)
     public async Task Suggest_ServiceFails_TheFailedCallIsWrittenToo()
     {
         var company = await CreateCompanyAsync(model: "gemini-test-pro");
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         var agent = new FakeAgentClient { Failure = new ServiceUnavailableException("Yoğun.") };
 
         await Assert.ThrowsAsync<ServiceUnavailableException>(() =>
@@ -141,7 +137,7 @@ public class AiUsageTests(DatabaseFixture database)
     public async Task Transcribe_WritesTheSecondsAndNoTokens()
     {
         var company = await CreateCompanyAsync();
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         var bytes = Encoding.UTF8.GetBytes("ses");
 
         await AgentsAsync(company, new FakeAgentClient(), s =>
@@ -158,7 +154,7 @@ public class AiUsageTests(DatabaseFixture database)
     public async Task Suggest_LimitReached_RefusesWithoutCallingTheService()
     {
         var company = await CreateCompanyAsync(limit: 1000);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         await AgentsAsync(company, Answering(800, 200), s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
 
         var agent = new FakeAgentClient();
@@ -173,7 +169,7 @@ public class AiUsageTests(DatabaseFixture database)
     public async Task Suggest_UnderTheLimit_IsAllowed()
     {
         var company = await CreateCompanyAsync(limit: 1001);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         await AgentsAsync(company, Answering(800, 200), s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
 
         await AgentsAsync(company, Answering(1, 1), s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
@@ -187,7 +183,7 @@ public class AiUsageTests(DatabaseFixture database)
     public async Task GetMonth_AddsUpByAssistant_AndShowsTheLimit()
     {
         var company = await CreateCompanyAsync(limit: 50_000);
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         await AgentsAsync(company, Answering(800, 200), s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
         await AgentsAsync(company, Answering(100, 50), s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
         await Assert.ThrowsAsync<ServiceUnavailableException>(() => AgentsAsync(
@@ -207,7 +203,7 @@ public class AiUsageTests(DatabaseFixture database)
     public async Task GetMonth_AnotherMonth_IsEmpty_AndABadMonthIs400()
     {
         var company = await CreateCompanyAsync();
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: company.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: company.TenantId);
         await AgentsAsync(company, Answering(10, 10), s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
 
         var past = await UsageAsync(company, s => s.GetMonthAsync("2020-01", CancellationToken.None));
@@ -234,7 +230,7 @@ public class AiUsageTests(DatabaseFixture database)
     {
         var mine = await CreateCompanyAsync();
         var other = await CreateCompanyAsync();
-        var projectId = await TestProjects.CreateAsync(database, "6", tenantId: other.TenantId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: other.TenantId);
         await AgentsAsync(other, Answering(10, 10), s => s.SuggestMeetingItemsAsync(projectId, Notes(), CancellationToken.None));
 
         var summary = await UsageAsync(mine, s => s.GetMonthAsync(null, CancellationToken.None));

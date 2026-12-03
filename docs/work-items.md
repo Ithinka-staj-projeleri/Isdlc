@@ -422,7 +422,7 @@ kopyalaması; `PermissionPresets`'teki unvan setleri yeni üç yetkiye göre yen
 **Seed:** `Seed/flows/*.json`, `Seed/document-types.json`. Soru setleri yeni şirkete kopyalanmaz; Ithinka'nınkiler kalır.
 
 **Frontend:** `features/process`, `features/documents`, Süreç Kütüphanesi menüsü ve `/process-library*` yolları, proje
-detayındaki Süreç ve Dokümanlar sekmeleri, `requests` yolu (Projeler sekmelerine katılır), talep formundaki teklif ve NDA alanları.
+detayındaki Süreç ve Dokümanlar sekmeleri, `requests` listesi (Projeler'in Talepler sekmesi olur; eski adres oraya yönlenir, `/requests/new` kalır), talep formundaki teklif ve NDA alanları.
 
 **Testler:** `Process/` ve `Documents/` klasörleri; `TestProjects.CreateAsync(database, "4.7")` gibi adım isteyen yol.
 
@@ -456,7 +456,7 @@ bölümleri (4, 5, 7) kaldırılır ya da "kaldırıldı (Faz 8)" notu alır (B1
 | Şablon adı kullanılıyor | 409 | "Bu adla bir proje şablonu zaten var." |
 | Proje durumu, yetki yok | 403 | `PermissionMessages` ile, gereken yetkinin adıyla (3.4) |
 | Ret / erteleme bu uçla | 400 | "Reddetmek ve ertelemek için Talep Ret / Erteleme Formu kullanılır." |
-| Proje kayıt almıyor | 409 | Bugünkü: "Proje aktif değil; kayıt eklenemez veya değiştirilemez." B8'de "Proje bu durumda kayıt almıyor." olur |
+| Proje kayıt almıyor | 409 | "Proje bu durumda kayıt almıyor; kayıt eklenemez veya değiştirilemez." (`ProjectAccess.NotWritableMessage`, B8) |
 
 ## 12. Testler
 
@@ -469,7 +469,7 @@ bölümleri (4, 5, 7) kaldırılır ya da "kaldırıldı (Faz 8)" notu alır (B1
 - **Şirket ayrımı** (`Tenants/`, B10): A şirketinin görevi, aşaması, etiketi, şablonu ve eki B'de görünmez; B, A'nın ekini
   indiremez; B'nin kullanıcısı A'nın görevine sorumlu olamaz, A'nın etiketi B'nin görevine bağlanamaz.
 - **Test yardımcısı** (B2): `TestProjects.CreateAsync(database)` adımsız bir proje kurar; `TestWorkItems.CreateAsync(...)`
-  görev açar. B8'e kadar adım isteyen yol da durur.
+  görev açar. Adım isteyen yol B8'de kalktı; durum `TestProjects.CreateAsync(database, ProjectStatus.UnderReview)` ile verilir.
 
 ## 13. AGENTS.md'ye taşınacaklar
 
@@ -477,7 +477,7 @@ Bu PR (B1) modül tablosuna `WorkItems`'ı ve alan sözlüğüne yeni kavramlar�
 - **B2:** Bölüm 9'a `TestProjects.CreateAsync(database)` ve `TestWorkItems`.
 - **B3:** Bölüm 8'e dosya depolama (`IFileStorage`, `Storage:RootPath`, dosyanın yalnızca API'den indirilmesi).
 - **B6:** Bölüm 6'daki iş tipi (`WorkType`) satırı kalkar.
-- **B8:** Bölüm 1'deki proje tanımı ("ISDLC sürecini yöneten…") ve Bölüm 3'teki `Process`, `Documents` satırları; Bölüm 6'da
+- **B8 (yapıldı):** Bölüm 1'deki proje tanımı ("ISDLC sürecini yöneten…") ve Bölüm 3'teki `Process`, `Documents` satırları; Bölüm 6'da
   akış, adım, adım kaydı, ön koşul, atlama kuralı, doküman ve `ProcessFlow` satırları kalkar, `ProjectStatus` yeni durumlarla
   yazılır; Bölüm 8'de Seed (şirkete akış kopyalanmaz) ve "yalnızca aktif projede" kuralı (3.5); Bölüm 9'da adım isteyen
   test yardımcısı ve `TestProjects.SatisfyAsync`.

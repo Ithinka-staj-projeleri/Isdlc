@@ -12,15 +12,15 @@ import { LocalDatePipe } from '../../../shared/pipes/local-date-pipe';
 import { ProjectAssessmentComponent } from '../../assessment/project-assessment/project-assessment.component';
 import { AuditLogComponent } from '../../audit/audit-log/audit-log.component';
 import { ProjectTimelineComponent } from '../../audit/project-timeline/project-timeline.component';
-import { DocumentListComponent } from '../../documents/document-list/document-list.component';
 import { MeetingListComponent } from '../../meetings/meeting-list/meeting-list.component';
 import { OpenIssueListComponent } from '../../open-issues/open-issue-list/open-issue-list.component';
-import { ProjectProcessComponent } from '../../process/project-process/project-process.component';
 import { RequirementListComponent } from '../../requirements/requirement-list/requirement-list.component';
 import { RiskListComponent } from '../../risks/risk-list/risk-list.component';
 import { WorkItemListComponent } from '../../work-items/work-item-list/work-item-list.component';
 import { AddOnListComponent } from '../add-on-list/add-on-list.component';
 import { ProjectSummaryComponent } from '../project-summary/project-summary.component';
+import { ProjectStatusPanelComponent } from '../project-status-panel/project-status-panel.component';
+import { takesRecords } from '../../../shared/models/project-status';
 import { RequestAnalysisTabComponent } from '../../request-analysis/request-analysis-tab/request-analysis-tab.component';
 import {
   PROJECT_PRIORITY_LABELS,
@@ -37,25 +37,20 @@ import { CustomFieldService } from '../custom-fields/custom-field.service';
 type DetailTab =
   | 'general'
   | 'work-items'
-  | 'process'
   | 'timeline'
   | 'request-analysis'
   | 'add-ons'
   | 'assessment'
   | 'requirements'
-  | 'documents'
   | 'risks'
   | 'open-issues'
   | 'meetings'
   | 'history';
 
-/** In the new software project flow stages 1–2 are the request phase ("Talepler"); 3–4 the project phase ("Projeler"). */
-const LAST_REQUEST_STAGE = 2;
-
 /**
  * Project detail: a summary on top and one tab per module.
  * Each tab is its owner's component and only needs the project id (docs/projects-api.md → Ekranlar).
- * The chosen tab is kept in the URL (?tab=process).
+ * The chosen tab is kept in the URL (?tab=work-items).
  */
 @Component({
   selector: 'app-project-detail',
@@ -66,13 +61,12 @@ const LAST_REQUEST_STAGE = 2;
     LocalDatePipe,
     EmptyStateComponent,
     StatusBadgeComponent,
-    ProjectProcessComponent,
+    ProjectStatusPanelComponent,
     OpenIssueListComponent,
     MeetingListComponent,
     RequirementListComponent,
     RiskListComponent,
     ProjectAssessmentComponent,
-    DocumentListComponent,
     AuditLogComponent,
     ProjectTimelineComponent,
     AddOnListComponent,
@@ -98,13 +92,11 @@ export class ProjectDetailComponent {
   private static readonly ALL_TABS: { key: DetailTab; label: string }[] = [
     { key: 'general', label: 'Genel Bilgiler' },
     { key: 'work-items', label: 'Görevler' },
-    { key: 'process', label: 'Süreç' },
     { key: 'timeline', label: 'Zaman Çizelgesi' },
     { key: 'request-analysis', label: 'Talep Analizi' },
     { key: 'add-ons', label: 'Ek Geliştirmeler' },
     { key: 'assessment', label: 'Seviye & Uygunluk' },
     { key: 'requirements', label: 'Gereksinimler' },
-    { key: 'documents', label: 'Dokümanlar' },
     { key: 'risks', label: 'Riskler' },
     { key: 'open-issues', label: 'Açık Konular' },
     { key: 'meetings', label: 'Toplantı Tutanakları' },
@@ -158,26 +150,25 @@ export class ProjectDetailComponent {
     if (parent) {
       return { path: `/projects/${parent.id}`, label: `${parent.code} · ${parent.name}`, query: { tab: 'add-ons' } };
     }
-    const stageOrder = this.loaded()?.currentStep?.stageOrder;
-    return stageOrder !== undefined && stageOrder <= LAST_REQUEST_STAGE
-      ? { path: '/requests', label: 'Talepler', query: {} }
+    return this.loaded()?.status === 'UnderReview'
+      ? { path: '/projects', label: 'Talepler', query: { view: 'requests' } }
       : { path: '/projects', label: 'Projeler', query: {} };
   });
 
   /**
-   * Whether an add-on can be opened on this project now: a new software project that has been accepted (past the
-   * request stages) or is closed. The API checks the same rule.
+   * Whether an add-on can be opened on this project now: a request that has been accepted (Planlandı, Devam Ediyor)
+   * or is closed. The API checks the same rule.
    */
   readonly acceptsAddOns = computed(() => {
     const p = this.loaded();
     if (!p || p.parentProject) {
       return false;
     }
-    return p.status === 'Closed' || (p.status === 'Active' && (p.currentStep?.stageOrder ?? 0) > LAST_REQUEST_STAGE);
+    return p.kind === 'Request' && ['Planned', 'Active', 'Closed'].includes(p.status);
   });
 
-  /** Open issues and meetings can only be changed while the project is active. */
-  readonly readOnly = computed(() => this.loaded()?.status !== 'Active');
+  /** Records can only be changed while the project takes records (Değerlendirmede, Planlandı, Devam Ediyor). */
+  readonly readOnly = computed(() => { const p = this.loaded(); return !p || !takesRecords(p.status); });
 
   selectTab(tab: DetailTab): void {
     this._router.navigate([], {

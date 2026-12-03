@@ -80,7 +80,7 @@ public class IdentityNotificationIsolationTests(DatabaseFixture database)
     public async Task NotifyRole_ReachesOnlyTheProjectsCompany()
     {
         // Both companies have a Business Analyst; a Deneme project's notice goes to Deneme's only.
-        var projectId = await TestProjects.CreateAsync(database, "5", tenantId: database.DenemeId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
         var managerId = await DenemeUserAsync(TestTenants.DenemeManager);
         var denemeAnalystId = await DenemeUserAsync(TestTenants.DenemeAnalyst);
         var message = $"Rol bildirimi {Guid.NewGuid():N}";
@@ -94,7 +94,7 @@ public class IdentityNotificationIsolationTests(DatabaseFixture database)
     [Fact]
     public async Task NotifyUsers_AnotherCompanysUser_GetsNothing()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5", tenantId: database.DenemeId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
         var managerId = await DenemeUserAsync(TestTenants.DenemeManager);
         var ithinkaAnalystId = await TestProjects.UserIdAsync(database, TestProjects.Analyst);
         var message = $"Kişi bildirimi {Guid.NewGuid():N}";
@@ -108,7 +108,7 @@ public class IdentityNotificationIsolationTests(DatabaseFixture database)
     [Fact]
     public async Task Inbox_AnotherCompanysNotification_CannotBeMarkedRead()
     {
-        var projectId = await TestProjects.CreateAsync(database, "5", tenantId: database.DenemeId);
+        var projectId = await TestProjects.CreateAsync(database, tenantId: database.DenemeId);
         var managerId = await DenemeUserAsync(TestTenants.DenemeManager);
         var denemeAnalystId = await DenemeUserAsync(TestTenants.DenemeAnalyst);
         var message = $"Okunacak bildirim {Guid.NewGuid():N}";

@@ -4,6 +4,7 @@ using Isdlc.Domain.Identity;
 using Isdlc.Domain.Tenants;
 using Isdlc.Infrastructure;
 using Isdlc.Infrastructure.Persistence;
+using Isdlc.Infrastructure.QuestionBank;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,10 +27,10 @@ public class DatabaseFixture : IAsyncLifetime
 
     private ServiceProvider _services = null!;
 
-    /// <summary>Deneme A.Ş.: active, seeded with the templates at startup, users in TestTenants.</summary>
+    /// <summary>Deneme A.Ş.: active; users in TestTenants and a copy of the seed question sets (test data).</summary>
     public int DenemeId { get; private set; }
 
-    /// <summary>An inactive company opened before the startup seed ran; it must have no templates.</summary>
+    /// <summary>An inactive company opened before the startup seed ran; the seed must leave it untouched.</summary>
     public int InactiveTenantId { get; private set; }
 
     public async Task InitializeAsync()
@@ -55,12 +56,13 @@ public class DatabaseFixture : IAsyncLifetime
 
         await _services.InitializeDatabaseAsync(isDevelopment: true);
 
-        // The other companies exist before the second startup, so the startup loop itself gives Deneme its templates
-        // and skips the inactive one; it also shows a second start writes nothing new for Ithinka.
+        // The other companies exist before the second startup: the startup seeds only Ithinka (Faz 8: a new company
+        // starts empty) and a second start writes nothing new for Ithinka.
         DenemeId = await AddTenantAsync(TestTenants.DenemeCode, TestTenants.DenemeName, isActive: true);
         InactiveTenantId = await AddTenantAsync("pasif-sirket", "Pasif Şirket", isActive: false);
         await _services.InitializeDatabaseAsync(isDevelopment: true);
         await AddDenemeUsersAsync();
+        await AddDenemeQuestionSetsAsync();
 
         // Same default as before: scope-resolved services run as the first Business Analyst.
         await using var scope = _services.CreateAsyncScope();
@@ -110,6 +112,16 @@ public class DatabaseFixture : IAsyncLifetime
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync();
         return tenant.Id;
+    }
+
+    /// <summary>
+    /// Test data: Deneme gets its own copy of the seed question sets, so the separation tests of forms have a second
+    /// company with questions (a real new company starts without any and enters its own).
+    /// </summary>
+    private async Task AddDenemeQuestionSetsAsync()
+    {
+        await using var scope = CreateScope(DenemeId);
+        await scope.ServiceProvider.GetRequiredService<QuestionSetSeeder>().SeedAsync();
     }
 
     private async Task AddDenemeUsersAsync()

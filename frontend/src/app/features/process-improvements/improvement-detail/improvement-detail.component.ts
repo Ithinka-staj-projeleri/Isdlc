@@ -13,7 +13,9 @@ import { AuditLogComponent } from '../../audit/audit-log/audit-log.component';
 import { ProjectTimelineComponent } from '../../audit/project-timeline/project-timeline.component';
 import { MeetingListComponent } from '../../meetings/meeting-list/meeting-list.component';
 import { OpenIssueListComponent } from '../../open-issues/open-issue-list/open-issue-list.component';
-import { ProjectProcessComponent } from '../../process/project-process/project-process.component';
+import { ProjectStatusPanelComponent } from '../../projects/project-status-panel/project-status-panel.component';
+import { WorkItemListComponent } from '../../work-items/work-item-list/work-item-list.component';
+import { takesRecords } from '../../../shared/models/project-status';
 import { PROJECT_STATUS_TONES } from '../../projects/project-labels';
 import { ImprovementFormComponent } from '../improvement-form/improvement-form.component';
 import { ImprovementSectionComponent } from '../improvement-section/improvement-section.component';
@@ -26,11 +28,11 @@ import {
 import { ProcessImprovementService } from '../process-improvement.service';
 
 type DetailTab =
-    | 'proposal' | 'prioritization' | 'study' | 'pilot' | 'process' | 'timeline' | 'open-issues' | 'meetings' | 'history';
+    | 'proposal' | 'prioritization' | 'study' | 'pilot' | 'work-items' | 'timeline' | 'open-issues' | 'meetings' | 'history';
 
 /**
- * A process improvement proposal: a summary on top and one tab per section. Process, timeline, open issues, minutes
- * and history are the project screens' components: a proposal is a project record on its own flow.
+ * A process improvement proposal: a summary on top and one tab per section. Work items, timeline, open issues, minutes
+ * and history are the project screens' components: a proposal is a project record (ProjectKind.Improvement).
  * The chosen tab is kept in the URL (?tab=study).
  */
 @Component({
@@ -43,7 +45,8 @@ type DetailTab =
         StatusBadgeComponent,
         ImprovementFormComponent,
         ImprovementSectionComponent,
-        ProjectProcessComponent,
+        ProjectStatusPanelComponent,
+        WorkItemListComponent,
         OpenIssueListComponent,
         MeetingListComponent,
         AuditLogComponent,
@@ -68,7 +71,7 @@ export class ImprovementDetailComponent {
         { key: 'prioritization', label: 'Önceliklendirme' },
         { key: 'study', label: 'Çalışma' },
         { key: 'pilot', label: 'Pilot' },
-        { key: 'process', label: 'Süreç' },
+        { key: 'work-items', label: 'Görevler' },
         { key: 'timeline', label: 'Zaman Çizelgesi' },
         { key: 'open-issues', label: 'Açık Konular' },
         { key: 'meetings', label: 'Toplantı Tutanakları' },
@@ -103,8 +106,8 @@ export class ImprovementDetailComponent {
         return cause instanceof HttpErrorResponse && cause.status === 404;
     });
 
-    /** A closed or rejected proposal keeps its information as it was. */
-    protected readonly readOnly = computed(() => this.loaded()?.status !== 'Active');
+    /** A proposal that takes no records (closed, postponed, rejected…) keeps its information as it was. */
+    protected readonly readOnly = computed(() => { const i = this.loaded(); return !i || !takesRecords(i.status); });
 
     protected readonly editing = signal(false);
 

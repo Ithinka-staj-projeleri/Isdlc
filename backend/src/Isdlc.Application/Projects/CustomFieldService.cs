@@ -3,7 +3,6 @@ using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Projects.Dtos;
 using Isdlc.Application.Tenants;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 using Microsoft.EntityFrameworkCore;
 
@@ -70,15 +69,6 @@ public class CustomFieldService(IApplicationDbContext dbContext, ICurrentUserSer
             throw new FieldValidationException(new Dictionary<string, string[]> { ["options"] = [optionsError] });
         }
 
-        var newOptions = TrimmedOptions(request.Options);
-        var removed = field.Options
-            .Where(o => !newOptions.Contains(o, StringComparer.OrdinalIgnoreCase))
-            .ToList();
-        if (removed.Count > 0)
-        {
-            await EnsureOptionsNotInRulesAsync(field.Key, removed, cancellationToken);
-        }
-
         ApplyForm(field, request);
         field.Order = request.Order ?? field.Order;
         field.IsActive = request.IsActive!.Value;
@@ -102,32 +92,6 @@ public class CustomFieldService(IApplicationDbContext dbContext, ICurrentUserSer
 
     private async Task<int> NextOrderAsync(CancellationToken cancellationToken) =>
         (await dbContext.CustomFields.MaxAsync(f => (int?)f.Order, cancellationToken) ?? 0) + 1;
-
-    /// <summary>
-    /// A skip rule that compares the field with a removed option could never hold again (docs/configurability.md →
-    /// Şirkete özel alanlar). Rules are a JSON column, so the company's steps are read and checked here.
-    /// </summary>
-    private async Task EnsureOptionsNotInRulesAsync(
-        string key, IReadOnlyList<string> removed, CancellationToken cancellationToken)
-    {
-        var field = StepConditionRule.CustomPrefix + key;
-        var steps = await dbContext.ProcessSteps
-            .AsNoTracking()
-            .Select(s => new { s.Code, FlowName = s.ProcessFlow.Name, s.Conditions })
-            .ToListAsync(cancellationToken);
-
-        foreach (var step in steps)
-        {
-            var used = step.Conditions.FirstOrDefault(rule => rule.Field == field
-                && rule.Value is not null
-                && removed.Contains(rule.Value, StringComparer.OrdinalIgnoreCase));
-            if (used is not null)
-            {
-                throw new ConflictException(
-                    $"«{used.Value}» seçeneği bir atlama kuralında kullanılıyor: {step.FlowName} · {step.Code}. adım.");
-            }
-        }
-    }
 
     private int RequireSignedIn() =>
         currentUser.UserId ?? throw new ForbiddenException("İşlem yapmak için giriş yapılmalıdır.");

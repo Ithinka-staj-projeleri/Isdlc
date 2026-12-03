@@ -62,7 +62,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task OpenItems_OnlyOpenAndPartlyAnswered_InFormOrder()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         await AnswerAsync(projectId, 0, "answered");
         var partial = await AnswerAsync(projectId, 1, "partly-answered", note: "Bütçe bilgisi gelecek.");
         await AnswerAsync(projectId, 2, "not-applicable");
@@ -82,7 +82,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task OpenItems_NothingAnswered_IsEmpty()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
 
         Assert.Empty(await OpenItemsAsync(projectId));
     }
@@ -98,7 +98,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Transfer_OpensAQuestionOwnedByTheRequesterWithTheAnswer()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = await AnswerAsync(projectId, 0, "open-issue", note: "Rapor örnekleri istendi.", text: "Örnekler gelecek hafta.");
 
         var item = await TransferAsync(projectId, question.Id);
@@ -120,7 +120,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Transfer_ShowsInTheOpenItems()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = await AnswerAsync(projectId, 0, "partly-answered");
         var transferred = await TransferAsync(projectId, question.Id);
 
@@ -132,7 +132,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Transfer_Twice_Throws409WithTheCode()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = await AnswerAsync(projectId, 0, "open-issue");
         await TransferAsync(projectId, question.Id);
 
@@ -144,7 +144,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Transfer_SecondQuestion_GetsTheNextCode()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var first = await AnswerAsync(projectId, 0, "open-issue");
         var second = await AnswerAsync(projectId, 1, "open-issue");
         await TransferAsync(projectId, first.Id);
@@ -159,7 +159,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [InlineData("not-applicable")]
     public async Task Transfer_AnswerNotOpen_Throws400(string optionCode)
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = await AnswerAsync(projectId, 0, optionCode);
 
         var error = await Assert.ThrowsAsync<BusinessRuleException>(() => TransferAsync(projectId, question.Id));
@@ -172,7 +172,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Transfer_UnansweredQuestion_Throws400()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
         var question = (await FormAsync(projectId)).Questions[0].Question;
 
         await Assert.ThrowsAsync<BusinessRuleException>(() => TransferAsync(projectId, question.Id));
@@ -181,7 +181,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Transfer_QuestionNotOnTheForm_Throws404()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var error = await Assert.ThrowsAsync<NotFoundException>(() => TransferAsync(projectId, int.MaxValue));
 
@@ -191,7 +191,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task Transfer_ProjectNotActive_Throws409()
     {
-        var projectId = await TestProjects.CreateAsync(database, null, ProjectStatus.Rejected);
+        var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Rejected);
 
         await Assert.ThrowsAsync<ConflictException>(() => TransferAsync(projectId, 1));
     }
@@ -201,7 +201,7 @@ public class RequestAnalysisServiceTests(DatabaseFixture database)
     [Fact]
     public async Task SaveHeader_Method_IsKeptTrimmed()
     {
-        var projectId = await TestProjects.CreateAsync(database, "6");
+        var projectId = await TestProjects.CreateAsync(database);
 
         var form = await AsAsync((q, _) => q.SaveAsync(projectId, Set, new SaveQuestionnaireDto
         {

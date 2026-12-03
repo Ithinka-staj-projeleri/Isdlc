@@ -1,14 +1,12 @@
 using System.Text.Json;
 using Isdlc.Application.Common.Exceptions;
 using Isdlc.Application.Common.Interfaces;
-using Isdlc.Application.Process;
 using Isdlc.Application.Projects;
 using Isdlc.Application.Projects.Dtos;
 using Isdlc.Application.QuestionBank;
 using Isdlc.Application.Tests.Common;
 using Isdlc.Application.Tests.Identity;
 using Isdlc.Domain.Identity;
-using Isdlc.Domain.Process;
 using Isdlc.Domain.Projects;
 using Isdlc.Domain.Tenants;
 using Isdlc.Infrastructure.Persistence;
@@ -44,13 +42,6 @@ public class CustomFieldCrossTests(DatabaseFixture database)
             database, null, permission: Permission.Analysis, tenantId: tenantId, isTenantAdmin: true);
         var member = await TestUsers.CreateAsync(database, null, permission: Permission.Analysis, tenantId: tenantId);
 
-        await using (var scope = database.CreateScope(tenantId))
-        {
-            var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-            await using var transaction = await db.Database.BeginTransactionAsync();
-            await scope.ServiceProvider.GetRequiredService<ITenantTemplates>().ApplyAsync();
-            await transaction.CommitAsync();
-        }
 
         return new Company(tenantId, admin.Id, member.Id);
     }
@@ -174,60 +165,4 @@ public class CustomFieldCrossTests(DatabaseFixture database)
         Assert.Equal(["Marmara", "Ege", "Akdeniz"], updated.Options);
     }
 
-    [Fact]
-    public async Task Update_OptionUsedInARule_CanChangeOnlyItsLetterCase()
-    {
-        // Rules compare without letter case, so "Ege" → "EGE" keeps the rule working and is allowed; dropping it is not.
-        var company = await OpenCompanyAsync();
-        var field = await AddAsync(company, Region());
-        await SetFirstStepRuleAsync(company, new StepConditionRule("custom:bolge", ConditionOperator.Equals, "Ege"));
-
-        var renamed = await UpdateAsync(company, field, r => r with { Options = ["Marmara", "EGE"] });
-        await Assert.ThrowsAsync<ConflictException>(() => UpdateAsync(company, renamed, r => r with { Options = ["Marmara"] }));
-
-        var project = await ProjectsAsync(company, s => s.CreateAsync(Request("""{ "bolge": "EGE" }"""), CancellationToken.None));
-        Assert.Equal("1", project.CurrentStep!.Code);
-    }
-
-    // Found by this cross test and fixed: StepConditions gets the active fields (ConditionContext.ActiveCustomFields).
-    [Fact]
-    public async Task SkipRule_OnAFieldSwitchedOff_IsNotMet()
-    {
-        // "Pasif özel alana ya da artık olmayan bir seçeneğe bakan kural sağlanmamış sayılır" (docs/configurability.md,
-        // Bölüm 5). The project keeps the value of the field it was opened with; once the field is switched off, the rule
-        // on it must not hold any more, so step 1 is skipped for the project.
-        var company = await OpenCompanyAsync();
-        var field = await AddAsync(company, Region());
-        var stepId = await SetFirstStepRuleAsync(company, new StepConditionRule("custom:bolge", ConditionOperator.Equals, "Ege"));
-        var project = await ProjectsAsync(company, s => s.CreateAsync(Request("""{ "bolge": "Ege" }"""), CancellationToken.None));
-        Assert.DoesNotContain(stepId, (await ProcessAsync(company, project.Id)).SkippedStepIds);
-
-        await UpdateAsync(company, field, r => r with { IsActive = false });
-
-        Assert.Contains(stepId, (await ProcessAsync(company, project.Id)).SkippedStepIds);
-    }
-
-    /// <summary>Puts the rule on step 1 of the company's new request flow; returns the step's id.</summary>
-    private async Task<int> SetFirstStepRuleAsync(Company company, StepConditionRule rule)
-    {
-        await using var scope = database.CreateScope(company.TenantId);
-        var db = scope.ServiceProvider.GetRequiredService<IsdlcDbContext>();
-        var first = await db.ProcessSteps.Where(s => s.ProcessFlow.Code == ProcessFlowCodes.NewRequest)
-            .OrderBy(s => s.Order).FirstAsync();
-        first.Conditions = [rule];
-        await db.SaveChangesAsync();
-        return first.Id;
-    }
-
-    private async Task<Isdlc.Application.Process.Dtos.ProjectProcessDto> ProcessAsync(Company company, int projectId)
-    {
-        await using var scope = database.CreateScope(company.TenantId);
-        var process = new ProcessService(
-            scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
-            new TestUser(company.AdminId, company.TenantId, isTenantAdmin: true),
-            new RecordingNotificationService(),
-            TimeProvider.System,
-            scope.ServiceProvider.GetRequiredService<IQuestionnaireService>());
-        return await process.GetProjectProcessAsync(projectId, CancellationToken.None);
-    }
 }
