@@ -9,6 +9,7 @@ const WORK_GROUPS: NavGroup[] = [
   {
     title: 'Çalışma', items: [
       { path: '/dashboard', label: 'Gösterge Paneli' },
+      { path: '/my-work-items', label: 'Görevlerim' },
       { path: '/projects', label: 'Projeler' },
       { path: '/process-improvements', label: 'Süreç İyileştirme' },
     ]

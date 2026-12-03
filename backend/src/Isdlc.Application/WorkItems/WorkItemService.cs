@@ -6,6 +6,7 @@ using Isdlc.Application.Common.Models;
 using Isdlc.Application.Identity;
 using Isdlc.Application.Notifications;
 using Isdlc.Application.OpenIssues;
+using Isdlc.Application.Projects;
 using Isdlc.Application.WorkItems.Dtos;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.WorkItems;
@@ -96,6 +97,65 @@ public class WorkItemService(
             .ToListAsync(cancellationToken);
 
         return new PagedResult<WorkItemListItemDto>(items, totalCount);
+    }
+
+    public async Task<PagedResult<MyWorkItemDto>> ListMineAsync(
+        MyWorkItemFilter filter, PageRequest pageRequest, CancellationToken cancellationToken)
+    {
+        var userId = currentUser.UserId ?? throw new ForbiddenException("İşlem yapmak için giriş yapılmalıdır.");
+        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+
+        var query = dbContext.WorkItems.AsNoTracking().Where(x => x.Assignees.Any(a => a.UserId == userId));
+
+        if (!filter.IncludeFinished)
+        {
+            query = query.Where(x => !Finished.Contains(x.Status) && ProjectStatusRules.OpenStatuses.Contains(x.Project.Status));
+        }
+
+        if (filter.Status is { Length: > 0 } statuses)
+        {
+            query = query.Where(x => statuses.Contains(x.Status));
+        }
+
+        if (filter.Overdue)
+        {
+            query = query.Where(x => x.DueDate != null && x.DueDate < today && !Finished.Contains(x.Status));
+        }
+
+        if (OpenIssueRules.Clean(filter.Q) is { } text)
+        {
+            query = query.Where(x => x.Code.Contains(text) || x.Title.Contains(text)
+                || x.Project.Code.Contains(text) || x.Project.Name.Contains(text));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderBy(x => Finished.Contains(x.Status) ? 1 : 0)
+            .ThenBy(x => x.DueDate != null && x.DueDate < today ? 0 : 1)
+            .ThenBy(x => x.DueDate == null ? 1 : 0)
+            .ThenBy(x => x.DueDate)
+            // Proje No is a plain number kept as text: shorter first, so 9 comes before 14.
+            .ThenBy(x => x.Project.Code.Length)
+            .ThenBy(x => x.Project.Code)
+            .ThenBy(x => x.Code.Length)
+            .ThenBy(x => x.Code)
+            .ApplyPaging(pageRequest)
+            .Select(x => new MyWorkItemDto(
+                new MyWorkItemProjectDto(x.Project.Id, x.Project.Code, x.Project.Name, x.Project.Kind, x.Project.Status),
+                x.Id,
+                x.Code,
+                x.Title,
+                x.Status,
+                x.Priority,
+                x.DueDate,
+                x.DueDate != null && x.DueDate < today && !Finished.Contains(x.Status),
+                x.WaitsFor.Any(d => !Finished.Contains(d.WaitsFor.Status)),
+                x.RequiresApproval,
+                x.Milestone == null ? null : x.Milestone.Name))
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<MyWorkItemDto>(items, totalCount);
     }
 
     public async Task<WorkItemDto> GetAsync(int projectId, int workItemId, CancellationToken cancellationToken)

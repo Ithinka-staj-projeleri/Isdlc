@@ -9,8 +9,8 @@ namespace Isdlc.Api.Controllers;
 public class DashboardController(IDashboardService dashboardService) : ApiControllerBase
 {
     /// <summary>
-    /// Every section in one call. ?scope=mine counts only the user's projects (analyst or project manager)
-    /// in the general sections. Not paged: each list returns its first 10 rows and a total.
+    /// Every section in one call. ?scope=mine counts only the user's projects (analyst or project manager, or with a
+    /// work item or open issue of theirs) in the general sections. Not paged: each list returns its first 10 rows and a total.
     /// </summary>
     [HttpGet]
     [ProducesResponseType<DashboardDto>(StatusCodes.Status200OK)]
