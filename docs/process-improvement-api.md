@@ -1,17 +1,21 @@
 # Süreç İyileştirme (Faz 4 · E5) — API Sözleşmesi
 
 Süreç iyileştirme önerilerinin kaydı, önceliklendirmesi, çalışma dokümanı ve pilot değerlendirmesi.
-Durum: **taslak, ekip onayı bekliyor.** Sorumlu: Erva. Plan: [phase-4-plan.md](phase-4-plan.md) → E5.
-Akış: `process-improvement` (akışlar Faz 8 · B8'de kaldırıldı). Çapraz testler: Dide (#123).
+Durum: **uygulandı.** Sorumlu: Erva. Plan: [phase-4-plan.md](phase-4-plan.md) → E5. Çapraz testler: Dide (#123).
+
+**Faz 8 (B8, karar 15f):** Akış kalktı. Öneri, türü `Improvement` olan bir projedir; işi diğer projeler gibi aşama ve
+görevlerle yürür ([work-items.md](work-items.md)), durumu proje durumu uçlarıyla değişir (`PUT /projects/{id}/status`,
+ret ve erteleme formları; [work-items.md](work-items.md) → 3.4, 4.7). Aşağıda akış adımına yapılan göndermeler, şirketin
+süreç dokümanındaki adımlardır; uygulamada karşılıkları görev ve durumdur.
 
 Bütün uç noktalar AGENTS.md'deki ortak kurallara uyar: `/api/v1/` öneki, enum'lar metin, tarihler UTC / ISO 8601,
 hatalar `ProblemDetails`, listeler `items` + `totalCount`, JSON alanları camelCase, doğrulama hataları `errors.<alanAdı>` altında Türkçe.
 
 ## Kaynaklar ve formlar
 
-Akışın kutularında üç form geçer; **hiçbiri henüz klasörde yok** (phase-4-plan.md → Açık konular, 1. madde):
+Şirketin süreç iyileştirme akışında üç form geçer; **hiçbiri henüz klasörde yok** (phase-4-plan.md → Açık konular, 1. madde):
 
-| Form | Akış adımı | Bu taslakta |
+| Form | Süreçteki adım | Bu sözleşmede |
 | --- | --- | --- |
 | Süreç İyileştirme Kayıt Listesi (040) | 1 (kayıt), 2 (önceliklendirme), 4 ve 7 (ret / sonuç) | Akıştaki kutularda yazan alanlar |
 | Süreç İyileştirme Çalışma Dokümanı (041) | 3, 4 | Mevcut durum, kök neden, çözüm, pilot planı, fayda / maliyet |
@@ -25,17 +29,17 @@ seçenekler farklıysa enum değerleri değişir.
 
 ## Kayıt modeli
 
-**Öneri bir `Project` kaydıdır** (ekip kararı): `process-improvement` akışını izler, Talepler / Projeler'de
-değil Süreç İyileştirme menüsünde listelenir. Böylece süreç adımları (Süreç sekmesi), bildirimler, Kayıt Geçmişi,
-açık konular ve toplantı tutanakları değişmeden çalışır.
+**Öneri bir `Project` kaydıdır** (ekip kararı): türü `ProjectKind.Improvement`; Projeler'de değil Süreç İyileştirme
+menüsünde listelenir. Böylece görevler, bildirimler, Kayıt Geçmişi, açık konular ve toplantı tutanakları değişmeden çalışır.
 
 | `Project` alanı | Öneride |
 | --- | --- |
 | `Code` | `SI-001`, `SI-002`… (formdaki "No"); bütün öneriler içinde artan, değişmez |
 | `Name` | Önerinin başlığı |
 | `Description` | Sorunun kısa tanımı |
-| `BusinessAnalystId` | Öneriyi yürüten kişi (akışta 1, 3, 5–8. adımlar İş Analistinde) |
-| `Status`, `CurrentStepId`, `StartDate` | Akış; ret 2. ve 4. adımda kaydı `Rejected` yapar |
+| `Kind` | `Improvement` (Faz 8; eskiden `process-improvement` akışı) |
+| `BusinessAnalystId` | Öneriyi yürüten kişi |
+| `Status`, `RequestDate` | Yeni öneri `UnderReview` (Değerlendirmede) açılır; durum proje durumu uçlarıyla değişir. Ret Talep Ret / Erteleme Formu ile, Onay yetkisiyle |
 | `CustomerName`, `RequesterName`, `Source`… | Kullanılmaz (boş metin / varsayılan) |
 
 Öneriye özgü alanlar 1'e 1 bağlı **`ProcessImprovement`** tablosundadır (kendi `Id`'si ve benzersiz `ProjectId`;
@@ -68,7 +72,8 @@ Yazılım Departman Yöneticisi öneriyi üç ölçütle puanlar (her biri 1–5
 - **Öncelik puanı** saklanmaz, hesaplanır: `impact + frequency + ease` (3–15). **Öncelik**: 12–15 `High` (Yüksek),
   8–11 `Medium` (Orta), 3–7 `Low` (Düşük). Kayıt Listesi'nde formül farklıysa yalnızca kural sınıfı değişir.
 - Puanlar boş bırakılabilir (öneri henüz değerlendirilmedi); üçü birlikte girilir.
-- Çalışmaya alma / reddetme kararı puanla değil, Süreç sekmesinde 2. adımın Evet / Hayır cevabıyla verilir.
+- Çalışmaya alma / reddetme kararı puanla değil, önerinin durumuyla verilir: çalışmaya alınan öneri `Planned` ya da
+  `Active` yapılır, reddedilen Talep Ret / Erteleme Formu ile `Rejected` olur.
 
 ### 3. Çalışma dokümanı (Çalışma Dokümanı · adım 3–4)
 
@@ -81,8 +86,7 @@ Yazılım Departman Yöneticisi öneriyi üç ölçütle puanlar (her biri 1–5
 | `pilotTarget` | Pilotun hedefi (ölçülebilir: "Talep kayıt süresi 2 günden 1 güne inecek"); en fazla 1000 |
 | `costBenefit` | Fayda / maliyet ve etki analizi (adım 4); en fazla 4000 |
 
-Hepsi isteğe bağlıdır; boş alan "henüz yazılmadı" demektir. Süreç adımlarını tamamlamak için zorunlu tutulmazlar
-(akış adımlarında doküman zorunluluğu D4'le gelecek).
+Hepsi isteğe bağlıdır; boş alan "henüz yazılmadı" demektir. Hiçbir durum değişikliği için zorunlu tutulmazlar.
 
 ### 4. Pilot değerlendirme (Pilot Değerlendirme Raporu · adım 7)
 
@@ -93,26 +97,27 @@ Hepsi isteğe bağlıdır; boş alan "henüz yazılmadı" demektir. Süreç adı
 | `pilotResult` | `Met` (Karşılandı), `PartiallyMet` (Kısmen karşılandı), `NotMet` (Karşılanmadı); isteğe bağlı |
 | `pilotDecision` | Karar ve gerekçe; en fazla 2000 |
 
-`pilotResult` bilgi içindir; akıştaki dallanmayı (standartlaştır / pilotu tekrarla / 3. adıma dön) Süreç sekmesindeki
-7. adımın cevabı belirler. Pilot tekrarlanırsa alanlar son pilotun bilgisiyle güncellenir; önceki değerler Kayıt Geçmişi'nde kalır.
+`pilotResult` bilgi içindir; sonrasını (standartlaştır / pilotu tekrarla / çalışmaya dön) ekip görevlerle ve önerinin
+durumuyla yürütür. Pilot tekrarlanırsa alanlar son pilotun bilgisiyle güncellenir; önceki değerler Kayıt Geçmişi'nde kalır.
 
 ## Uç noktalar
 
 | İstek | Açıklama | Başarılı cevap |
 | --- | --- | --- |
-| `GET /process-improvements?status=&stageOrder=&page=&pageSize=` | Öneriler (sayfalı, en yeni önce). `status`: `Active`, `Closed`, `Rejected` | `200` `PagedResult<ImprovementListItemDto>` |
+| `GET /process-improvements?status=&page=&pageSize=` | Öneriler (sayfalı, en yeni önce). `status` birden fazla verilebilir (`ProjectStatus`) | `200` `PagedResult<ImprovementListItemDto>` |
 | `GET /process-improvements/{id}` | Öneri ve dört bölümü | `200` `ImprovementDto` |
-| `POST /process-improvements` | Yeni öneri; akışın 1. adımında başlar | `201` `ImprovementDto` |
+| `POST /process-improvements` | Yeni öneri; `UnderReview` başlar | `201` `ImprovementDto` |
 | `PUT /process-improvements/{id}` | 1. bölüm (öneri bilgileri) | `200` `ImprovementDto` |
 | `PUT /process-improvements/{id}/prioritization` | 2. bölüm | `200` `ImprovementDto` |
 | `PUT /process-improvements/{id}/study` | 3. bölüm | `200` `ImprovementDto` |
 | `PUT /process-improvements/{id}/pilot-evaluation` | 4. bölüm | `200` `ImprovementDto` |
 
-- `{id}` kaydın `Project.Id`'sidir. Akış adımları mevcut süreç uç noktalarıyla ilerler: `/projects/{id}/process/...`.
-  Açık konular, tutanaklar, zaman çizelgesi ve Kayıt Geçmişi de mevcut `/projects/{id}/...` uç noktalarını kullanır.
-- Başka akıştaki bir kaydın `Id`'si istenirse kayıt yokmuş gibi 404 döner ("Süreç iyileştirme önerisi bulunamadı.").
-- **Okuma:** giriş yapmış her kullanıcı. **Yazma:** giriş yapmış her aktif kullanıcı, **yalnızca aktif kayıtta** (değilse 409).
-  Önceliklendirmeyi akış Yazılım Departman Yöneticisine verir; MVP'de bölüm herkes tarafından yazılabilir, karar adımı rolle sınırlıdır.
+- `{id}` kaydın `Project.Id`'sidir. Durum, görevler, açık konular, tutanaklar, zaman çizelgesi ve Kayıt Geçmişi mevcut
+  `/projects/{id}/...` uç noktalarını kullanır.
+- Türü `Improvement` olmayan bir kaydın `Id`'si istenirse kayıt yokmuş gibi 404 döner ("Süreç iyileştirme önerisi bulunamadı.").
+- **Okuma:** giriş yapmış her kullanıcı. **Yazma:** giriş yapmış her aktif kullanıcı, **yalnızca kayıt alan durumda**
+  (`UnderReview`, `Planned`, `Active`; değilse 409). Önceliklendirmeyi süreç Yazılım Departman Yöneticisine verir; uygulamada
+  bölüm herkes tarafından yazılabilir, ret Onay yetkisiyle sınırlıdır.
 - Her bölüm kendi PUT'uyla kaydedilir: bir bölüm kaydedilirken diğerlerinin değerleri değişmez.
 
 ## DTO'lar
@@ -124,7 +129,7 @@ Hepsi isteğe bağlıdır; boş alan "henüz yazılmadı" demektir. Süreç adı
   "source": "EmployeeSuggestion", "affectedProcess": "Talep kaydı",
   "priority": "High", "priorityScore": 13,          // puan girilmediyse null
   "status": "Active",
-  "currentStep": { "code": "3", "stageShortTitle": "Planla" },   // kapalıysa null
+  "workItems": { "total": 6, "completed": 2 },      // Faz 8: akış adımının yerine görev ilerlemesi
   "owner": { "id": 1, "fullName": "Elif Yılmaz" },
   "createdAt": "2026-11-12T09:00:00Z"
 }
@@ -132,7 +137,7 @@ Hepsi isteğe bağlıdır; boş alan "henüz yazılmadı" demektir. Süreç adı
 // ImprovementDto
 {
   "id": 41, "code": "SI-003", "status": "Active",
-  "currentStep": { "id": 103, "code": "3", "stageShortTitle": "Planla" },
+  "workItems": { "total": 6, "completed": 2 },
   "title": "...", "problem": "...", "source": "EmployeeSuggestion", "affectedProcess": "Talep kaydı",
   "proposedSolution": null, "suggestedBy": "Can Öztürk", "owner": { "id": 1, "fullName": "Elif Yılmaz" },
   "prioritization": { "impact": 5, "frequency": 4, "ease": 4, "score": 13, "priority": "High" },  // puan yoksa üçü ve sonuç null
@@ -153,20 +158,20 @@ Hepsi isteğe bağlıdır; boş alan "henüz yazılmadı" demektir. Süreç adı
 
 | Durum | Kod | Örnek `detail` / `errors` |
 | --- | --- | --- |
-| Öneri bulunamadı (ya da başka akışın kaydı) | `404` | "Süreç iyileştirme önerisi bulunamadı." |
+| Öneri bulunamadı (ya da başka türde bir kayıt) | `404` | "Süreç iyileştirme önerisi bulunamadı." |
 | Alan kuralları | `400` | `errors.title`: "Başlık zorunludur." |
 | Puanların bir kısmı boş | `400` | "Etki, uygulama sıklığı ve kolaylık birlikte girilmelidir." |
 | Puan aralık dışı | `400` | `errors.impact`: "Puan 1 ile 5 arasında olmalıdır." |
 | Yürüten kişi aktif değil | `400` | "Seçilen kişi aktif bir kullanıcı değil." |
-| Kayıt aktif değil | `409` | "Öneri aktif değil; değiştirilemez." |
+| Kayıt alan durumda değil | `409` | "Öneri bu durumda değiştirilemez." |
 | Aynı anda aynı kod | `409` | sunucu yeni numarayla 3 kez dener (Proje No gibi), olmazsa "Kayıt numarası çakıştı. Lütfen tekrar deneyin." |
 
 ## Ekranlar (frontend)
 
 | Ekran | Yer |
 | --- | --- |
-| Menü → Süreç İyileştirme: liste (kod, başlık, kaynak, öncelik, adım, durum), filtreler, "+ Yeni öneri" | `features/process-improvements` |
-| Öneri detayı: Öneri · Önceliklendirme · Çalışma · Pilot · Süreç · Zaman Çizelgesi · Açık Konular · Tutanaklar · Kayıt Geçmişi sekmeleri | Süreç, Zaman Çizelgesi, Açık Konular, Tutanaklar ve Kayıt Geçmişi mevcut bileşenlerdir (`projectId` alır). Kayıt Geçmişi kaydın kendisini "Proje" değil "Öneri" diye gösterir (`projectLabel`) |
+| Menü → Süreç İyileştirme: liste (kod, başlık, kaynak, etkilediği süreç, öncelik, görevler, durum, yürüten), durum filtresi, "+ Yeni öneri" | `features/process-improvements` |
+| Öneri detayı: Öneri · Önceliklendirme · Çalışma · Pilot · Görevler · Zaman Çizelgesi · Açık Konular · Toplantı Tutanakları · Kayıt Geçmişi sekmeleri | Görevler, Zaman Çizelgesi, Açık Konular, Tutanaklar ve Kayıt Geçmişi mevcut bileşenlerdir (`projectId` alır). Kayıt Geçmişi kaydın kendisini "Proje" değil "Öneri" diye gösterir (`projectLabel`). Faz 8'de Süreç sekmesinin yerini Görevler aldı |
 
 ## Kod yerleşimi
 
@@ -181,10 +186,10 @@ Hepsi isteğe bağlıdır; boş alan "henüz yazılmadı" demektir. Süreç adı
 
 1. Bu sözleşme (ekip onayı) · 2. entity, migration, servis ve testler · 3. menü ve ekranlar · 4. formlar (040–042) gelince eksik alanlar
 
-## Ekip onayı bekleyen kararlar
+## Kararlar
 
 1. Öneri `Project` kaydıdır, öneriye özgü alanlar 1'e 1 bağlı `ProcessImprovement` tablosundadır.
 2. Kod `SI-001` biçiminde, bütün öneriler içinde artar.
 3. Öncelik = etki + sıklık + kolaylık (her biri 1–5), 12–15 Yüksek, 8–11 Orta, 3–7 Düşük. Kayıt Listesi (040) gelince teyit edilir.
-4. Bölümler serbest metindir ve süreç adımlarını engellemez.
+4. Bölümler serbest metindir ve durum değişikliğini engellemez.
 5. Pilot tekrarlanırsa son pilotun değerleri tutulur, öncekiler Kayıt Geçmişi'nde kalır (ayrı pilot satırları tutulmaz).

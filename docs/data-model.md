@@ -559,7 +559,7 @@ Tanım şirket verisidir; değer projede (`Project.CustomValues`) anahtarla tutu
 
 | Enum | Değerler |
 | --- | --- |
-| `Permission` | *(Faz 7 · A2; `UserRole`'ün yerini aldı)* `Analysis` (Analiz adımları), `ProjectManagement` (Proje yönetimi adımları), `Approval` (Onay ve karar), `Sales` (Teklif ve anlaşma), `Development` (Geliştirme), `Testing` (Test). Türkçe adları yalnızca `PermissionNames`'te yazılır. Faz 8 · B9'da üçe iner: Analiz, Proje Yönetimi, Onay (karar 18) |
+| `Permission` | *(Faz 7 · A2; `UserRole`'ün yerini aldı)* *(Faz 8 · B9)* `Analysis` (Analiz), `ProjectManagement` (Proje Yönetimi), `Approval` (Onay). Faz 7'deki `Sales`, `Development`, `Testing` kalktı; satırları migration `RemoveSalesDevelopmentTestingPermissions` sildi, bu işler artık etiket. Türkçe adları yalnızca `PermissionNames`'te yazılır |
 | `RequestSource` | `Internal` (Kurum içi), `External` (Dış, müşteri), `Affiliated` (İlişkili şirket; soru bankası için, talep formunda yok) |
 | `RequestChannel` | `Email` (E-posta), `Phone` (Telefon), `Meeting` (Toplantı), `Other` (Diğer). Faz 4 öncesindeki `Written` / `Verbal` migration ile çevrildi |
 | `RequestType` | `NewProject` (Yeni yazılım projesi), `AdditionalModule` (Ek geliştirme; `ParentProjectId` ile, D3), `CompanyProduct` (Şirket ürünü), `Support` (Destek / ticket) |

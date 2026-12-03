@@ -2,7 +2,7 @@
 
 Şirketin dört formu aynı yapıdadır: bir **iş tipi** ve **alt kategori** seçilir, o seçime ait soru listesi çıkar, her soru
 projede cevaplanır, formun sonucu cevaplardan hesaplanır. Bu doküman o ortak yapıyı (soru setleri, sorular, seçenekler,
-cevaplar) ve uç noktalarını anlatır. Durum: sözleşme **onaylandı** (#117); entity'ler, migration ve seed (2. adım), servisler ve API (3. adım) ile ortak ekran bileşeni (4. adım) uygulandı. Sorumlu: Baran. Faz 8 · B6 (soru seti düzenleme) sözleşmesi aşağıda, taslak.
+cevaplar) ve uç noktalarını anlatır. Durum: sözleşme **onaylandı** (#117); entity'ler, migration ve seed (2. adım), servisler ve API (3. adım) ile ortak ekran bileşeni (4. adım) uygulandı. Sorumlu: Baran. Faz 8 · B6 (soru seti düzenleme) aşağıda; uygulandı.
 Plan: [phase-4-plan.md](phase-4-plan.md) → B1. Veri modeli: [data-model.md](data-model.md) → "Soru bankası".
 
 Bütün uç noktalar AGENTS.md'deki ortak kurallara uyar: `/api/v1/` öneki, enum'lar metin, tarihler UTC / ISO 8601,
@@ -299,8 +299,8 @@ alanı çıkar. Not ve yanıt alan terk edilince kaydedilir. Onaylayan seçimi (
 
 ## Faz 8 · B6: Soru seti düzenleme
 
-Durum: **onaylandı** (#219); adım 2 (`WorkType`'ın kalkması, beş boş set, #221) ve adım 3 (düzenleme API'si) yapıldı; adım 4
-(**Yönetim → Soru Setleri** ekranı, `features/question-bank`) bu PR. Sorumlu: Baran. Plan: [phase-8-plan.md](phase-8-plan.md) → karar 24, B6.
+Durum: **uygulandı.** Sözleşme #219; `WorkType`'ın kalkması ve beş boş set #221; düzenleme API'si #222; **Yönetim → Soru Setleri**
+ekranı (`features/question-bank`) #223; çapraz testler #224. Sorumlu: Baran. Plan: [phase-8-plan.md](phase-8-plan.md) → karar 24, B6.
 Çapraz testler: Erva.
 
 Faz 8 ile yeni şirkete şablon kopyalanmıyor (karar 15). Soru setleri de bu yüzden boş geliyor; soruları şirket yöneticisi
@@ -477,10 +477,10 @@ Her yazma bütün düzenleme görünümünü döner (ekran tek istekle yenilenir
 
 1. **Dört form tek yapıda** tutulur; formların farkları seçenek anlamı (`OptionMeaning`), cevap biçimi (`answerMode`) ve formlara özgü sonuç hesabıyla karşılanır.
 2. **Alt kategori = talep kaynağı** (`RequestSource`). D1'de `Affiliated` (İlişkili şirket) eklenince üç alt kategori de çalışır. *(Dide)*
-3. **İş tipi = akışın anahtarı** (`ProcessFlow.Code`). Süreç sözleşmesi (#116) anahtarları bu biçimde verdi: `new-software-project`, `add-on`;
-   soru setleri akışla doğrudan eşleşir. Soru bankası yalnızca `Request` türündeki akışlarda kullanılır (süreç iyileştirme, kaynak planlama ve faturalama akışlarında form yok).
-4. **Ek geliştirme akışının (`add-on`) soru seti yok:** formlarda yalnızca Yeni Yazılım Projesi var. Analistlere sorulana kadar ek geliştirme kayıtları
-   `new-software-project` sorularını kullanır ([phase-4-plan.md](phase-4-plan.md) → Açık konular, 6. madde).
+3. ~~**İş tipi = akışın anahtarı** (`ProcessFlow.Code`).~~ Faz 8 · B6-6: iş tipi kalktı; formlar yalnızca talep projelerinde
+   (`ProjectKind.Request`) listelenir, sorular alt kategoriye göre seçilir.
+4. ~~**Ek geliştirme akışının (`add-on`) soru seti yok.**~~ Faz 8: akış yok; ek geliştirme bir talep projesidir ve şirketin
+   setlerini kullanır.
 5. **Cevaplar tek tek kaydedilir** ve her kayıt bütün formu (özetiyle) döndürür.
 6. **Dosyadan çıkan soru silinmez, pasif olur;** cevabı ve geçmişi korunur.
 7. **Not ve açıklama uyarıdır, engel değildir** (formlarda da öyle): eksikleri özet sayar, kaydı durdurmaz.
