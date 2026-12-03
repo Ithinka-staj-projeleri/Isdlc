@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Isdlc.Domain.Identity;
 using Isdlc.Domain.Projects;
+using Isdlc.Domain.WorkItems;
 
 namespace Isdlc.Infrastructure.Persistence.Seeding;
 
@@ -34,7 +35,10 @@ internal static class SeedFiles
     /// </summary>
     public record UserSeed(string FullName, string Email, List<Permission> Permissions, bool IsTenantAdmin = false);
 
-    public record SampleProjectsFile(List<ProjectSeed> Projects);
+    /// <summary>Labels: the company labels the sample work items use (Faz 8 · B7); added when missing.</summary>
+    public record SampleProjectsFile(List<ProjectSeed> Projects, List<LabelSeed>? Labels = null);
+
+    public record LabelSeed(string Name, string Color);
 
     /// <summary>A sample record in its status. With ParentCode it is an add-on of that project (listed before it).</summary>
     public record ProjectSeed(
@@ -57,7 +61,32 @@ internal static class SeedFiles
         ProjectStatus Status,
         DateOnly RequestDate,
         DateOnly? DueDate,
-        DecisionSeed? Decision);
+        DecisionSeed? Decision,
+        List<SampleMilestoneSeed>? Milestones = null,
+        List<SampleWorkItemSeed>? WorkItems = null,
+        List<SampleLinkSeed>? Links = null);
+
+    /// <summary>A sample project's milestone (Faz 8 · B7). Keys are valid only inside the project, like a template's.</summary>
+    public record SampleMilestoneSeed(string Key, string Name, string? Description = null, DateOnly? TargetDate = null);
+
+    /// <summary>
+    /// A sample work item: a template item (milestone, priority, approval flag, labels by name) plus what belongs to a
+    /// project: the status, the assignees' e-mails and the due date. Numbered GRV-001 onwards in the file's order.
+    /// </summary>
+    public record SampleWorkItemSeed(
+        string Key,
+        string? MilestoneKey,
+        string Title,
+        WorkItemStatus Status = WorkItemStatus.Backlog,
+        WorkItemPriority Priority = WorkItemPriority.None,
+        bool RequiresApproval = false,
+        string? Description = null,
+        List<string>? Labels = null,
+        List<string>? Assignees = null,
+        DateOnly? DueDate = null);
+
+    /// <summary>The item with WorkItemKey waits for the one with WaitsForKey.</summary>
+    public record SampleLinkSeed(string WorkItemKey, string WaitsForKey);
 
     /// <summary>
     /// The Talep Ret / Erteleme Formu of a rejected, lost or postponed sample project.
