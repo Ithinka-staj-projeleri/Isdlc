@@ -130,7 +130,7 @@ Ajan servisi (Python) ──► LLM
 - **Tetikleme:** Proje bir adıma geldiğinde, o adımın ayarı `Manual` değilse ilgili ajan çalışır.
   Kullanıcı ajanı elle de başlatabilir ("Taslak hazırla" butonu).
 - **Araçlar:** Ajan veritabanına doğrudan erişmez; yalnızca `Isdlc.Application` servislerini çağırır.
-  Bu yüzden iş kuralları yalnızca servislerde olmalıdır (process-api.md'deki kural).
+  Bu yüzden iş kuralları yalnızca servislerde olmalıdır (AGENTS.md → Ortak API kuralları).
 - **Yapılandırılmış çıktı:** Ajan çıktısı doğrudan ilgili DTO'ya (ör. `CreateRiskDto`) uyar ve insan girdisiyle aynı doğrulamadan geçer.
   Doğrulamadan geçemeyen öneri kaydedilmez. Her öneri, dayandığı cümleyi (`evidence`) de taşır; inceleyen kişi kaynağı görür.
 - **Adım ayarı veri olarak tutulur:** Hangi adımda hangi ajanın hangi modda ve hangi şablonla çalışacağı kodda değil veritabanındadır.

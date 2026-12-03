@@ -2,7 +2,7 @@
 
 Süreç iyileştirme önerilerinin kaydı, önceliklendirmesi, çalışma dokümanı ve pilot değerlendirmesi.
 Durum: **taslak, ekip onayı bekliyor.** Sorumlu: Erva. Plan: [phase-4-plan.md](phase-4-plan.md) → E5.
-Akış: `process-improvement` ([process-api.md](process-api.md) → Akışlar). Çapraz testler: Dide (#123).
+Akış: `process-improvement` (akışlar Faz 8 · B8'de kaldırıldı). Çapraz testler: Dide (#123).
 
 Bütün uç noktalar AGENTS.md'deki ortak kurallara uyar: `/api/v1/` öneki, enum'lar metin, tarihler UTC / ISO 8601,
 hatalar `ProblemDetails`, listeler `items` + `totalCount`, JSON alanları camelCase, doğrulama hataları `errors.<alanAdı>` altında Türkçe.
@@ -25,7 +25,7 @@ seçenekler farklıysa enum değerleri değişir.
 
 ## Kayıt modeli
 
-**Öneri bir `Project` kaydıdır** (ekip kararı, process-api.md): `process-improvement` akışını izler, Talepler / Projeler'de
+**Öneri bir `Project` kaydıdır** (ekip kararı): `process-improvement` akışını izler, Talepler / Projeler'de
 değil Süreç İyileştirme menüsünde listelenir. Böylece süreç adımları (Süreç sekmesi), bildirimler, Kayıt Geçmişi,
 açık konular ve toplantı tutanakları değişmeden çalışır.
 

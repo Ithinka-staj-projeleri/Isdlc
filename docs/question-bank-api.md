@@ -38,7 +38,7 @@ Dört formun "Sorular" ve "Parametreler" sayfaları incelendi (`Arşiv` klasör�
 Ortak iskelet: **soru seti → (iş tipi, alt kategori) → bölüm → grup → soru → seçenek**; cevap ise **proje → doldurulan form → soru başına cevap.**
 
 - **İş tipi:** formlarda şimdilik yalnızca *Yeni Yazılım Projesi* var. Kodda akışın anahtarıyla (`ProcessFlow.Code`) aynı tutulur:
-  `new-software-project` ([process-api.md](process-api.md) → Akışlar). Ek geliştirme akışının anahtarı `add-on`'dur ama formlarda ona ait soru yok
+  `new-software-project` (akışlar Faz 8 · B8'de kaldırıldı). Ek geliştirme akışının anahtarı `add-on`'dur ama formlarda ona ait soru yok
   (karar 4). Yeni bir iş tipi yeni soru satırı demektir, kod değişmez. Form oluşurken iş tipi projenin akışından alınır
   (`QuestionnaireRules.WorkTypeFor`); `add-on` projeleri kendi soruları gelene kadar `new-software-project` sorularını listeler.
   Formu olmayan akışlarda (süreç iyileştirme, kaynak planlama, faturalama) liste boş döner ve cevap kaydedilemez (404).

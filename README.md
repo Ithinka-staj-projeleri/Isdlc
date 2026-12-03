@@ -1,7 +1,9 @@
 # Specta
 
-ISDLC sürecini yöneten iş analizi platformu. Birden fazla şirket, her biri kendi kullanıcıları, akışları ve kayıtlarıyla
-aynı uygulamayı kullanabilir (Faz 6; kurallar [docs/multi-tenancy.md](docs/multi-tenancy.md)).
+Projeleri ve projedeki işi (aşamalar ve görevler) yöneten iş analizi platformu. Birden fazla şirket, her biri kendi
+kullanıcıları ve kayıtlarıyla aynı uygulamayı kullanabilir (Faz 6; kurallar [docs/multi-tenancy.md](docs/multi-tenancy.md)).
+Projedeki iş Faz 8'den beri sabit bir akışla değil, Linear'daki gibi aşama ve görevlerle izlenir
+([docs/work-items.md](docs/work-items.md)).
 Kodda kök ad `Isdlc` olarak kalır (çözüm, projeler, veritabanı).
 Proje kuralları için [AGENTS.md](AGENTS.md), plan ve iş dağılımı için [PLANNING.md](PLANNING.md).
 
@@ -79,8 +81,8 @@ Testleri çalıştır (Docker açık olmalı; testler kendi SQL Server konteyner
 dotnet test backend/Isdlc.sln
 ```
 
-Geliştirme ortamında API açılırken migration'lar uygulanır ve seed verisi (süreç akışı, kullanıcılar, örnek projeler)
-boş tablolara yüklenir. Veritabanını sıfırdan kurmak için `docker compose down -v` ve `docker compose up -d`,
+Geliştirme ortamında API açılırken migration'lar uygulanır ve Ithinka'nın seed verisi (soru setleri, kullanıcılar, örnek
+projeler) yüklenir. Örnek projeler aşama, görev ve etiketleriyle gelir; veritabanında hiç proje yokken yüklenir. Veritabanını sıfırdan kurmak için `docker compose down -v` ve `docker compose up -d`,
 ardından API'yi yeniden başlat.
 
 ### 3. Frontend
@@ -92,6 +94,20 @@ npm start
 ```
 
 Uygulama: http://localhost:4200. API'ye giden istekler geliştirme sunucusu üzerinden 5091'e yönlendirilir.
+
+### Görev ekleri (dosyalar)
+
+Görevlere eklenen PDF, Excel ve Word dosyaları veritabanında değil, diskte saklanır. Klasör `Storage:RootPath` ayarıdır;
+boşsa API'nin çalıştığı yerde `App_Data/files` kullanılır (git dışında). Başka bir klasör vermek için:
+
+```bash
+dotnet user-secrets set "Storage:RootPath" "D:/specta-dosyalar" --project backend/src/Isdlc.Api
+```
+
+Dosyalar şirket ve görev klasörlerinde, uygulamanın ürettiği adlarla durur; kullanıcının verdiği ad yalnızca veritabanında
+tutulur. Klasör dışarıya açılmaz, dosya yalnızca giriş yapmış ve aynı şirketteki kullanıcıya API üzerinden verilir.
+Veritabanını sıfırlarken bu klasörü de boşaltmak gerekir; yoksa eski dosyalar diskte kalır. Kurallar:
+[docs/work-items.md](docs/work-items.md) → Dosya depolama.
 
 ### Yapay zekâ servisi (isteğe bağlı)
 
@@ -107,8 +123,8 @@ Python ile lokalde çalıştırma ve ayrıntılar: [ai/README.md](ai/README.md).
 
 ## Yeni şirket açma
 
-Uygulamayı kullanan her şirketin kendi kullanıcıları, akış kopyaları, soru listeleri ve kayıtları vardır; bir şirket
-başkasının hiçbir kaydını göremez. Geliştirme ortamında hazır gelen şirket **Ithinka**'dır (seed kullanıcıları ve örnek
+Uygulamayı kullanan her şirketin kendi kullanıcıları, soru setleri, etiketleri, proje şablonları ve kayıtları vardır; bir
+şirket başkasının hiçbir kaydını göremez. Geliştirme ortamında hazır gelen şirket **Ithinka**'dır (seed kullanıcıları ve örnek
 projeler onundur).
 
 **1. Platform Yöneticisi girer.** Şirketleri yalnızca Platform Yöneticisi açar; başka bir işi yoktur, şirketlerin kayıtlarını
@@ -120,8 +136,8 @@ göremez.
 - Şirket adı ve kodu (küçük harf, rakam ve tire; sonradan değişmez).
 - Şirketin ilk yöneticisi: ad soyad, e-posta ve geçici parola (form üretir; "Yeni üret" ile değişir). Yönetici yetkisiz
   açılır; yetkileri kendi ekranından verir (adım 3).
-- **Şirketi aç** denince şirkete beş akış, doküman türleri ve soru listeleri şablondan kopyalanır. Geçici parola ekranda bir
-  kez gösterilir; kişiye uygulama dışından iletilir.
+- **Şirketi aç** denince şirket ve ilk yöneticisi oluşur. Şirket boş başlar: Faz 8'den beri hiçbir şablon kopyalanmaz.
+  Geçici parola ekranda bir kez gösterilir; kişiye uygulama dışından iletilir.
 
 **3. Şirket Yöneticisi ilk kez girer.** Geçici parolayla girince parola değiştirme ekranı açılır; yeni parola en az 12
 karakterdir. Sonra menüde **Yönetim** bölümünü görür:
@@ -129,6 +145,9 @@ karakterdir. Sonra menüde **Yönetim** bölümünü görür:
   alır, yeniden geçici parola verir. Kullanıcı silinmez. Yetkiler aşağıda.
 - **Talep Alanları** (`/admin/request-fields`): şirketin talep formuna kendi alanlarını ekler (metin, sayı, tarih, seçim,
   evet / hayır; zorunlu ya da değil). Alan silinmez, pasife alınır; pasif alan formda görünmez, projedeki değeri saklı kalır.
+- **Etiketler** (`/admin/labels`): görevlere verilen etiketler (ad, renk). Etiket silinmez, pasife alınır.
+- **Proje Şablonları** (`/admin/project-templates`): yeni proje açılırken seçilebilen aşama ve görev listeleri. Bir projenin
+  Görevler sekmesindeki "Şablon olarak kaydet" ile de oluşturulur.
 - **Şirket Ayarları** (`/admin/settings`): yapay zekâ yardımcıları ve metinlerin dış modele gönderilme izni. Yeni şirkette
   ikisi de kapalıdır; ne anlama geldikleri ekranda yazar.
 
@@ -136,8 +155,12 @@ karakterdir. Sonra menüde **Yönetim** bölümünü görür:
 
 ### Yetkiler
 
-Akıştaki işleri kimin yapacağını yetkiler belirler (Faz 7 · A2; eski unvanların yerini aldı). Liste sabittir ve her şirkette
-aynıdır; bir kişiye istenen sayıda yetki verilebilir:
+Bazı işleri yalnızca belirli yetkisi olan yapar (Faz 7 · A2; eski unvanların yerini aldı). Liste sabittir ve her şirkette
+aynıdır; bir kişiye istenen sayıda yetki verilebilir.
+
+> **Faz 8 · B9 bekleniyor:** Akış kalktığı için liste üçe inecek (Analiz, Proje Yönetimi, Onay) ve adlar değişecek. Aşağıdaki
+> tablo bugünkü listedir; B9 bu bölümü güncelleyecek.
+
 
 | Yetki | Ne için |
 | --- | --- |
@@ -148,16 +171,19 @@ aynıdır; bir kişiye istenen sayıda yetki verilebilir:
 | Geliştirme | Geliştirme adımları |
 | Test | Test adımları |
 
-- **Yalnızca akış işleri yetki ister.** Risk, açık konu, tutanak, gereksinim, doküman, formlar, panel, arama ve yapay zekâ
-  yardımcıları için yetki gerekmez; yetkisiz kişi bunları yapabilir.
+- **Yetki isteyen işler (Faz 8):** talep açmak (Analiz); aşama eklemek ve düzenlemek, görevler arasında bekleme bağlantısı
+  kurmak, projeyi Tamamlandı'ya almak ya da geri açmak (Proje yönetimi); görevde "Onay gerekir" işaretini değiştirmek ve
+  işaretli görevi tamamlamak, talebi reddetmek, ertelemek ya da geri almak (Onay). Diğer bütün işler (görev eklemek ve
+  değiştirmek, risk, açık konu, tutanak, gereksinim, formlar, panel, arama, yapay zekâ) yetki istemez.
 - **Hazır setler:** Kullanıcı formundaki "Hazır set" eski unvanları seçer (ör. İş Analisti → Analiz adımları). Set
   kaydedilmez; yalnızca kutuları işaretler.
-- **Yetki eksikse** ekran düğmeyi kapatır ve hangi yetkinin gerektiğini, kimden isteneceğini yazar: "Bu adım için «Analiz
-  adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: Mert Kaya." API de aynı metinle 403 döner.
+- **Yetki eksikse** ekran düğmeyi kapatır ya da işlemde hangi yetkinin gerektiğini, kimden isteneceğini yazar: "Aşama eklemek
+  ve düzenlemek için «Proje yönetimi adımları» yetkisi gerekir. Şirket yöneticinizden isteyin: Mert Kaya." API de aynı
+  metinle 403 döner.
 - **Değişiklik hemen geçerli olur.** Yetkiler token'a yazılmaz; yönetici değiştirince kişinin bir sonraki isteği yeni
   yetkiyle çalışır, yeniden giriş gerekmez.
-- **Şirket Yöneticisi** bir yetki değil işarettir: kullanıcıları, talep alanlarını ve şirket ayarlarını yönetir. Akışta iş
-  yapacaksa ona da yetki verilir. Platform Yöneticisinin şirketi ve yetkisi yoktur.
+- **Şirket Yöneticisi** bir yetki değil işarettir: kullanıcıları, talep alanlarını, etiketleri, proje şablonlarını ve şirket
+  ayarlarını yönetir. Yetki isteyen işleri de yapacaksa ona da yetki verilir. Platform Yöneticisinin şirketi ve yetkisi yoktur.
 
 Kurallar ve uç noktalar: [docs/configurability.md](docs/configurability.md) → Yetkiler.
 

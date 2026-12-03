@@ -337,7 +337,7 @@ Herhangi bir sorunuz olursa...",   // bir cümle bir satır
 
 ## Bildirim noktaları
 
-`INotificationService` üzerinden ([process-api.md](process-api.md) → Bildirim noktaları):
+`INotificationService` üzerinden ([notifications-api.md](notifications-api.md)):
 
 | Olay | Kime | Mesaj örneği |
 | --- | --- | --- |
