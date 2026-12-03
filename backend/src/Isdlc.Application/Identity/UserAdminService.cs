@@ -152,7 +152,19 @@ public class UserAdminService(
 /// <summary>Rules of the company's user management. Pure: no database.</summary>
 public static class UserAdminRules
 {
-    /// <summary>The permissions as a set: a missing list is none, a repeated value counts once.</summary>
-    public static IReadOnlyCollection<Permission> Distinct(IEnumerable<Permission>? permissions) =>
-        (permissions ?? []).Distinct().Order().ToList();
+    public const string UnknownPermission = "Geçersiz yetki.";
+
+    /// <summary>
+    /// The permissions as a set: a missing list is none, a repeated value counts once. A value the enum does not have is a
+    /// 400 under "permissions": the API reads numbers too, so [3] would bring back a permission B9 removed (Sales).
+    /// </summary>
+    public static IReadOnlyCollection<Permission> Distinct(IEnumerable<Permission>? permissions)
+    {
+        var list = (permissions ?? []).ToList();
+        if (list.Any(p => !Enum.IsDefined(p)))
+        {
+            throw new FieldValidationException(new Dictionary<string, string[]> { ["permissions"] = [UnknownPermission] });
+        }
+        return list.Distinct().Order().ToList();
+    }
 }
