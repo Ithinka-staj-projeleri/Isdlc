@@ -18,7 +18,7 @@ kullanıcıları, etiketleri, soruları ve şablonlarıyla kullanabiliyor; iki �
 | 2 | Gizli ayarlar | `Jwt:SigningKey` ve `Identity:TestPassword` tanımlı olmalı (README → Backend) |
 | 3 | Yapay zekâ servisi | `ai/.env` içinde `GEMINI_API_KEY`, sonra `docker compose --profile ai up -d --build`. Yeni talep formunda "E-postadan doldur (yapay zekâ)" görünüyor mu kontrol et |
 | 4 | Uygulama | API (`dotnet run --project backend/src/Isdlc.Api`) ve frontend (`frontend` klasöründe `npm start`): http://localhost:4200 |
-| 5 | **Üç tarayıcı penceresi** | 1: normal pencere, **Elif Yılmaz** (Analiz). 2: gizli pencere, sırayla **Mert Kaya** (Onay, Şirket Yöneticisi) ve **Ayşe Demir** (Proje Yönetimi). 3: başka bir tarayıcı (ya da ikinci profil), **Platform Yöneticisi** (`platform@isdlc.local`). Aynı tarayıcının iki gizli penceresi oturumu paylaşır; üçüncü kişi için ayrı tarayıcı gerekir |
+| 5 | **Üç tarayıcı penceresi** | 1: normal pencere, **Elif Yılmaz** (Analiz). 2: gizli pencere, sırayla **Mert Kaya** (Şirket Yöneticisi, bütün yetkiler) ve **Ayşe Demir** (Proje Yönetimi). 3: başka bir tarayıcı (ya da ikinci profil), **Platform Yöneticisi** (`platform@isdlc.local`). Aynı tarayıcının iki gizli penceresi oturumu paylaşır; üçüncü kişi için ayrı tarayıcı gerekir |
 | 6 | Metinler ve dosya | Aşağıdaki "Sahte e-posta" ve "Sahte toplantı notu" panoya hazır olsun. Göreve eklemek için içinde gerçek bilgi olmayan küçük bir PDF hazırla (*Kapsam-taslak.pdf*). Ses kaydı denenecekse sahte bir kayıt (kendi sesinle okunmuş not) hazırla |
 | 7 | Prova | Senaryoyu bir kez baştan sona dene; sonra 1. adımı tekrarla |
 
@@ -31,11 +31,11 @@ geçici parolası demo sırasında ekranda üretilir.
 | Kişi | Şirket · yetki | Ne yapar |
 | --- | --- | --- |
 | Elif Yılmaz (`elif.yilmaz@isdlc.local`) | Ithinka · Analiz | Talebi e-postadan ve şablondan açar; uygunluk, seviye, görevler, tutanak, açık konu, risk |
-| Mert Kaya (`mert.kaya@isdlc.local`) | Ithinka · Onay, Şirket Yöneticisi | Projeyi şablon olarak kaydeder; "Onay gerekir" işaretli görevi tamamlar ("onayınızı bekliyor" bildirimiyle gelir) |
+| Mert Kaya (`mert.kaya@isdlc.local`) | Ithinka · Şirket Yöneticisi (bütün yetkiler) | Projeyi şablon olarak kaydeder; "Onay gerekir" işaretli görevi tamamlar ("onayınızı bekliyor" bildirimiyle gelir) |
 | Ayşe Demir (`ayse.demir@isdlc.local`) | Ithinka · Proje Yönetimi | Talebin proje yöneticisi; aşama ekler, görevleri birbirine bağlar |
 | Can Öztürk | Ithinka · yetkisi yok (ekip üyesi) | Görevlerin ve toplantı aksiyonunun sorumlusu; profili ve iş yükü gösterilir |
 | Platform Yöneticisi (`platform@isdlc.local`) | Şirketi yok | Yeni şirketi açar; şirketlerin kayıtlarını göremez |
-| Deniz Aydın (`deniz.aydin@ornek-lojistik.example`) | Örnek Lojistik A.Ş. · Şirket Yöneticisi; yetkisiz açılır, kendine Analiz verir | Demo sırasında açılır; kullanıcı, etiket, talep alanı, soru ve proje şablonu ekler, talebi açar |
+| Deniz Aydın (`deniz.aydin@ornek-lojistik.example`) | Örnek Lojistik A.Ş. · Şirket Yöneticisi (bütün yetkiler) | Demo sırasında açılır; kullanıcı, etiket, talep alanı, soru ve proje şablonu ekler, talebi açar |
 | Ece Kurt (`ece.kurt@ornek-lojistik.example`) | Örnek Lojistik A.Ş. · Onay | Demoda Deniz ekler; giriş yapmaz |
 
 ## Akış
@@ -170,8 +170,8 @@ Pencere 3 → Platform Yöneticisi.
 | 9.3 | Çıkış → Deniz ile geçici parolayla giriş | — | **Parolanızı değiştirin**; başka bir sayfaya gidilemez. Yeni parola (en az 12 karakter) → panel |
 | 9.4 | Gösterge Paneli ve menü | Göster | "Merhaba, Deniz"; her sayı 0. Menüde **Yönetim → Kullanıcılar, Talep Alanları, Etiketler, Soru Setleri, Proje Şablonları, Şirket Ayarları** |
 | 9.5 | Arama ve adres çubuğu | *stok* ara; Ithinka projesinin adresini yapıştır | **Sonuç bulunamadı.** ve **Proje bulunamadı.** Ithinka'nın kaydı görünmez |
-| 9.6 | Projeler → "+ Yeni talep" | — | Form açılmaz: "Talep açmak için «Analiz» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Aydın." Yönetici de yetkisiz başlar |
-| 9.7 | Yönetim → Kullanıcılar → Deniz → **Düzenle** | **Analiz** kutusunu işaretle. Kaydet | Kutularda **Analiz**; yeniden giriş gerekmez |
+| 9.6 | Projeler → "+ Yeni talep" | Formu aç, **Vazgeç** | Form açılır: şirket yöneticisi bütün yetkilere sahiptir, ilk girişte talep açabilir |
+| 9.7 | Yönetim → Kullanıcılar → Deniz → **Düzenle** | Göster, **Vazgeç** | Listede **Tüm yetkiler**; formda üç kutu işaretli ve kilitli: "Şirket yöneticisi bütün yetkilere sahiptir" |
 | 9.8 | "+ Yeni kullanıcı" | *Ece Kurt*, *ece.kurt@ornek-lojistik.example*, **Onay** kutusunu işaretle. Kaydet | Listede Ece Kurt · **Onay** · "Geçici parola" |
 | 9.9 | Yönetim → Şirket Ayarları | Yalnızca **Yapay zekâ yardımcıları açık**'ı işaretle, kaydet | "Ayarlar kaydedildi." Ses kaydından metne çevirme açılır; metni dış modele gönderen yardımcılar kapalı kalır |
 
@@ -254,7 +254,7 @@ Barkod okuyucu olarak telefon kamerasının yeterli olacağı varsayılıyor.
 | Örnek projelerin görevleri yok | Veritabanı sıfırlanmadan eski verilerle açılmış; örnek projeler yalnızca hiç proje yokken yüklenir (Hazırlık 1) |
 | Şablon listesinde 3.2'de şablon çıkmıyor | 2. bölüm atlandı ya da şablon pasif; Mert ile 2.1'i yap |
 | Görev "Devam Ediyor"a geçmiyor | Beklediği görev bitmemiş; mesajda adı yazar (5.2). Önce onu tamamla |
-| Talep formu açılmıyor, "yetkisi gerekir" yazıyor | Beklenen davranış (9.6). Kullanıcılar'dan kişiye Analiz verilir; yeniden giriş gerekmez, sayfayı yenile |
+| Talep formu açılmıyor, "yetkisi gerekir" yazıyor | Kişinin Analiz yetkisi yok. Kullanıcılar'dan kutusu işaretlenir; yeniden giriş gerekmez, sayfayı yenile. Şirket yöneticisinde bu olmaz |
 
 ## Denendi
 

@@ -231,6 +231,7 @@ nedeni olarak döner; böylece ekran her durumda aynı cevabı işler. Bütün d
 | Bekleme bağlantısı eklemek, kaldırmak | Proje Yönetimi |
 | Aşama eklemek, düzenlemek, sıralamak, pasife almak | Proje Yönetimi |
 | Etiketleri ve proje şablonlarını yönetmek | Şirket Yöneticisi |
+| Yukarıdaki her iş | Şirket Yöneticisi (bütün yetkilere sahiptir) |
 | Şablondan proje açmak | Talep açabilen herkes (Analiz) |
 
 Yetkiler token'a yazılmaz; servis `LoadAccessAsync` ile okur ve mesajı `PermissionMessages`'tan alır (AGENTS.md Bölüm 8).

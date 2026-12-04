@@ -19,12 +19,12 @@ public class NotificationService(
     public async Task NotifyPermissionAsync(
         Permission permission, int projectId, string message, CancellationToken cancellationToken)
     {
-        // One row per user who has the permission now; whoever gets it later does not see old notifications.
+        // One row per user who has the permission now (administrators have every one); whoever gets it later does not
+        // see old notifications.
         await SendAsync(
-            () => dbContext.UserPermissions.AsNoTracking()
-                .Where(p => p.Permission == permission)
-                .Select(p => p.UserId)
-                .Distinct()
+            () => dbContext.Users.AsNoTracking()
+                .Where(u => u.IsTenantAdmin || u.Permissions.Any(p => p.Permission == permission))
+                .Select(u => u.Id)
                 .ToListAsync(cancellationToken),
             projectId, message, cancellationToken);
     }

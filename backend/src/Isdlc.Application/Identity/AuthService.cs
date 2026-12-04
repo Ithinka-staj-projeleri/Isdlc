@@ -95,5 +95,5 @@ public class AuthService(IApplicationDbContext db, IPasswordHasher passwordHashe
 
     private static AuthUserDto ToAuthUser(User user, TenantSummaryDto? tenant) =>
         new(user.Id, user.FullName, user.Email, tenant, user.IsTenantAdmin, user.IsPlatformAdmin,
-            user.Permissions.Select(p => p.Permission).Order().ToList());
+            PermissionRules.Effective(user.IsTenantAdmin, user.Permissions.Select(p => p.Permission)));
 }

@@ -72,6 +72,18 @@ public class PermissionTests(DatabaseFixture database)
             catalog.Permissions.Select(p => (p.Value, p.Name)));
     }
 
+    [Fact]
+    public void Rules_Administrator_HasEveryPermission_OthersTheirBoxes()
+    {
+        Assert.Equal(
+            [Permission.Analysis, Permission.ProjectManagement, Permission.Approval],
+            PermissionRules.Effective(isTenantAdmin: true, []));
+        Assert.Equal(
+            [Permission.Analysis, Permission.Approval],
+            PermissionRules.Effective(isTenantAdmin: false, [Permission.Approval, Permission.Analysis, Permission.Approval]));
+        Assert.Empty(PermissionRules.Effective(isTenantAdmin: false, []));
+    }
+
     // ---- What the seed and the migration left ----
 
     [Theory]
@@ -138,13 +150,67 @@ public class PermissionTests(DatabaseFixture database)
         Assert.Equal(ProjectStatus.Closed, result.Status);
     }
 
+    // ---- The company administrator has every permission (a new company's first administrator works at once) ----
+
+    [Fact]
+    public async Task Administrator_WithNoBoxes_ActsWithEveryPermission()
+    {
+        var projectId = await TestProjects.CreateAsync(database);
+        var admin = await TestUsers.CreateAsync(database, password: null, permission: null, isTenantAdmin: true);
+
+        await using (var scope = database.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+            var access = await db.LoadAccessAsync(admin.Id, default);
+            Assert.Equal(PermissionRules.All, access!.Permissions.Order());
+            // Chosen as a project's analyst or project manager.
+            Assert.True(await db.IsActiveUserWithAsync(admin.Id, Permission.Analysis, default));
+            Assert.True(await db.IsActiveUserWithAsync(admin.Id, Permission.ProjectManagement, default));
+        }
+
+        var result = await CloseAsync(admin.Id, projectId);
+
+        Assert.Equal(ProjectStatus.Closed, result.Status);
+    }
+
+    [Fact]
+    public async Task Administrator_IsListedForEveryPermission_InactiveOneIsNot()
+    {
+        var admin = await TestUsers.CreateAsync(database, password: null, permission: null, isTenantAdmin: true);
+        var inactive = await TestUsers.CreateAsync(database, password: null, permission: null, isTenantAdmin: true, isActive: false);
+        var member = await TestUsers.CreateAsync(database, password: null, permission: null);
+
+        await using var scope = database.CreateScope();
+        var service = new UserService(scope.ServiceProvider.GetRequiredService<IApplicationDbContext>());
+        var analysts = await service.ListActiveAsync(Permission.Analysis, default);
+        var approvers = await service.ListActiveAsync(Permission.Approval, default);
+
+        Assert.Equal(PermissionRules.All, analysts.Single(u => u.Id == admin.Id).Permissions);
+        Assert.Contains(approvers, u => u.Id == admin.Id);
+        Assert.DoesNotContain(analysts, u => u.Id == inactive.Id || u.Id == member.Id);
+    }
+
+    [Fact]
+    public async Task Administrator_TakenOff_TheBoxesCountAgain()
+    {
+        var user = await TestUsers.CreateAsync(
+            database, password: null, permission: Permission.Approval, isTenantAdmin: true);
+        await using var scope = database.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        Assert.Equal(3, (await db.LoadAccessAsync(user.Id, default))!.Permissions.Count);
+
+        await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsTenantAdmin, false));
+
+        Assert.Equal([Permission.Approval], (await db.LoadAccessAsync(user.Id, default))!.Permissions);
+    }
+
     // ---- The signed-in user and the company ----
 
     [Fact]
     public async Task GetMe_ReturnsThePermissionsAsTheyAreNow()
     {
         var user = await TestUsers.CreateAsync(
-            database, password: null, permissions: [Permission.Approval, Permission.Analysis], isTenantAdmin: true);
+            database, password: null, permissions: [Permission.Approval, Permission.Analysis]);
 
         await using var scope = database.CreateScope();
         var me = await new AuthService(
@@ -153,8 +219,24 @@ public class PermissionTests(DatabaseFixture database)
                 new UnusedTokenService())
             .GetMeAsync(user.Id);
 
-        Assert.Equal((user.Id, true, false, Tenant.IthinkaId), (me.Id, me.IsTenantAdmin, me.IsPlatformAdmin, me.Tenant?.Id));
+        Assert.Equal((user.Id, false, false, Tenant.IthinkaId), (me.Id, me.IsTenantAdmin, me.IsPlatformAdmin, me.Tenant?.Id));
         Assert.Equal([Permission.Analysis, Permission.Approval], me.Permissions);
+    }
+
+    [Fact]
+    public async Task GetMe_Administrator_HasEveryPermission()
+    {
+        var admin = await TestUsers.CreateAsync(database, password: null, permission: null, isTenantAdmin: true);
+
+        await using var scope = database.CreateScope();
+        var me = await new AuthService(
+                scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
+                scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
+                new UnusedTokenService())
+            .GetMeAsync(admin.Id);
+
+        Assert.True(me.IsTenantAdmin);
+        Assert.Equal(PermissionRules.All, me.Permissions);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using Isdlc.Application.Common.Interfaces;
 using Isdlc.Application.Dashboard.Dtos;
+using Isdlc.Application.Identity;
 using Isdlc.Application.Projects;
 using Isdlc.Domain.OpenIssues;
 using Isdlc.Domain.WorkItems;
@@ -20,12 +21,13 @@ public class TeamWorkloadService(IApplicationDbContext dbContext, TimeProvider t
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         var open = ProjectStatusRules.OpenStatuses;
 
-        var users = await dbContext.Users
+        var users = (await dbContext.Users
             .AsNoTracking()
             .Where(u => u.IsActive)
-            .Select(u => new WorkloadUserRow(
-                u.Id, u.FullName, u.Permissions.OrderBy(p => p.Permission).Select(p => p.Permission).ToList()))
-            .ToListAsync(cancellationToken);
+            .Select(u => new { u.Id, u.FullName, u.IsTenantAdmin, Granted = u.Permissions.Select(p => p.Permission).ToList() })
+            .ToListAsync(cancellationToken))
+            .Select(u => new WorkloadUserRow(u.Id, u.FullName, PermissionRules.Effective(u.IsTenantAdmin, u.Granted)))
+            .ToList();
 
         var openIssues = await dbContext.OpenIssues
             .AsNoTracking()

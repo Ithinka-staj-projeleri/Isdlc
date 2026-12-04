@@ -5,7 +5,10 @@ namespace Isdlc.Application.Identity.Dtos;
 
 // Contract: docs/multi-tenancy.md → Uç noktalar, Şirket Yöneticisi.
 
-/// <summary>A user of the company as the user list shows them (GET /users/manage). Permissions: Faz 7 · A2.</summary>
+/// <summary>
+/// A user of the company as the user list shows them (GET /users/manage). Permissions: Faz 7 · A2, the boxes as stored; an
+/// administrator has every permission whatever they hold (PermissionRules), and they count again without the mark.
+/// </summary>
 public record UserDto(
     int Id,
     string FullName,

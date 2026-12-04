@@ -103,7 +103,7 @@ public class FlowRemovalCrossTests(DatabaseFixture database)
         var projectId = await TestProjects.CreateAsync(database, ProjectStatus.Closed);
         Assert.False(await TakesRecordsAsync(projectId));
 
-        await Assert.ThrowsAsync<ForbiddenException>(() => ChangeAsync(TestProjects.Manager, projectId, ProjectStatus.Active));
+        await Assert.ThrowsAsync<ForbiddenException>(() => ChangeAsync(TestProjects.Analyst, projectId, ProjectStatus.Active));
         await ChangeAsync(TestProjects.ProjectManager, projectId, ProjectStatus.Active);
 
         Assert.True(await TakesRecordsAsync(projectId));

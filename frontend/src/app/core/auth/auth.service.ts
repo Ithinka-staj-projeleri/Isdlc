@@ -97,9 +97,13 @@ export class AuthService {
         this._router.navigate(['/login'], returnUrl ? { queryParams: { returnUrl } } : {});
     }
 
-    /** Work in the flow only (karar 2a): the screen shows the button anyway and explains a missing permission. */
+    /**
+     * The screen shows the button anyway and explains a missing permission. A company administrator has every permission
+     * (the API sends all of them too; this also covers a session saved before that).
+     */
     hasPermission(permission: Permission): boolean {
-        return !!this.user()?.permissions?.includes(permission);
+        const user = this.user();
+        return !!user && (user.isTenantAdmin || !!user.permissions?.includes(permission));
     }
 
     /**

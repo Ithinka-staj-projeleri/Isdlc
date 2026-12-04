@@ -202,14 +202,15 @@ public class NotificationServiceTests(DatabaseFixture database)
     public async Task NotifyPermission_WritesARowForEveryActiveUserWithThePermission()
     {
         var projectId = await TestProjects.CreateAsync(database);
-        // Seed gives Onay to Mert Kaya; one more active and one inactive user with Onay, made by this test.
+        // Seed gives Onay to Mert Kaya; one more active and one inactive user with Onay, made by this test. Company
+        // administrators have every permission, so they are notified too.
         await TestUsers.CreateAsync(database, password: null, permission: Permission.Approval);
         var inactiveApproverId = await CreateInactiveUserAsync(Permission.Approval);
         List<int> activeApproverIds;
         await using (var scope = database.CreateScope())
         {
             activeApproverIds = await scope.ServiceProvider.GetRequiredService<IApplicationDbContext>().Users
-                .Where(u => u.Permissions.Any(p => p.Permission == Permission.Approval) && u.IsActive)
+                .Where(u => (u.IsTenantAdmin || u.Permissions.Any(p => p.Permission == Permission.Approval)) && u.IsActive)
                 .Select(u => u.Id)
                 .ToListAsync();
         }
