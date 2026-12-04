@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of } from 'rxjs';
 import { AgentStatus, MeetingSuggestions, MeetingTranscript } from './models/meeting-suggestions';
 import { RequestDraft } from './models/request-draft';
+import { DocumentText, TemplateDraft } from './models/template-draft';
 import { RiskAssessmentSuggestion, RiskSuggestions } from './models/risk-suggestions';
 
 const OFF: AgentStatus = {
@@ -10,12 +11,13 @@ const OFF: AgentStatus = {
     riskAssistantEnabled: false,
     requestAssistantEnabled: false,
     transcriptionEnabled: false,
+    templateAssistantEnabled: false,
 };
 
 /**
  * AI assistants (Agents module). The browser only talks to the ISDLC API; the API calls the AI service.
  * Contracts: docs/open-issues-meetings-api.md and docs/risks-api.md → "Yapay zekâ önerileri";
- * docs/projects-api.md → "Yapay zekâ: e-postadan talep taslağı".
+ * docs/projects-api.md → "Yapay zekâ: e-postadan talep taslağı"; docs/work-items.md → "Yapay zekâ: metinden şablon taslağı".
  */
 @Injectable({ providedIn: 'root' })
 export class AgentService {
@@ -77,5 +79,21 @@ export class AgentService {
     /** The new request form filled from an e-mail; nothing is saved. Only a Business Analyst may ask (403 otherwise). */
     draftRequest(emailText: string): Observable<RequestDraft> {
         return this.http.post<RequestDraft>('/api/v1/agents/request-draft', { emailText });
+    }
+
+    templateAssistantEnabled(): Observable<boolean> {
+        return this.status().pipe(map(status => status.templateAssistantEnabled));
+    }
+
+    /** A project template drafted from a process text; nothing is saved. Company administrators only (403 otherwise). */
+    draftTemplate(sourceText: string): Observable<TemplateDraft> {
+        return this.http.post<TemplateDraft>('/api/v1/agents/template-draft', { sourceText });
+    }
+
+    /** The text of a .txt, .md or .docx file, read by the API; nothing is kept or sent to the AI service. */
+    readDocumentText(file: File): Observable<DocumentText> {
+        const body = new FormData();
+        body.append('file', file, file.name);
+        return this.http.post<DocumentText>('/api/v1/agents/document-text', body);
     }
 }

@@ -224,7 +224,7 @@ Aynı kavram için herkesin aynı ismi kullanması amacıyla:
 | Görev eki (belge) / dosya depolama | `Attachment` / `IFileStorage`, `LocalFileStorage` |
 | Proje şablonu | `ProjectTemplate` (`Content`: aşamalar, görevler, bağlantılar; JSON) |
 | Projenin türü (Faz 8) | `ProjectKind` (`Request`, `Improvement`; ek geliştirme `Request` + `ParentProjectId`) |
-| Yapay zekâ yardımcısı / önerisi | `Agents` modülü; tutanak önerileri `MeetingSuggestionsDto`, risk önerileri `RiskSuggestionsDto` ve `RiskAssessmentSuggestionDto`, e-postadan talep taslağı `RequestDraftDto`, ses kaydının metni `MeetingTranscriptDto` (kaydedilmez, formu doldurur) |
+| Yapay zekâ yardımcısı / önerisi | `Agents` modülü; tutanak önerileri `MeetingSuggestionsDto`, risk önerileri `RiskSuggestionsDto` ve `RiskAssessmentSuggestionDto`, e-postadan talep taslağı `RequestDraftDto`, ses kaydının metni `MeetingTranscriptDto`, metinden şablon taslağı `TemplateDraftDto` (dosyanın metni `DocumentText`) (kaydedilmez, formu doldurur) |
 
 Yeni bir kavram gerektiğinde önce bu tabloya eklenir.
 

@@ -22,6 +22,8 @@ public sealed class FakeAgentClient : IAgentClient
     public RequestAgentDraft RequestDraft { get; init; } =
         new("Talep", "Açıklama.", null, null, null, null, null, null, null, [], "test-model");
 
+    public TemplateAgentDraft TemplateDraft { get; init; } = new("Şablon", null, [], [], [], [], "test-model");
+
     public MeetingAgentTranscript Transcript { get; init; } = new("Merhaba.\nBaşlayalım.", 61, "tr", false, "test-whisper");
 
     /// <summary>Thrown instead of answering, like a service that is down.</summary>
@@ -36,12 +38,14 @@ public sealed class FakeAgentClient : IAgentClient
 
     public RequestAgentRequest? LastRequestDraftRequest { get; private set; }
 
+    public TemplateAgentRequest? LastTemplateRequest { get; private set; }
+
     /// <summary>The bytes of the last recording sent; null when none was.</summary>
     public byte[]? LastRecording { get; private set; }
 
     public bool WasCalled =>
         LastRequest is not null || LastRiskRequest is not null || LastRiskAssessmentRequest is not null
-        || LastRequestDraftRequest is not null || LastRecording is not null;
+        || LastRequestDraftRequest is not null || LastTemplateRequest is not null || LastRecording is not null;
 
     public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => Task.FromResult(IsAvailable);
 
@@ -76,6 +80,12 @@ public sealed class FakeAgentClient : IAgentClient
     {
         LastRequestDraftRequest = request;
         return Answer(RequestDraft);
+    }
+
+    public Task<TemplateAgentDraft> DraftTemplateAsync(TemplateAgentRequest request, CancellationToken cancellationToken)
+    {
+        LastTemplateRequest = request;
+        return Answer(TemplateDraft);
     }
 
     public async Task<MeetingAgentTranscript> TranscribeAsync(Stream recording, CancellationToken cancellationToken)

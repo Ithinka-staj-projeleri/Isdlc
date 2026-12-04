@@ -72,7 +72,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
 
         var status = await AsCompanyAsync(company, new FakeAgentClient(), s => s.GetStatusAsync(CancellationToken.None));
 
-        Assert.Equal(new AgentStatusDto(textAssistants, textAssistants, textAssistants, transcription), status);
+        Assert.Equal(new AgentStatusDto(textAssistants, textAssistants, textAssistants, transcription, textAssistants), status);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
 
         var status = await AsCompanyAsync(company, new FakeAgentClient { IsAvailable = false }, s => s.GetStatusAsync(CancellationToken.None));
 
-        Assert.Equal(new AgentStatusDto(false, false, false, false), status);
+        Assert.Equal(new AgentStatusDto(false, false, false, false, false), status);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
         var service = new AgentService(
             scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(), new TestUser(null), new FakeAgentClient());
 
-        Assert.Equal(new AgentStatusDto(false, false, false, false), await service.GetStatusAsync(CancellationToken.None));
+        Assert.Equal(new AgentStatusDto(false, false, false, false, false), await service.GetStatusAsync(CancellationToken.None));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
             scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
             new TestUser(analystId, database.DenemeId), new FakeAgentClient());
 
-        Assert.Equal(new AgentStatusDto(false, false, false, false), await service.GetStatusAsync(CancellationToken.None));
+        Assert.Equal(new AgentStatusDto(false, false, false, false, false), await service.GetStatusAsync(CancellationToken.None));
     }
 
     // ---- Assistants that send text ----
@@ -192,7 +192,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
         var service = new AgentService(
             scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(), new TestUser(analystId), new FakeAgentClient());
 
-        Assert.Equal(new AgentStatusDto(true, true, true, true), await service.GetStatusAsync(CancellationToken.None));
+        Assert.Equal(new AgentStatusDto(true, true, true, true, true), await service.GetStatusAsync(CancellationToken.None));
     }
 
     [Fact]
@@ -205,7 +205,7 @@ public class CompanyAiSettingsTests(DatabaseFixture database)
             scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(), new TestUser(analystId, int.MaxValue),
             new FakeAgentClient());
 
-        Assert.Equal(new AgentStatusDto(false, false, false, false), await service.GetStatusAsync(CancellationToken.None));
+        Assert.Equal(new AgentStatusDto(false, false, false, false, false), await service.GetStatusAsync(CancellationToken.None));
     }
 
     [Theory]

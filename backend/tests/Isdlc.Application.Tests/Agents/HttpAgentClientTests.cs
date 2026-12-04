@@ -178,4 +178,29 @@ public class HttpAgentClientTests
         Assert.False(await client.IsTranscriptionAvailableAsync(CancellationToken.None));
         Assert.Empty(service.Requests);
     }
+
+    // ---- Template draft ----
+
+    [Fact]
+    public async Task DraftTemplate_SendsTheTextAndModelAndReadsTheTemplate()
+    {
+        var service = new FakeService(HttpStatusCode.OK, """
+            {"name":"Depo projesi","description":null,
+             "milestones":[{"key":"m1","name":"Keşif","description":null}],
+             "workItems":[{"key":"w1","milestoneKey":"m1","title":"Depoyu gör","description":null,"priority":"High","requiresApproval":true}],
+             "links":[],"warnings":["Kontrol edin."],
+             "run":{"task":"template.from_text","promptVersion":"template/from_text.v1","modelName":"gemini-x","maskedCount":0},
+             "usage":{"model":"gemini-x","inputTokens":10,"outputTokens":5}}
+            """);
+
+        var draft = await Client(service).DraftTemplateAsync(new TemplateAgentRequest("Önce depo görülür.", "gemini-x"), CancellationToken.None);
+
+        Assert.Equal("v1/template/draft", service.Requests[0].RequestUri!.PathAndQuery.TrimStart('/'));
+        var sent = System.Text.Json.JsonDocument.Parse(service.LastBody!).RootElement;
+        Assert.Equal(("Önce depo görülür.", "gemini-x"), (sent.GetProperty("sourceText").GetString(), sent.GetProperty("model").GetString()));
+        Assert.Equal(new TemplateAgentMilestone("m1", "Keşif", null), Assert.Single(draft.Milestones));
+        Assert.Equal(new TemplateAgentWorkItem("w1", "m1", "Depoyu gör", null, "High", true), Assert.Single(draft.WorkItems));
+        Assert.Equal(["Kontrol edin."], draft.Warnings);
+        Assert.Equal(new AgentUsage("gemini-x", 10, 5, null), draft.Usage);
+    }
 }

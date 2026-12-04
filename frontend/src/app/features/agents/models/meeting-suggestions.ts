@@ -8,6 +8,8 @@ export interface AgentStatus {
     requestAssistantEnabled: boolean;
     /** The AI service can turn a meeting recording into text (on its own machine). */
     transcriptionEnabled: boolean;
+    /** "Yapay zekâ ile oluştur" in the project template editor. */
+    templateAssistantEnabled: boolean;
 }
 
 /** POST /api/v1/projects/{projectId}/meetings/transcript — a recording as text; nothing is saved. */

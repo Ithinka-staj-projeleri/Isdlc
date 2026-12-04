@@ -352,6 +352,42 @@ Etiket listesi küçük olduğu için sayfalanmaz.
 | `PUT /project-templates/{id}` | Şablonun tamamını kaydet; aktiflik dahil (Şirket Yöneticisi) | `200` `ProjectTemplateDto` |
 | `POST /project-templates/from-project/{projectId}` | `{ "name", "description" }`. Projenin aktif aşamalarından ve iptal edilmemiş görevlerinden yeni şablon (Şirket Yöneticisi); öncelik, onay işareti, etiketler ve aralarındaki bağlantılar alınır, sorumlu, termin ve durum alınmaz. Pasif aşamadaki görev aşamasız gelir | `201` `ProjectTemplateDto` |
 
+#### Yapay zekâ: metinden şablon taslağı
+
+Şirket Yöneticisi iş akışını yazar ya da süreç dokümanını yükler; yapay zekâ aşamaları, görevleri, onay noktalarını ve
+bekleme bağlantılarını çıkarır. **Hiçbir şey kaydedilmez:** taslak şablon editörünü doldurur, kişi kontrol edip **Kaydet**'e
+basar (diğer yardımcılarla aynı kural, [ai-vision.md](ai-vision.md)).
+
+| İstek | Açıklama | Başarılı cevap |
+| --- | --- | --- |
+| `POST /agents/document-text` | Çok parçalı form, alan `file`: `.txt`, `.md` ya da `.docx`, en fazla 10 MB. Metin API'de çıkarılır (paket yok: `.docx` bir zip'tir); dosya saklanmaz ve yapay zekâya gönderilmez. Kişi metni görür, isterse düzeltir | `200` `{ "text", "truncated" }` |
+| `POST /agents/template-draft` | `{ "sourceText" }` (en fazla 50000 karakter). Metin, kişisel bilgiler gizlenerek yapay zekâ servisine gönderilir (`POST /v1/template/draft`) | `200` `TemplateDraftDto` |
+
+- **Kim:** İkisi de yalnızca Şirket Yöneticisi (şablonu kaydedebilen kişi); değilse 403.
+- **Şirketin anahtarları:** Diğer metin yardımcıları gibi `AiEnabled` ve `AiDataSharingAllowed` ikisi de açık olmalı, aylık
+  token sınırı dolmamış olmalı; değilse servis çağrılmadan 503. Kullanım `AiUsage`'a `TemplateDraft` olarak yazılır.
+  Ekran düğmeyi `GET /agents/status` → `templateAssistantEnabled` açıksa gösterir.
+- **Cevap:** `{ "name", "description", "content": { milestones, workItems, links }, "warnings", "modelName" }`. `content`
+  editörün biçimindedir, etiket içermez ve `ProjectTemplateRules.Validate`'ten geçer: anahtarlar `m1`, `w1`… diye yeniden
+  verilir, başlıksız görev ve adsız aşama atılır, bilinmeyen öncelik `None` olur, uzun metin sınırda kesilir; kendini
+  bekleyen, tekrarlanan, bilinmeyen ya da döngü kuran bağlantı atılır ve `warnings`'e yazılır (`TemplateDraftRules`).
+- **Şablonda olmayanlar:** Sorumlu ve süre görevin açıklamasına yazılır; dallanma ve geri dönüş kurulamaz, açıklamaya ve
+  `warnings`'e yazılır (istem: `ai/isdlc_ai/prompts/template/from_text.v1.md`).
+- **Ekran:** Şablon editörünün üstünde "Yapay zekâ ile oluştur" (`app-template-assistant`). Taslak editördeki aşama ve
+  görevlerin yerine geçer; şablon adı ve açıklaması yalnızca boşsa doldurulur. Editör artık görev açıklamasını da gösterir.
+
+| Durum | Kod | Mesaj |
+| --- | --- | --- |
+| Dosya yok | `400` | "Dosya seçilmelidir." |
+| 10 MB'tan büyük | `400` | "Dosya en fazla 10 MB olabilir." |
+| Başka dosya türü (`.pdf`, `.doc`…) | `400` | "Yalnızca .txt, .md ve .docx dosyaları okunabilir." |
+| Bozuk `.docx` | `400` | "Dosya okunamadı; bozuk ya da farklı biçimde olabilir." |
+| Dosyada metin yok | `400` | "Dosyada metin bulunamadı." |
+| Şirket Yöneticisi değil | `403` | "Bu işlem için şirket yöneticisi olmalısınız." |
+
+PDF şimdilik okunmaz: metnini çıkarmak bir paket ister (karar bekliyor); PDF'i maskelemeden modele göndermek kişisel bilgi
+gizleme kuralını atlar.
+
 ### 4.7 Projenin durumu (B8)
 
 | İstek | Açıklama | Başarılı cevap |

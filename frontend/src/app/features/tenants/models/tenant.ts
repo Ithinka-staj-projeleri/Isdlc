@@ -46,7 +46,8 @@ export interface TenantSettings {
     aiMonthlyTokenLimit: number | null;
 }
 
-export type AiAssistant = 'MeetingSuggestions' | 'RiskSuggestions' | 'RiskAssessment' | 'RequestDraft' | 'Transcription';
+export type AiAssistant = 'MeetingSuggestions' | 'RiskSuggestions' | 'RiskAssessment' | 'RequestDraft' | 'Transcription'
+    | 'TemplateDraft';
 
 export const AI_ASSISTANT_LABELS: Record<AiAssistant, string> = {
     MeetingSuggestions: 'Tutanak önerileri',
@@ -54,6 +55,7 @@ export const AI_ASSISTANT_LABELS: Record<AiAssistant, string> = {
     RiskAssessment: 'Risk puanı önerisi',
     RequestDraft: 'E-postadan talep taslağı',
     Transcription: 'Ses kaydından metin',
+    TemplateDraft: 'Metinden şablon taslağı',
 };
 
 /** GET /tenants/current/ai-usage?month=2026-11 (Faz 7 · A9). */

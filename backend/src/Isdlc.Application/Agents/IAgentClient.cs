@@ -28,6 +28,9 @@ public interface IAgentClient
     /// <summary>The request form filled from the e-mail a request came with. 503 when the service fails.</summary>
     Task<RequestAgentDraft> DraftRequestAsync(RequestAgentRequest request, CancellationToken cancellationToken);
 
+    /// <summary>A project template draft from a company's process text. 503 when the service fails.</summary>
+    Task<TemplateAgentDraft> DraftTemplateAsync(TemplateAgentRequest request, CancellationToken cancellationToken);
+
     /// <summary>
     /// A meeting recording as text, made on the AI service's machine. BusinessRuleException (400) when the file is not
     /// audio or too large; 503 when the service fails or does not answer in 30 minutes.
@@ -130,6 +133,31 @@ public record RequestAgentDraft(
     IReadOnlyList<string> Warnings,
     string ModelName,
     AgentUsage? Usage = null);
+
+/// <summary>What the template agent gets: only the process text.</summary>
+public record TemplateAgentRequest(string SourceText, string? Model = null);
+
+/// <summary>
+/// A project template as the agent drafts it, in the template's shape: keys valid only inside the draft (m1, w1...),
+/// Priority a WorkItemPriority name. Checked again by the backend before it reaches the editor.
+/// </summary>
+public record TemplateAgentDraft(
+    string? Name,
+    string? Description,
+    IReadOnlyList<TemplateAgentMilestone> Milestones,
+    IReadOnlyList<TemplateAgentWorkItem> WorkItems,
+    IReadOnlyList<TemplateAgentLink> Links,
+    IReadOnlyList<string> Warnings,
+    string ModelName,
+    AgentUsage? Usage = null);
+
+public record TemplateAgentMilestone(string Key, string Name, string? Description);
+
+public record TemplateAgentWorkItem(
+    string Key, string? MilestoneKey, string Title, string? Description, string? Priority, bool RequiresApproval);
+
+/// <summary>The item with WorkItemKey waits for the one with WaitsForKey.</summary>
+public record TemplateAgentLink(string WorkItemKey, string WaitsForKey);
 
 /// <summary>A recording as text: one segment per line; Truncated when it was cut to the notes limit.</summary>
 public record MeetingAgentTranscript(

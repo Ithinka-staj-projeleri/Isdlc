@@ -38,6 +38,18 @@ public interface IAgentService
     Task<RequestDraftDto> DraftRequestFromEmailAsync(DraftRequestFromEmailDto request, CancellationToken cancellationToken);
 
     /// <summary>
+    /// A project template (milestones, work items, links) drafted from a company's process text; nothing is saved.
+    /// 403 when the user is not a company administrator, 503 the AI service is off or not reachable.
+    /// </summary>
+    Task<TemplateDraftDto> DraftTemplateAsync(DraftTemplateDto request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The text of an uploaded .txt, .md or .docx file, for the template assistant; nothing is saved or sent out.
+    /// 403 when the user is not a company administrator, 400 no file, too large, unsupported or unreadable.
+    /// </summary>
+    Task<DocumentTextDto> ReadDocumentTextAsync(Stream? file, string? fileName, long length, CancellationToken cancellationToken);
+
+    /// <summary>
     /// A meeting recording as text, made on the AI service's machine (the audio is not sent to a model provider).
     /// 404 project missing, 409 project not active, 400 no file or not audio, 503 the AI service is off or not reachable.
     /// </summary>
