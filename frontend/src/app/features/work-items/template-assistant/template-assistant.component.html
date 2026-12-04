@@ -1,0 +1,45 @@
+@if (enabled()) {
+<details class="assistant" [open]="!hasContent()">
+    <summary>Yapay zekâ ile oluştur <span class="muted">(metinden ya da dosyadan)</span></summary>
+
+    <p class="hint">
+        İş akışınızı adım adım yazın ya da süreç dokümanınızı yükleyin. Yapay zekâ aşamaları, görevleri, onay noktalarını
+        ve hangi görevin hangisini beklediğini çıkarır; taslağı aşağıda kontrol edip kaydedersiniz.
+    </p>
+
+    <div class="file">
+        <label class="button small" [class.disabled]="reading() || busy()">
+            {{ reading() ? 'Dosya okunuyor…' : 'Dosyadan metin al' }}
+            <input #file type="file" [accept]="accept" [disabled]="reading() || busy()" (change)="readFile(file)" hidden />
+        </label>
+        <span class="muted">.txt, .md ya da .docx, en fazla 10 MB</span>
+    </div>
+    @if (fileNote(); as note) { <p class="note">{{ note }}</p> }
+
+    <label class="field">
+        Süreç metni
+        <textarea [ngModel]="source()" (ngModelChange)="source.set($event)" [maxlength]="maxSource" [disabled]="busy()"
+            placeholder="Örnek: Talep e-postayla gelir, İş Analisti kaydeder. Ön analiz yapılır, Departman Yöneticisi onaylar. Onaydan sonra teklif hazırlanıp gönderilir…"></textarea>
+    </label>
+    <p class="privacy">
+        Metin yapay zekâ servisine gönderilir; e-posta adresi ve telefon gibi bilgiler göndermeden önce gizlenir. Şimdilik
+        yalnızca deneme verisi girin.
+    </p>
+    <button type="button" class="button ai" [disabled]="busy() || reading() || !source().trim()" (click)="ask()">
+        {{ busy() ? 'Metin okunuyor…' : hasContent() ? 'Taslak çıkar (mevcut içeriğin yerine geçer)' : 'Taslak çıkar' }}
+    </button>
+
+    @if (result(); as r) {
+    <div class="result" role="status">
+        <p>
+            <b>Taslak hazır: {{ r.content.milestones.length }} aşama, {{ r.content.workItems.length }} görev,
+                {{ r.content.links.length }} bekleme bağlantısı.</b>
+            Etiketleri siz ekleyin; kaydetmeden önce kontrol edin.
+        </p>
+        @for (warning of r.warnings; track $index) {
+        <p class="warning">{{ warning }}</p>
+        }
+    </div>
+    }
+</details>
+}

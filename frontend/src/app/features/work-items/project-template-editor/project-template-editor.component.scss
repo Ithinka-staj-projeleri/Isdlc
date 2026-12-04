@@ -29,7 +29,8 @@
 }
 
 input,
-select {
+select,
+textarea {
     padding: 5px 8px;
     border: 1px solid var(--line);
     border-radius: 6px;
@@ -89,6 +90,12 @@ select {
 .item-main .title {
     flex: 1;
     min-width: 200px;
+}
+
+.description {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 6px;
 }
 
 .item-extra {

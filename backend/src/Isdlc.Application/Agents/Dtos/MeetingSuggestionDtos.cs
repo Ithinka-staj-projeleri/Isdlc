@@ -10,7 +10,11 @@ namespace Isdlc.Application.Agents.Dtos;
 /// they are separate so a feature can be turned off on its own later.
 /// </summary>
 public record AgentStatusDto(
-    bool MeetingAssistantEnabled, bool RiskAssistantEnabled, bool RequestAssistantEnabled, bool TranscriptionEnabled);
+    bool MeetingAssistantEnabled,
+    bool RiskAssistantEnabled,
+    bool RequestAssistantEnabled,
+    bool TranscriptionEnabled,
+    bool TemplateAssistantEnabled);
 
 /// <summary>POST .../meetings/suggestions — the raw meeting notes.</summary>
 public record SuggestMeetingItemsDto

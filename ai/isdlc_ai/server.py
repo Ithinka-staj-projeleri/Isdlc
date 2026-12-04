@@ -8,6 +8,7 @@ Endpoints:
     POST /v1/risk/suggestions       risks found in a text, scored and with a preventive action (nothing is saved)
     POST /v1/risk/assessment        probability, impact and preventive action for one risk a person typed
     POST /v1/request/draft          the request form filled from the e-mail the request came with
+    POST /v1/template/draft         a project template (milestones, work items, links) from a company's process text
     POST /v1/meeting/transcribe     a meeting recording (raw bytes) as text, on this machine (needs requirements-audio.txt)
 
 The backend checks the user and the project, then sends only what the agent needs. The agent never
@@ -33,6 +34,7 @@ from isdlc_ai.agents.base import AgentOutputError, RunInfo
 from isdlc_ai.agents.meeting_agent import MeetingAgent, MeetingInput
 from isdlc_ai.agents.request_agent import RequestAgent
 from isdlc_ai.agents.risk_agent import RiskAgent, RiskInput
+from isdlc_ai.agents.template_agent import TemplateAgent
 from isdlc_ai.config import Settings, load_settings
 from isdlc_ai.llm import GeminiClient, LlmClient, LlmError
 from isdlc_ai.transcription import Transcriber, TranscriptionError, available as transcription_available
@@ -43,6 +45,8 @@ MAX_NOTES = 20_000
 # Meeting notes may be a whole recording's transcript: about an hour of talk.
 MAX_MEETING_NOTES = 100_000
 MAX_RECORDING_BYTES = 500 * 1024 * 1024
+# A process document read from a file can be long: about 25 pages.
+MAX_TEMPLATE_SOURCE = 50_000
 T = TypeVar("T")
 
 
@@ -182,6 +186,43 @@ class RequestDraftResponse(CamelModel):
     request_date: date | None
     due_date: date | None
     notes: str | None
+    warnings: list[str]
+    run: RunDto
+    usage: UsageDto | None = None
+
+
+class TemplateDraftRequest(CamelModel):
+    model: str | None = Field(default=None, max_length=100)
+    source_text: str = Field(min_length=1, max_length=MAX_TEMPLATE_SOURCE)
+
+
+class TemplateMilestoneDto(CamelModel):
+    key: str
+    name: str
+    description: str | None
+
+
+class TemplateWorkItemDto(CamelModel):
+    key: str
+    milestone_key: str | None
+    title: str
+    description: str | None
+    priority: str  # WorkItemPriority value
+    requires_approval: bool
+
+
+class TemplateLinkDto(CamelModel):
+    work_item_key: str  # waits for
+    waits_for_key: str
+
+
+class TemplateDraftResponse(CamelModel):
+    # The template editor's shape; keys are valid only inside the draft.
+    name: str | None
+    description: str | None
+    milestones: list[TemplateMilestoneDto]
+    work_items: list[TemplateWorkItemDto]
+    links: list[TemplateLinkDto]
     warnings: list[str]
     run: RunDto
     usage: UsageDto | None = None
@@ -394,6 +435,38 @@ def create_app(
             request_date=draft.request_date,
             due_date=draft.due_date,
             notes=draft.notes,
+            warnings=draft.warnings,
+            run=_run_dto(result.run),
+            usage=_usage([result.run]),
+        )
+
+    @app.post(
+        "/v1/template/draft",
+        response_model=TemplateDraftResponse,
+        response_model_by_alias=True,
+        dependencies=[Depends(check_key)],
+    )
+    def template_draft(request: TemplateDraftRequest) -> TemplateDraftResponse:
+        agent = TemplateAgent(make_llm(request.model))
+        result = _run(lambda: agent.draft_from_text(request.source_text))
+
+        draft = result.draft
+        return TemplateDraftResponse(
+            name=draft.name,
+            description=draft.description,
+            milestones=[TemplateMilestoneDto(key=m.key, name=m.name, description=m.description) for m in draft.milestones],
+            work_items=[
+                TemplateWorkItemDto(
+                    key=w.key,
+                    milestone_key=w.milestone_key,
+                    title=w.title,
+                    description=w.description,
+                    priority=w.priority,
+                    requires_approval=w.requires_approval,
+                )
+                for w in draft.work_items
+            ],
+            links=[TemplateLinkDto(work_item_key=l.work_item_key, waits_for_key=l.waits_for_key) for l in draft.links],
             warnings=draft.warnings,
             run=_run_dto(result.run),
             usage=_usage([result.run]),

@@ -188,6 +188,25 @@ public class HttpAgentClient(
             UsageOf(body.Usage));
     }
 
+    public async Task<TemplateAgentDraft> DraftTemplateAsync(TemplateAgentRequest request, CancellationToken cancellationToken)
+    {
+        var body = await PostAsync<TemplateServiceResponse>(
+            "v1/template/draft", new { sourceText = request.SourceText, model = request.Model }, cancellationToken);
+
+        return new TemplateAgentDraft(
+            body.Name,
+            body.Description,
+            (body.Milestones ?? []).Select(m => new TemplateAgentMilestone(m.Key ?? string.Empty, m.Name ?? string.Empty, m.Description)).ToList(),
+            (body.WorkItems ?? [])
+                .Select(w => new TemplateAgentWorkItem(
+                    w.Key ?? string.Empty, w.MilestoneKey, w.Title ?? string.Empty, w.Description, w.Priority, w.RequiresApproval))
+                .ToList(),
+            (body.Links ?? []).Select(l => new TemplateAgentLink(l.WorkItemKey ?? string.Empty, l.WaitsForKey ?? string.Empty)).ToList(),
+            body.Warnings ?? [],
+            body.Run?.ModelName ?? string.Empty,
+            UsageOf(body.Usage));
+    }
+
     public async Task<MeetingAgentTranscript> TranscribeAsync(Stream recording, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, "v1/meeting/transcribe")
@@ -359,6 +378,23 @@ public class HttpAgentClient(
         List<string>? Warnings,
         ServiceRun? Run,
         ServiceUsage? Usage);
+
+    private record TemplateServiceResponse(
+        string? Name,
+        string? Description,
+        List<TemplateServiceMilestone>? Milestones,
+        List<TemplateServiceWorkItem>? WorkItems,
+        List<TemplateServiceLink>? Links,
+        List<string>? Warnings,
+        ServiceRun? Run,
+        ServiceUsage? Usage);
+
+    private record TemplateServiceMilestone(string? Key, string? Name, string? Description);
+
+    private record TemplateServiceWorkItem(
+        string? Key, string? MilestoneKey, string? Title, string? Description, string? Priority, bool RequiresApproval);
+
+    private record TemplateServiceLink(string? WorkItemKey, string? WaitsForKey);
 
     private record TranscriptServiceResponse(
         string? Text, int DurationSeconds, string? Language, bool Truncated, string? ModelName, ServiceUsage? Usage);

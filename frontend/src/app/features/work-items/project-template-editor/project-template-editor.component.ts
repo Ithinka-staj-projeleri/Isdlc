@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { fieldErrorsOf } from '../../../core/http/problem-details';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
+import { TemplateDraft } from '../../agents/models/template-draft';
 import { LabelService } from '../label.service';
 import { labelTextColor } from '../models/label';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../models/project-template';
 import { WORK_ITEM_PRIORITIES, WORK_ITEM_PRIORITY_LABELS, WorkItemPriority } from '../models/work-item';
 import { ProjectTemplateService } from '../project-template.service';
+import { TemplateAssistantComponent } from '../template-assistant/template-assistant.component';
 
 /** One group of the editor: a milestone (key) or the items without one (null). */
 interface Group {
@@ -27,7 +29,7 @@ interface Group {
  */
 @Component({
     selector: 'app-project-template-editor',
-    imports: [FormsModule, RouterLink, EmptyStateComponent],
+    imports: [FormsModule, RouterLink, EmptyStateComponent, TemplateAssistantComponent],
     templateUrl: './project-template-editor.component.html',
     styleUrl: './project-template-editor.component.scss',
 })
@@ -91,6 +93,16 @@ export class ProjectTemplateEditorComponent {
         groups.push({ key: null, index: -1, items: c.workItems.filter(w => w.milestoneKey === null) });
         return groups;
     });
+
+    protected readonly hasContent = computed(() => this.content().milestones.length > 0 || this.content().workItems.length > 0);
+
+    /** The assistant's draft replaces the content; the name and description are filled only when empty. Not saved yet. */
+    protected applyDraft(draft: TemplateDraft): void {
+        this.content.set(draft.content);
+        if (!this.name.trim() && draft.name) this.name = draft.name;
+        if (!this.description.trim() && draft.description) this.description = draft.description;
+        this.errors.set({});
+    }
 
     /** The API's problems as one list: the content's paths point into arrays, so they are shown by place and field. */
     protected readonly problems = computed(() =>

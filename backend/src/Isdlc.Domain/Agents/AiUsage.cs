@@ -50,4 +50,5 @@ public enum AiAssistant
     RiskAssessment,
     RequestDraft,
     Transcription,
+    TemplateDraft,
 }

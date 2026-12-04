@@ -206,12 +206,12 @@ public class TenantSettingsServiceTests(DatabaseFixture database)
         // On, then off again: the status reads the company on every request, nothing keeps the old "on".
         var company = await CreateCompanyAsync();
         await AsAdminAsync(company, s => s.UpdateAsync(Update(true, true), CancellationToken.None));
-        Assert.Equal(new AgentStatusDto(true, true, true, true), await StatusAsync(company));
+        Assert.Equal(new AgentStatusDto(true, true, true, true, true), await StatusAsync(company));
 
         await AsAdminAsync(company, s => s.UpdateAsync(Update(false, true), CancellationToken.None));
 
         // Data sharing alone keeps every assistant off.
-        Assert.Equal(new AgentStatusDto(false, false, false, false), await StatusAsync(company));
+        Assert.Equal(new AgentStatusDto(false, false, false, false, false), await StatusAsync(company));
     }
 
     [Fact]

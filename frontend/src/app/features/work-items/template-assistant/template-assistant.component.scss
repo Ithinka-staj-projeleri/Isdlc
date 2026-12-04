@@ -1,0 +1,80 @@
+@use '../../../shared/styles/ui' as ui;
+
+// Same look as the request e-mail assistant (features/projects/request-email-assistant).
+.assistant {
+    display: block;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border: 1px dashed var(--info);
+    border-radius: 6px;
+    background: #f3f7fc;
+
+    summary {
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    &[open] summary {
+        margin-bottom: 8px;
+    }
+}
+
+.hint,
+.privacy {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 12px;
+
+    .disabled {
+        opacity: 0.6;
+        pointer-events: none;
+    }
+}
+
+.note {
+    margin: 0 0 8px;
+    font-size: 12px;
+}
+
+.field {
+    @include ui.field;
+    margin-bottom: 8px;
+
+    textarea {
+        min-height: 160px;
+    }
+}
+
+.button {
+    @include ui.button;
+}
+
+.result {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--panel);
+    font-size: 13px;
+
+    p {
+        margin: 0 0 6px;
+    }
+}
+
+.muted {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.warning {
+    color: var(--warn);
+}

@@ -14,6 +14,8 @@
 } @else if (loading()) {
 <app-empty-state message="Yükleniyor…" />
 } @else {
+<app-template-assistant [hasContent]="hasContent()" (drafted)="applyDraft($event)" />
+
 <form (ngSubmit)="save()" novalidate>
     <section class="card head">
         <label class="field" [class.invalid]="errorFor('name')">
@@ -82,7 +84,14 @@
                 <button type="button" class="button small" [disabled]="last" (click)="moveItem(item.key, 1)" aria-label="Görevi aşağı taşı">↓</button>
                 <button type="button" class="button small" (click)="removeItem(item.key)">Kaldır</button>
             </div>
+            @if (item.description !== null) {
+            <textarea class="description" [ngModel]="item.description" (ngModelChange)="updateItem(item.key, { description: $event })"
+                [name]="'description-' + item.key" maxlength="10000" placeholder="Açıklama" aria-label="Görev açıklaması"></textarea>
+            }
             <div class="item-extra">
+                @if (item.description === null) {
+                <button type="button" class="chip" (click)="updateItem(item.key, { description: '' })">+ Açıklama</button>
+                }
                 @for (l of labelOptions(); track l.id) {
                 <button type="button" class="chip" [class.on]="item.labelIds.includes(l.id)" [attr.aria-pressed]="item.labelIds.includes(l.id)"
                     [style.background]="item.labelIds.includes(l.id) ? l.color : null"

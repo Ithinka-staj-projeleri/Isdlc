@@ -105,4 +105,34 @@ public class AgentsController(IAgentService agentService, IAiUsageService usageS
     {
         return await agentService.DraftRequestFromEmailAsync(request, cancellationToken);
     }
+
+    /// <summary>
+    /// A project template drafted from a company's process text (a flow, a process document) for the template editor;
+    /// nothing is saved. The text is sent to the AI service (personal data is masked first). Company administrators only.
+    /// </summary>
+    [HttpPost("template-draft")]
+    [ProducesResponseType<TemplateDraftDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<TemplateDraftDto> DraftTemplate(DraftTemplateDto request, CancellationToken cancellationToken)
+    {
+        return await agentService.DraftTemplateAsync(request, cancellationToken);
+    }
+
+    /// <summary>
+    /// The text of a .txt, .md or .docx file (multipart field "file"), shown to the person before it goes to an assistant.
+    /// Read here; the file is not kept or sent anywhere. Company administrators only.
+    /// </summary>
+    [HttpPost("document-text")]
+    [RequestSizeLimit(TemplateDraftLimits.MaxFileBytes + 64 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = TemplateDraftLimits.MaxFileBytes + 64 * 1024)]
+    [ProducesResponseType<DocumentTextDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<DocumentTextDto> ReadDocumentText(IFormFile? file, CancellationToken cancellationToken)
+    {
+        await using var content = file?.OpenReadStream();
+        return await agentService.ReadDocumentTextAsync(content, file?.FileName, file?.Length ?? 0, cancellationToken);
+    }
 }

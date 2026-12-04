@@ -357,3 +357,34 @@ def test_models_WithoutKey_Is401():
     settings = Settings(isdlc_api_url="http://localhost", gemini_api_key=None, gemini_model=None, agent_service_key=KEY)
 
     assert TestClient(create_app(settings)).get("/v1/models").status_code == 401
+
+
+def test_templateDraft_ReturnsTheTemplateInCamelCase():
+    answer = json.dumps({
+        "name": "Depo projesi",
+        "description": None,
+        "milestones": [{"name": "Keşif", "description": None}],
+        "work_items": [
+            {"title": "Depoyu yerinde gör", "description": None, "milestone_no": 1, "priority": "None",
+             "requires_approval": False, "waits_for": []},
+            {"title": "Maliyeti onayla", "description": None, "milestone_no": 1, "priority": "High",
+             "requires_approval": True, "waits_for": [1]},
+        ],
+        "warnings": [],
+    }, ensure_ascii=False)
+
+    response = client(answer).post("/v1/template/draft", json={"sourceText": "Önce depo gezilir, sonra maliyet onaylanır."})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["milestones"] == [{"key": "m1", "name": "Keşif", "description": None}]
+    assert body["workItems"][1] == {"key": "w2", "milestoneKey": "m1", "title": "Maliyeti onayla", "description": None,
+                                    "priority": "High", "requiresApproval": True}
+    assert body["links"] == [{"workItemKey": "w2", "waitsForKey": "w1"}]
+    assert body["run"]["promptVersion"] == "template/from_text.v1"
+
+
+def test_templateDraft_EmptyText_Is422():
+    response = client().post("/v1/template/draft", json={"sourceText": ""})
+
+    assert response.status_code == 422

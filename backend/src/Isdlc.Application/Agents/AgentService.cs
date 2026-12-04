@@ -37,7 +37,7 @@ public class AgentService(
         var sendsText = available && CompanyAiRules.MaySendText(company);
         var transcription = available && CompanyAiRules.MayTranscribe(company)
             && await agents.IsTranscriptionAvailableAsync(cancellationToken);
-        return new AgentStatusDto(sendsText, sendsText, sendsText, transcription);
+        return new AgentStatusDto(sendsText, sendsText, sendsText, transcription, sendsText);
     }
 
     public async Task<MeetingTranscriptDto> TranscribeMeetingAsync(
@@ -290,6 +290,67 @@ public class AgentService(
             WithinLimit(draft.Notes, RequestDraftLimits.Long),
             draft.Warnings,
             draft.ModelName);
+    }
+
+    public async Task<TemplateDraftDto> DraftTemplateAsync(DraftTemplateDto request, CancellationToken cancellationToken)
+    {
+        // Only who may save a template may have one drafted (the same rule as ProjectTemplateService).
+        EnsureTenantAdmin();
+
+        if (!agents.IsConfigured)
+        {
+            throw new ServiceUnavailableException("Yapay zekâ servisi bu ortamda açık değil.");
+        }
+
+        var model = await EnsureCompanyAllowsAsync(sendsText: true, cancellationToken);
+
+        // [Required] on the DTO guarantees the text.
+        var draft = await TrackAsync(
+            AiAssistant.TemplateDraft, null, model,
+            () => agents.DraftTemplateAsync(new TemplateAgentRequest(request.SourceText!.Trim(), model), cancellationToken),
+            d => d.Usage,
+            cancellationToken);
+
+        var (content, warnings) = TemplateDraftRules.Clean(draft);
+        return new TemplateDraftDto(
+            TemplateDraftRules.Cut(draft.Name, TemplateDraftRules.MaxName),
+            TemplateDraftRules.Cut(draft.Description, TemplateDraftRules.MaxText),
+            content,
+            warnings,
+            draft.ModelName);
+    }
+
+    public async Task<DocumentTextDto> ReadDocumentTextAsync(
+        Stream? file, string? fileName, long length, CancellationToken cancellationToken)
+    {
+        // Nothing leaves the backend here: the person sees the text and decides whether to send it to an assistant.
+        EnsureTenantAdmin();
+
+        if (file is null || length == 0 || string.IsNullOrWhiteSpace(fileName))
+        {
+            throw new BusinessRuleException("Dosya seçilmelidir.");
+        }
+        if (length > TemplateDraftLimits.MaxFileBytes)
+        {
+            throw new BusinessRuleException("Dosya en fazla 10 MB olabilir.");
+        }
+
+        // A .docx is read as a zip, which needs a stream it can seek in.
+        using var copy = new MemoryStream();
+        await file.CopyToAsync(copy, cancellationToken);
+        copy.Position = 0;
+
+        var text = DocumentText.Read(copy, fileName);
+        var truncated = text.Length > TemplateDraftLimits.MaxSource;
+        return new DocumentTextDto(truncated ? text[..TemplateDraftLimits.MaxSource] : text, truncated);
+    }
+
+    private void EnsureTenantAdmin()
+    {
+        if (currentUser.UserId is null || !currentUser.IsTenantAdmin || currentUser.TenantId is null)
+        {
+            throw new ForbiddenException(Tenants.TenantSettingsService.TenantAdminRequired);
+        }
     }
 
     /// <summary>
