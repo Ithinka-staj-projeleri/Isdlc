@@ -31,7 +31,8 @@ public class UserProfileService(
             .Select(u => new
             {
                 u.Id, u.FullName, u.Email, u.IsActive, u.Expertise, u.WorkingNote,
-                Permissions = u.Permissions.OrderBy(p => p.Permission).Select(p => p.Permission).ToList(),
+                u.IsTenantAdmin,
+                Granted = u.Permissions.Select(p => p.Permission).ToList(),
             })
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("Kullanıcı bulunamadı.");
@@ -55,7 +56,7 @@ public class UserProfileService(
         }
 
         return new UserProfileDto(
-            user.Id, user.FullName, user.Email, user.Permissions, user.IsActive, user.Expertise, user.WorkingNote,
+            user.Id, user.FullName, user.Email, PermissionRules.Effective(user.IsTenantAdmin, user.Granted), user.IsActive, user.Expertise, user.WorkingNote,
             workload, openIssues, workItems);
     }
 

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Isdlc.Application.Identity;
 
 /// <summary>
-/// A signed-in user's permissions, with the names of the company's administrators for the "whom to ask" part of a
+/// A signed-in user's permissions (every one for a company administrator, PermissionRules), with the names of the company's administrators for the "whom to ask" part of a
 /// refusal. Read from the database on each request, so a change by the administrator counts from the next one.
 /// </summary>
 public record UserAccess(int UserId, IReadOnlySet<Permission> Permissions, IReadOnlyList<string> TenantAdmins)
@@ -23,19 +23,25 @@ public static class UserAccessQueries
     public static async Task<UserAccess?> LoadAccessAsync(
         this IApplicationDbContext dbContext, int? userId, CancellationToken cancellationToken)
     {
-        if (userId is not { } id
-            || !await dbContext.Users.AnyAsync(u => u.Id == id && u.IsActive, cancellationToken))
+        if (userId is not { } id)
         {
             return null;
         }
 
-        var permissions = await dbContext.UserPermissions
+        var user = await dbContext.Users
             .AsNoTracking()
-            .Where(p => p.UserId == id)
-            .Select(p => p.Permission)
-            .ToListAsync(cancellationToken);
+            .Where(u => u.Id == id && u.IsActive)
+            .Select(u => new { u.IsTenantAdmin, Granted = u.Permissions.Select(p => p.Permission).ToList() })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (user is null)
+        {
+            return null;
+        }
 
-        return new UserAccess(id, permissions.ToHashSet(), await dbContext.TenantAdminNamesAsync(cancellationToken));
+        return new UserAccess(
+            id,
+            PermissionRules.Effective(user.IsTenantAdmin, user.Granted).ToHashSet(),
+            await dbContext.TenantAdminNamesAsync(cancellationToken));
     }
 
     /// <summary>The company's active administrators, by name.</summary>
@@ -48,9 +54,10 @@ public static class UserAccessQueries
             .Select(u => u.FullName)
             .ToListAsync(cancellationToken);
 
-    /// <summary>The user is active and has the permission (e.g. a project's analyst must have Analysis).</summary>
+    /// <summary>The user is active and has the permission, or is an administrator (e.g. a project's analyst must have Analysis).</summary>
     public static Task<bool> IsActiveUserWithAsync(
         this IApplicationDbContext dbContext, int userId, Permission permission, CancellationToken cancellationToken) =>
         dbContext.Users.AnyAsync(
-            u => u.Id == userId && u.IsActive && u.Permissions.Any(p => p.Permission == permission), cancellationToken);
+            u => u.Id == userId && u.IsActive && (u.IsTenantAdmin || u.Permissions.Any(p => p.Permission == permission)),
+            cancellationToken);
 }

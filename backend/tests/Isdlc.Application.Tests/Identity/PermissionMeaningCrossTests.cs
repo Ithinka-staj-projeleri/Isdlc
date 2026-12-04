@@ -38,15 +38,16 @@ public class PermissionMeaningCrossTests(DatabaseFixture database)
         { TestProjects.Analyst, "OpenRequest", true },
         { TestProjects.Developer, "OpenRequest", false },
         { TestProjects.ProjectManager, "OpenRequest", false },
-        { TestProjects.Manager, "OpenRequest", false },
+        // Mert Kaya is the company administrator: every permission whatever the boxes hold (PermissionRules).
+        { TestProjects.Manager, "OpenRequest", true },
         // Proje Yönetimi: milestones and waiting links (karar 20, 7b).
         { TestProjects.ProjectManager, "AddMilestone", true },
         { TestProjects.Developer, "AddMilestone", false },
         { TestProjects.Analyst, "AddMilestone", false },
-        { TestProjects.Manager, "AddMilestone", false },
+        { TestProjects.Manager, "AddMilestone", true },
         { TestProjects.ProjectManager, "LinkWorkItems", true },
         { TestProjects.Developer, "LinkWorkItems", false },
-        { TestProjects.Manager, "LinkWorkItems", false },
+        { TestProjects.Manager, "LinkWorkItems", true },
         // Onay: the "Onay gerekir" mark and completing a marked item (karar 21).
         { TestProjects.Manager, "CompleteApprovalItem", true },
         { TestProjects.Developer, "CompleteApprovalItem", false },

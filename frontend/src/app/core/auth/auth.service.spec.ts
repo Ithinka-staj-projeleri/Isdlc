@@ -59,6 +59,14 @@ describe('AuthService permissions', () => {
     expect(auth.hasPermission('ProjectManagement')).toBe(false);
   });
 
+  it('gives a company administrator every permission, whatever the boxes hold', () => {
+    signIn({ permissions: [], isTenantAdmin: true });
+
+    expect(auth.hasPermission('Analysis')).toBe(true);
+    expect(auth.hasPermission('ProjectManagement')).toBe(true);
+    expect(auth.hasPermission('Approval')).toBe(true);
+  });
+
   it('follows a permission the administrator gives or takes away, from GET /users/me', () => {
     signIn({ permissions: ['Analysis'] });
 

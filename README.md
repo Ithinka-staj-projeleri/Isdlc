@@ -134,8 +134,8 @@ göremez.
 
 **2. Şirketi açar.** Menü → **Şirketler** → **+ Yeni şirket** (`/platform/tenants`):
 - Şirket adı ve kodu (küçük harf, rakam ve tire; sonradan değişmez).
-- Şirketin ilk yöneticisi: ad soyad, e-posta ve geçici parola (form üretir; "Yeni üret" ile değişir). Yönetici yetkisiz
-  açılır; yetkileri kendi ekranından verir (adım 3).
+- Şirketin ilk yöneticisi: ad soyad, e-posta ve geçici parola (form üretir; "Yeni üret" ile değişir). Yönetici bütün
+  yetkilere sahiptir; ilk girişte talep açabilir.
 - **Şirketi aç** denince şirket ve ilk yöneticisi oluşur. Şirket boş başlar: Faz 8'den beri hiçbir şablon kopyalanmaz.
   Geçici parola ekranda bir kez gösterilir; kişiye uygulama dışından iletilir.
 
@@ -175,8 +175,9 @@ etiket). Liste sabittir ve her şirkette aynıdır; bir kişiye istenen sayıda 
   gerekir. Şirket yöneticinizden isteyin: Mert Kaya." API de aynı metinle 403 döner.
 - **Değişiklik hemen geçerli olur.** Yetkiler token'a yazılmaz; yönetici değiştirince kişinin bir sonraki isteği yeni
   yetkiyle çalışır, yeniden giriş gerekmez.
-- **Şirket Yöneticisi** bir yetki değil işarettir: kullanıcıları, talep alanlarını, etiketleri, proje şablonlarını ve şirket
-  ayarlarını yönetir. Yetki isteyen işleri de yapacaksa ona da yetki verilir. Platform Yöneticisinin şirketi ve yetkisi yoktur.
+- **Şirket Yöneticisi** bir işarettir: kullanıcıları, talep alanlarını, etiketleri, proje şablonlarını ve şirket ayarlarını
+  yönetir ve **bütün yetkilere sahiptir**; kutuları kilitli görünür. İşaret kaldırılırsa kutulardaki seçim geçerli olur.
+  Platform Yöneticisinin şirketi ve yetkisi yoktur.
 
 Kurallar ve uç noktalar: [docs/configurability.md](docs/configurability.md) → Yetkiler.
 

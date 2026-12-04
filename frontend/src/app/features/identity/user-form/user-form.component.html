@@ -33,27 +33,31 @@
             </label>
             }
 
+            <label class="check full">
+                <input type="checkbox" name="isTenantAdmin" [(ngModel)]="isTenantAdmin" />
+                Şirket yöneticisi <span class="hint">(kullanıcıları ve şirket ayarlarını yönetir; bütün yetkilere sahiptir)</span>
+            </label>
+
             <fieldset class="permissions full">
                 <legend>Yetkiler</legend>
                 <p class="hint">
                     Analiz talep açar; Proje Yönetimi aşamaları ve görev bağlantılarını yönetir, projeyi kapatır; Onay talebi
                     reddeder, erteler ve "Onay gerekir" işaretli görevi tamamlar. Görevler ve diğer kayıtlar herkese açıktır.
                 </p>
+                <!-- An administrator has every permission: the boxes show that and are kept as they were for later. -->
                 <div class="boxes">
                     @for (option of permissionOptions(); track option.value) {
                     <label class="check">
-                        <input type="checkbox" [name]="'permission-' + option.value" [ngModel]="has(option.value)"
-                            (ngModelChange)="toggle(option.value, $event)" />
+                        <input type="checkbox" [name]="'permission-' + option.value" [ngModel]="isTenantAdmin || has(option.value)"
+                            [disabled]="isTenantAdmin" (ngModelChange)="toggle(option.value, $event)" />
                         {{ option.name }}
                     </label>
                     }
                 </div>
+                @if (isTenantAdmin) {
+                <p class="hint">Şirket yöneticisi bütün yetkilere sahiptir; yönetici işareti kaldırılırsa buradaki seçim geçerli olur.</p>
+                }
             </fieldset>
-
-            <label class="check full">
-                <input type="checkbox" name="isTenantAdmin" [(ngModel)]="isTenantAdmin" />
-                Şirket yöneticisi <span class="hint">(kullanıcıları ve şirket ayarlarını yönetir)</span>
-            </label>
 
             @if (user() && !isSelf()) {
             <label class="check full">

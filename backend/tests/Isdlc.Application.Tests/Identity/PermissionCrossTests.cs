@@ -90,7 +90,7 @@ public class PermissionCrossTests(DatabaseFixture database)
     // ---- A new company's administrator ----
 
     [Fact]
-    public async Task NewCompanyAdministrator_StartsWithoutPermissions_GivesThemselvesAnalysis_ThenOpensARequest()
+    public async Task NewCompanyAdministrator_WithoutBoxes_OpensARequestAtOnce()
     {
         int tenantId;
         await using (var scope = database.CreateScope())
@@ -115,12 +115,7 @@ public class PermissionCrossTests(DatabaseFixture database)
             return await service.CreateAsync(CreateProjectDtoTests.Valid() with { BusinessAnalystId = admin.Id }, default);
         }
 
-        // Without a permission the administrator is told whom to ask: themselves.
-        var refused = await Assert.ThrowsAsync<ForbiddenException>(OpenAsync);
-        Assert.Equal("Talep açmak için «Analiz» yetkisi gerekir. Şirket yöneticinizden isteyin: Deniz Yönetici.",
-            refused.Message);
-
-        await AdminAsync(admin.Id, s => s.UpdateAsync(admin.Id, Keep(admin, [Permission.Analysis]), default), tenantId);
+        // The administrator has every permission, so the first one of a new company works at once and can be the analyst.
         var project = await OpenAsync();
 
         Assert.Equal("1", project.Code);

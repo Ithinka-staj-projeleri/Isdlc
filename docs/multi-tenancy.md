@@ -19,7 +19,7 @@ Bu belge onaylanınca kurallar T2 ile birlikte AGENTS.md'ye (Bölüm 6, 7, 8, 9)
 | Şablon | `Seed/` dosyaları | Yeni şirkete kopyalanan başlangıç akışları, soru setleri ve doküman türleri |
 | Şablondan gelen kayıt | `TemplateCode`, `IsCustomized` | Kopyanın hangi şablondan geldiği ve şirketin onu değiştirip değiştirmediği |
 | Platform Yöneticisi | `User.IsPlatformAdmin` (Faz 7 · A2; önce `UserRole.PlatformAdmin`) | Hiçbir şirkete ait değildir; şirket açar ve pasife alır. Şirketlerin kayıtlarını göremez |
-| Şirket Yöneticisi | `User.IsTenantAdmin` | Kendi şirketinin kullanıcılarını ve ayarlarını yönetir. Yetki değil işarettir: yetkileri ne olursa olsun bir kullanıcı aynı zamanda şirket yöneticisi olabilir |
+| Şirket Yöneticisi | `User.IsTenantAdmin` | Kendi şirketinin kullanıcılarını ve ayarlarını yönetir. Bir işarettir; şirket yöneticisi bütün yetkilere sahiptir (docs/configurability.md → Şirket Yöneticisi bütün yetkilere sahiptir) |
 
 ## 2. Veri modeli
 

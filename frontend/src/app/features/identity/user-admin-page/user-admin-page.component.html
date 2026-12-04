@@ -42,7 +42,11 @@
                     @if (user.isTenantAdmin) { <app-status-badge label="Şirket yöneticisi" tone="info" /> }
                 </td>
                 <td>{{ user.email }}</td>
+                @if (user.isTenantAdmin) {
+                <td>Tüm yetkiler</td>
+                } @else {
                 <td [class.muted]="!user.permissions.length">{{ permissionNames(user.permissions) }}</td>
+                }
                 <td class="status">
                     @if (!user.isActive) {
                     <app-status-badge label="Pasif" />

@@ -6,8 +6,8 @@ namespace Isdlc.Application.Identity.Dtos;
 public record TenantSummaryDto(int Id, string Code, string Name);
 
 /// <summary>
-/// The signed-in user (sign-in answer and GET /users/me). Permissions in place of the title (Faz 7 · A2); empty for the
-/// Platform Administrator. Contract: docs/configurability.md → Giriş ve istek.
+/// The signed-in user (sign-in answer and GET /users/me). Permissions in place of the title (Faz 7 · A2): every one for a company
+/// administrator (PermissionRules), empty for the Platform Administrator. Contract: docs/configurability.md → Giriş ve istek.
 /// </summary>
 public record AuthUserDto(
     int Id,

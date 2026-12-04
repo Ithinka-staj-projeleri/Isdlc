@@ -19,7 +19,7 @@ Kurallar uygulandıkça AGENTS.md'ye taşınır (Bölüm 10). Bölüm numaralar�
 | Yetki | `Permission` (enum) | Yalnızca birkaç işi açan, platformda sabit üç değer; her şirkette aynı (Bölüm 2). Faz 7'de altıydı |
 | Kullanıcının yetkileri | `UserPermission` | Kullanıcı başına sıfır ya da daha fazla yetki |
 | Platform Yöneticisi | `User.IsPlatformAdmin` | Faz 6'daki `UserRole.PlatformAdmin`'in yerini alır; şirketi ve yetkisi yoktur |
-| Şirket Yöneticisi | `User.IsTenantAdmin` | Faz 6'daki gibi; bir yetki değil, işarettir |
+| Şirket Yöneticisi | `User.IsTenantAdmin` | Faz 6'daki gibi bir işarettir; Faz 8'den beri bütün yetkilere sahiptir (`PermissionRules.Effective`) |
 | Şirkete özel alan | `CustomField`, `Project.CustomValues` | Talep Kayıt Formu'na şirketin eklediği alan ve projedeki değeri (Bölüm 6) |
 | Yapay zekâ kullanımı | `AiUsage` | Yapay zekâ servisine yapılan her çağrının kaydı (Bölüm 8) |
 
@@ -220,14 +220,22 @@ Sözleşmede yazmayan ama unvan kullanan yerler; A2 böyle uyguladı:
 
 | İstek | Değişiklik |
 | --- | --- |
-| `POST /tenants` | `admin` nesnesinden `role` kalkar: `{ fullName, email, temporaryPassword }`. Yönetici yetkisiz açılır |
+| `POST /tenants` | `admin` nesnesinden `role` kalkar: `{ fullName, email, temporaryPassword }`. Yönetici bütün yetkilere sahiptir (aşağıda) |
 | `GET /users/manage` · `POST /users` · `PUT /users/{id}` | `role` yerine `permissions: Permission[]` (boş olabilir). `PlatformAdmin` verilemez; bilinmeyen değer `400` |
 | `GET /users?role=` | `GET /users?permission=` olur (form seçicileri: analist `Analysis`, yönetici `ProjectManagement`) |
 | `GET /users/me` | Yeni (yukarıda) |
 | `GET /permissions` | Yeni (yukarıda); giriş yapmış herkes |
 | `GET /tenants/current` | `admins` eklenir |
 
-Şirket Yöneticisi kendine de yetki verebilir. Son aktif yöneticiyi kaldırma kuralı Faz 6'daki gibi kalır.
+**Şirket Yöneticisi bütün yetkilere sahiptir** (Faz 8; önceden kendine yetki vermesi gerekiyordu ve yeni şirketin ilk
+yöneticisi talep açamadan başlıyordu). Kural tek yerde: `PermissionRules.Effective(isTenantAdmin, kutular)`.
+- `LoadAccessAsync` ve `IsActiveUserWithAsync` yöneticiyi her yetkiyle sayar: yönetici analist ve proje yöneticisi seçilebilir.
+- `GET /users/me`, `GET /users?permission=`, profil ve iş yükü yöneticinin yetkilerini üçü birden döner; yetki bildirimleri
+  (`NotifyPermissionAsync`) yöneticilere de gider.
+- `GET /users/manage` kutuları kaydedildiği gibi döner: işaret kaldırılınca onlar geçerli olur. Formda yöneticinin kutuları
+  işaretli ve kilitlidir; listede "Tüm yetkiler" yazar.
+
+Son aktif yöneticiyi kaldırma kuralı Faz 6'daki gibi kalır.
 
 ## 3. Ekranlar (A3)
 
